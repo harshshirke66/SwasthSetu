@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Worker {
+  id               String               @id @default(cuid())
+  workerId         String               @unique // e.g. SS-W-1024
+  fullName         String
+  email            String               @unique
+  phone            String
+  password         String               @default("worker123")
+  serviceArea      String               // e.g. Andheri, Borivali, Virar
+  status           String               @default("PENDING") // PENDING, APPROVED, REJECTED, ACTIVE
+  designation      String               @default("ASHA Health Worker")
+  experienceYears  Int                  @default(0)
+  profilePhoto     String?
+  currentLatitude  Float?
+  currentLongitude Float?
+  availability     Boolean              @default(true)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  appointments     AppointmentRequest[]
+  visits           Visit[]
+  payments         WorkerPayment[]
+  vaccinationsAdministered VaccinationRecord[]
+
+  @@map("workers")
+}
+
+model User {
+  id               String               @id @default(cuid())
+  fullName         String
+  phone            String               @unique
+  email            String?
+  password         String               @default("user123")
+  address          String
+  village          String
+  serviceArea      String
+  pincode          String?
+  emergencyContact String?
+  latitude         Float?
+  longitude        Float?
+  locationAccuracy Float?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  familyMembers    FamilyMember[]
+  appointments     AppointmentRequest[]
+
+  @@map("users")
+}
+
+model FamilyMember {
+  id           String               @id @default(cuid())
+  userId       String
+  fullName     String
+  age          String
+  gender       String
+  relationship String               // Self, Mother, Child, Spouse, Father
+  bloodGroup   String?
+  phone        String?
+  pregnant     Boolean              @default(false)
+  highRisk     Boolean              @default(false)
+  healthId     String?              // ABHA ID
+  notes        String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments AppointmentRequest[]
+  visits       Visit[]
+  vaccinations VaccinationRecord[]
+
+  @@map("family_members")
+}
+
+model AppointmentRequest {
+  id                 String       @id @default(cuid())
+  userId             String
+  familyMemberId     String
+  workerId           String?
+  serviceArea        String
+  requestedServices  String[]
+  preferredDate      String?      // YYYY-MM-DD
+  preferredStartTime String?      // HH:MM
+  preferredEndTime   String?      // HH:MM
+  status             String       @default("REQUESTED") // REQUESTED, ASSIGNED, WORKER_CONFIRMED, COMPLETED, CANCELLED
+  priority           String       @default("NORMAL")    // NORMAL, HIGH, CRITICAL
+  workerConfirmedAt  DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyMember       FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  worker             Worker?      @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  visits             Visit[]
+
+  @@map("appointment_requests")
+}
+
+model Visit {
+  id                    String              @id @default(cuid())
+  familyMemberId        String
+  workerId              String
+  appointmentId         String?
+  temperature           String?
+  bp                    String?
+  pulse                 String?
+  spo2                  String?
+  weight                String?
+  pregnant              Boolean             @default(false)
+  vaccinationDue        Boolean             @default(false)
+  malnutritionRisk      Boolean             @default(false)
+  highRisk              Boolean             @default(false)
+  symptoms              String?
+  notes                 String?
+  checkInTime           DateTime?
+  checkOutTime          DateTime?
+  checkInLatitude       Float?
+  checkInLongitude      Float?
+  checkOutLatitude      Float?
+  checkOutLongitude     Float?
+  distanceFromHousehold Float?              // In meters
+  proofStatus           String              @default("pending") // verified, pending, suspicious
+  incentiveAmount       Float               @default(40.0)
+  incentiveStatus       String              @default("pending") // eligible, pending, approved, paid
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  familyMember          FamilyMember        @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  worker                Worker              @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  appointment           AppointmentRequest? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@map("visits")
+}
+
+model WorkerPayment {
+  id                   String    @id @default(cuid())
+  workerId             String
+  amount               Float
+  periodStart          DateTime
+  periodEnd            DateTime
+  status               String    @default("pending") // pending, approved, paid
+  transactionReference String?
+  approvedAt           DateTime?
+  paidAt               DateTime?
+  createdAt            DateTime  @default(now())
+
+  worker               Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@map("worker_payments")
+}
+
+model Vaccine {
+  id             String                @id @default(cuid())
+  name           String                @unique
+  category       String                @default("GOVERNMENT") // GOVERNMENT or PRIVATE
+  targetDisease  String
+  recommendedAge String
+  doses          String
+  cost           String                @default("Free (Universal Immunization Programme)")
+  mandatory      Boolean               @default(true)
+  importance     String
+  providerInfo   String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  records        VaccinationRecord[]
+
+  @@map("vaccines")
+}
+
+model VaccinationRecord {
+  id              String       @id @default(cuid())
+  familyMemberId  String
+  vaccineId       String
+  workerId        String?
+  status          String       @default("PENDING") // PENDING, COMPLETED, OVERDUE
+  doseNumber      Int          @default(1)
+  dueDate         DateTime?
+  administeredAt  DateTime?
+  notes           String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  familyMember    FamilyMember @relation(fields: [familyMemberId], references: [id], onDelete: Cascade)
+  vaccine         Vaccine      @relation(fields: [vaccineId], references: [id], onDelete: Cascade)
+  worker          Worker?      @relation(fields: [workerId], references: [id], onDelete: SetNull)
+
+  @@map("vaccination_records")
+}
+
