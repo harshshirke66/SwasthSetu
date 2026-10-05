@@ -57,19 +57,19 @@ export default function AiTriageScreen() {
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
 
   // Maternal Form State
-  const [age, setAge] = useState('26');
-  const [systolicBp, setSystolicBp] = useState('120');
-  const [diastolicBp, setDiastolicBp] = useState('80');
-  const [bloodSugar, setBloodSugar] = useState('7.0');
-  const [bodyTemp, setBodyTemp] = useState('98.6');
-  const [heartRate, setHeartRate] = useState('76');
+  const [age, setAge] = useState('');
+  const [systolicBp, setSystolicBp] = useState('');
+  const [diastolicBp, setDiastolicBp] = useState('');
+  const [bloodSugar, setBloodSugar] = useState('');
+  const [bodyTemp, setBodyTemp] = useState('');
+  const [heartRate, setHeartRate] = useState('');
   const [maternalLoading, setMaternalLoading] = useState(false);
   const [maternalResult, setMaternalResult] = useState<MlMaternalRiskResult | null>(null);
 
   // Disease Form State
   const [catalog, setCatalog] = useState<SymptomItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>(['high_fever', 'joint_pain']);
+  const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [symptomText, setSymptomText] = useState('');
   const [diseaseLoading, setDiseaseLoading] = useState(false);
   const [diseaseResult, setDiseaseResult] = useState<MlDiseaseResult | null>(null);
@@ -82,15 +82,6 @@ export default function AiTriageScreen() {
           setUser(stored);
           const members = await fetchFamilyMembers(stored.id);
           setFamilyMembers(members);
-
-          // Auto-select pregnant woman if available
-          const pregnantOne = members.find((m) => m.pregnant);
-          if (pregnantOne) {
-            setSelectedMember(pregnantOne);
-            if (pregnantOne.age) setAge(pregnantOne.age);
-          } else if (members.length > 0) {
-            setSelectedMember(members[0]);
-          }
         }
       } catch (err) {
         console.warn('Init error:', err);
@@ -107,9 +98,14 @@ export default function AiTriageScreen() {
   }, []);
 
   const handleSelectMember = (member: FamilyMember) => {
-    setSelectedMember(member);
-    if (member.age && !isNaN(Number(member.age))) {
-      setAge(member.age);
+    if (selectedMember?.id === member.id) {
+      setSelectedMember(null);
+      setAge('');
+    } else {
+      setSelectedMember(member);
+      if (member.age && !isNaN(Number(member.age))) {
+        setAge(member.age);
+      }
     }
   };
 
@@ -685,9 +681,16 @@ export default function AiTriageScreen() {
 
                 {/* Selected Symptoms Chips Tray */}
                 <View style={{ marginTop: 14 }}>
-                  <Text style={styles.fieldSectionLabel}>
-                    Selected Symptoms ({selectedSymptoms.length}):
-                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <Text style={styles.fieldSectionLabel}>
+                      Selected Symptoms ({selectedSymptoms.length}):
+                    </Text>
+                    {selectedSymptoms.length > 0 && (
+                      <TouchableOpacity onPress={() => setSelectedSymptoms([])} activeOpacity={0.7}>
+                        <Text style={{ fontSize: 12, color: '#E11D48', fontWeight: '700' }}>Clear All</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
                   <View style={styles.selectedTray}>
                     {selectedSymptoms.length === 0 ? (
                       <Text style={{ fontSize: 13, color: '#94A3B8', fontStyle: 'italic' }}>
@@ -898,6 +901,8 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     ...shadow.floating,
+    zIndex: 10,
+    elevation: 8,
   },
   headerTop: {
     flexDirection: 'row',
