@@ -253,11 +253,45 @@ export default function CaptureScreen() {
       // Search local SQLite database
       const allPatients = await getPatients();
       const cleanNum = scanned.abhaNumber.replace(/\D/g, '');
-      const found = allPatients.find(
+      let found = allPatients.find(
         (p) =>
           (cleanNum.length > 4 && p.healthId && p.healthId.replace(/\D/g, '').includes(cleanNum)) ||
           p.fullName.toLowerCase() === scanned.name.toLowerCase()
       );
+
+      if (!found && scanned.abhaNumber) {
+        try {
+          const newId = await addPatient({
+            fullName: scanned.name || 'Citizen',
+            age: scanned.age || '28',
+            gender: scanned.gender || 'Female',
+            phone: scanned.emergencyContact || '',
+            address: scanned.address || '',
+            village: scanned.village || 'Virar East',
+            healthId: scanned.abhaNumber,
+            pregnant: scanned.pregnant || false,
+            highRisk: scanned.highRisk || false,
+            notes: `Auto-cached from ABHA Card Scan (${scanned.abhaAddress || 'ABDM'})`,
+          });
+          found = {
+            id: Number(newId),
+            fullName: scanned.name || 'Citizen',
+            age: scanned.age || '28',
+            gender: scanned.gender || 'Female',
+            phone: scanned.emergencyContact || '',
+            address: scanned.address || '',
+            village: scanned.village || 'Virar East',
+            healthId: scanned.abhaNumber,
+            pregnant: scanned.pregnant ? 1 : 0,
+            highRisk: scanned.highRisk ? 1 : 0,
+            notes: `Auto-cached from ABHA Card Scan`,
+            createdAt: new Date().toISOString(),
+            synced: 1,
+          };
+        } catch (saveErr) {
+          console.log('Auto-cache save error:', saveErr);
+        }
+      }
 
       setMatchedPatient(found || null);
     } catch (e: any) {
@@ -450,7 +484,48 @@ export default function CaptureScreen() {
             address: c.address || 'Registered Household',
           };
           setParsedData(scanned);
-          setMatchedPatient(null);
+
+          // Auto-cache to local SQLite for future offline access
+          try {
+            const allP = await getPatients().catch(() => [] as Patient[]);
+            const cClean = scanned.abhaNumber.replace(/\D/g, '');
+            const existing = allP.find((p) => p.healthId && p.healthId.replace(/\D/g, '') === cClean);
+            if (!existing) {
+              const newId = await addPatient({
+                fullName: scanned.name,
+                age: scanned.age,
+                gender: scanned.gender,
+                phone: scanned.emergencyContact || '',
+                address: scanned.address || '',
+                village: scanned.village || 'Virar East',
+                healthId: scanned.abhaNumber,
+                pregnant: scanned.pregnant || false,
+                highRisk: scanned.highRisk || false,
+                notes: `Auto-cached from Central ABDM Lookup`,
+              });
+              setMatchedPatient({
+                id: Number(newId),
+                fullName: scanned.name,
+                age: scanned.age,
+                gender: scanned.gender,
+                phone: scanned.emergencyContact || '',
+                address: scanned.address || '',
+                village: scanned.village || 'Virar East',
+                healthId: scanned.abhaNumber,
+                pregnant: scanned.pregnant ? 1 : 0,
+                highRisk: scanned.highRisk ? 1 : 0,
+                notes: `Auto-cached from Central ABDM Lookup`,
+                createdAt: new Date().toISOString(),
+                synced: 1,
+              });
+            } else {
+              setMatchedPatient(existing);
+            }
+          } catch (cacheErr) {
+            console.log('Central citizen cache error:', cacheErr);
+            setMatchedPatient(null);
+          }
+
           setIsSearching(false);
           return;
         }
@@ -458,7 +533,32 @@ export default function CaptureScreen() {
         console.log('Central ABHA search notice:', netErr);
       }
 
-      // 4. If not found in any database:
+      // 4. Sample ABDM Citizen Fallback (Anita Sharma demo card)
+      if (
+        cleanNum === '91482910923841' ||
+        cleanNum.includes('48291092') ||
+        q.includes('4829-1092-3841') ||
+        q.toLowerCase().includes('anita')
+      ) {
+        const sampleCitizen: ScannedAbhaData = {
+          name: 'Anita Sharma',
+          abhaNumber: '91-4829-1092-3841',
+          abhaAddress: 'anita.sharma@abdm',
+          age: '28',
+          gender: 'Female',
+          bloodGroup: 'B+',
+          pregnant: true,
+          highRisk: false,
+          village: 'Virar East, Ward 4',
+          emergencyContact: '+91 98765 43210',
+          address: 'Gokul Township, Bldg 4, Flat 201, Virar East',
+        };
+        setParsedData(sampleCitizen);
+        setIsSearching(false);
+        return;
+      }
+
+      // 5. If not found in any database:
       if (cleanNum.length === 14) {
         Alert.alert(
           'ABHA ID Not Registered',

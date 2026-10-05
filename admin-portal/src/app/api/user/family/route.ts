@@ -94,7 +94,9 @@ export async function POST(request: Request) {
         phone: phone?.trim() || null,
         pregnant: Boolean(pregnant),
         highRisk: Boolean(highRisk),
-        healthId: healthId?.trim() || null,
+        healthId:
+          healthId?.trim() ||
+          `91-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`,
         notes: notes?.trim() || null,
       },
     });

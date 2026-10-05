@@ -68,7 +68,12 @@ export async function POST(request: Request) {
       },
     });
 
-    // Automatically create primary family member ("Self")
+    // Automatically create primary family member ("Self") with standard 14-digit ABHA healthId
+    const randPart1 = String(Math.floor(1000 + Math.random() * 9000));
+    const randPart2 = String(Math.floor(1000 + Math.random() * 9000));
+    const randPart3 = String(Math.floor(1000 + Math.random() * 9000));
+    const autoAbha = `91-${randPart1}-${randPart2}-${randPart3}`;
+
     const primaryMember = await prisma.familyMember.create({
       data: {
         userId: user.id,
@@ -77,6 +82,7 @@ export async function POST(request: Request) {
         gender: gender || 'Not Specified',
         age: age ? String(age) : '30',
         phone: user.phone,
+        healthId: autoAbha,
       },
     });
 
