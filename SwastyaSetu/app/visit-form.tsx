@@ -35,6 +35,12 @@ import {
 import { syncPendingData } from "../database/sync";
 import { predictHealthRisk } from "../ml/healthRiskModel";
 import { ParsedClinicalVoiceData } from "../lib/voiceParser";
+import {
+  predictDiseaseFromMl,
+  predictMaternalRiskFromMl,
+  MlDiseaseResult,
+  MlMaternalRiskResult,
+} from "../lib/api";
 
 export default function VisitForm() {
   const insets = useSafeAreaInsets();
@@ -84,6 +90,11 @@ export default function VisitForm() {
   const [followUpNeeded, setFollowUpNeeded] = useState(false);
   const [followUpDays, setFollowUpDays] = useState(7);
   const [showVoiceModal, setShowVoiceModal] = useState(false);
+
+  // Live Cloud ML Microservice predictions (Render)
+  const [cloudDisease, setCloudDisease] = useState<MlDiseaseResult | null>(null);
+  const [cloudMaternal, setCloudMaternal] = useState<MlMaternalRiskResult | null>(null);
+  const [isCloudMlLoading, setIsCloudMlLoading] = useState(false);
 
   const handleVoiceApply = (data: ParsedClinicalVoiceData) => {
     const filled: string[] = [];
@@ -267,6 +278,53 @@ export default function VisitForm() {
     (highRisk ? 25 : 0) +
     (vaccinationDue ? 20 : 0) +
     (malnutritionRisk ? 15 : 0);
+
+  // Query live Render ML Cloud Engine (debounced)
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!hasEnteredObservations) {
+        setCloudDisease(null);
+        setCloudMaternal(null);
+        return;
+      }
+
+      setIsCloudMlLoading(true);
+      try {
+        // 1. Disease prediction if symptoms entered
+        if (symptoms.trim().length >= 3) {
+          const diseaseRes = await predictDiseaseFromMl([], symptoms.trim());
+          if (active && diseaseRes && diseaseRes.success && diseaseRes.predicted_disease !== "Undetermined") {
+            setCloudDisease(diseaseRes);
+          }
+        }
+
+        // 2. Maternal risk prediction if pregnant and BP entered
+        if (pregnant && bpValues.systolicBP && bpValues.diastolicBP) {
+          const maternalRes = await predictMaternalRiskFromMl({
+            age: patientAge || 26,
+            systolic_bp: bpValues.systolicBP,
+            diastolic_bp: bpValues.diastolicBP,
+            blood_sugar: 7.5,
+            body_temp: temperature.trim() ? Number(temperature) : 98.6,
+            heart_rate: pulse.trim() ? Number(pulse) : 75,
+          });
+          if (active && maternalRes && maternalRes.success) {
+            setCloudMaternal(maternalRes);
+          }
+        }
+      } catch (err) {
+        // Safe ignore
+      } finally {
+        if (active) setIsCloudMlLoading(false);
+      }
+    }, 800);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [symptoms, bp, temperature, pulse, pregnant, hasEnteredObservations]);
 
   useEffect(() => {
     let mounted = true;
@@ -549,6 +607,11 @@ export default function VisitForm() {
       if (hasEnteredObservations) {
         const triageEntry = `[ML Triage: ${mlRisk.level} (${mlRisk.score}/100) - ${mlRisk.primaryDriver}]`;
         finalNotes = finalNotes ? `${finalNotes}\n${triageEntry}` : triageEntry;
+      }
+
+      if (cloudDisease && cloudDisease.predicted_disease && cloudDisease.predicted_disease !== "Undetermined") {
+        const mlDiseaseEntry = `[Cloud ML Disease: ${cloudDisease.predicted_disease} (${Math.round(cloudDisease.confidence * 100)}% match)]`;
+        finalNotes = finalNotes ? `${finalNotes}\n${mlDiseaseEntry}` : mlDiseaseEntry;
       }
 
       const isHighRiskEffective = hasEnteredObservations && (highRisk || mlRisk.level === "HIGH" || mlRisk.level === "CRITICAL");
@@ -936,6 +999,25 @@ export default function VisitForm() {
               ) : null}
             </View>
           </View>
+
+          {/* Cloud ML Verified Badges from Render */}
+          {cloudDisease && cloudDisease.predicted_disease && cloudDisease.predicted_disease !== "Undetermined" && (
+            <View style={styles.cloudMlTag}>
+              <Ionicons name="cloud-done" size={13} color="#0D9488" />
+              <Text style={styles.cloudMlTagText}>
+                Render ML Disease: <Text style={{ fontWeight: "800" }}>{cloudDisease.predicted_disease}</Text> ({Math.round(cloudDisease.confidence * 100)}% match)
+              </Text>
+            </View>
+          )}
+
+          {cloudMaternal && (
+            <View style={[styles.cloudMlTag, { borderColor: "#FBCFE8", backgroundColor: "#FDF2F8" }]}>
+              <Ionicons name="sparkles" size={13} color="#DB2777" />
+              <Text style={[styles.cloudMlTagText, { color: "#9D174D" }]}>
+                Render Maternal Model: <Text style={{ fontWeight: "800" }}>{cloudMaternal.risk_level} RISK</Text> ({cloudMaternal.risk_score}/100)
+              </Text>
+            </View>
+          )}
 
           {/* Action Protocol Alert Card */}
           <View
@@ -1914,6 +1996,24 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: colors.inkSoft,
     marginTop: 3,
+  },
+  cloudMlTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F0FDFA",
+    borderWidth: 1,
+    borderColor: "#CCFBF1",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    alignSelf: "flex-start",
+    marginTop: 6,
+    gap: 5,
+  },
+  cloudMlTagText: {
+    fontSize: 11,
+    color: "#0F766E",
+    fontWeight: "600",
   },
   mlProtocolBox: {
     flexDirection: "row",

@@ -357,7 +357,7 @@ export function applyStepAnswer(
       const labeled = text.match(
         /(?:spo2|oxygen|ऑक्सीजन|ऑक्सिजन|saturat)\D{0,12}([7-9][0-9]|100)/i
       );
-      spo2 = labeled?.[1] || extractNumber(text, 70, 100, false);
+      spo2 = labeled?.[1] || extractNumber(text, 70, 100, false) || '';
     }
     if (!spo2) return { data: current, filledLabel: null, ok: false };
     next.spo2 = spo2;
