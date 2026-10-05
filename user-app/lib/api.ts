@@ -347,17 +347,68 @@ export function getMlApiBaseUrl(): string {
   return 'https://swasthyasetu-ml.onrender.com';
 }
 
+export type MlMaternalRiskResult = {
+  success: boolean;
+  risk_level: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+  risk_score: number;
+  primary_drivers: string[];
+  action_protocol: string;
+  action_protocol_hi: string;
+  action_protocol_mr: string;
+  emergency_108: boolean;
+  vitals_summary?: any;
+};
+
+export async function predictMaternalRiskFromMl(params: {
+  age: number;
+  systolic_bp: number;
+  diastolic_bp: number;
+  blood_sugar?: number;
+  body_temp?: number;
+  heart_rate?: number;
+}): Promise<MlMaternalRiskResult | null> {
+  const mlUrl = getMlApiBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+
+    const response = await fetch(`${mlUrl}/predict/maternal-risk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeout);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (err: any) {
+    console.warn('Render ML Maternal API unreachable:', err.message);
+    return null;
+  }
+}
+
+export type DifferentialDiagnosis = {
+  disease: string;
+  probability: number;
+  severity: string;
+};
+
+export type MlDiseaseResult = {
+  success: boolean;
+  predicted_disease: string;
+  confidence: number;
+  severity: string;
+  action_protocol: string;
+  emergency_108: boolean;
+  differential_diagnoses: DifferentialDiagnosis[];
+  matched_symptoms: string[];
+};
+
 export async function predictDiseaseFromMl(
   symptoms: string[],
   symptom_text?: string
-): Promise<{
-  success: boolean;
-  predicted_disease?: string;
-  confidence?: number;
-  severity?: string;
-  action_protocol?: string;
-  emergency_108?: boolean;
-} | null> {
+): Promise<MlDiseaseResult | null> {
   const mlUrl = getMlApiBaseUrl();
   try {
     const controller = new AbortController();
@@ -376,6 +427,52 @@ export async function predictDiseaseFromMl(
   } catch (err: any) {
     console.warn('Disease ML API unreachable:', err.message);
     return null;
+  }
+}
+
+export type SymptomItem = {
+  id: string;
+  label: string;
+  category: string;
+};
+
+export async function fetchSymptomsCatalogFromMl(): Promise<SymptomItem[]> {
+  const mlUrl = getMlApiBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    const response = await fetch(`${mlUrl}/symptoms?format=json`, {
+      headers: { 'Accept': 'application/json' },
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeout);
+    if (!response.ok) throw new Error('Status ' + response.status);
+    const data = await response.json();
+    return data.symptoms || [];
+  } catch (err: any) {
+    console.warn('Symptoms catalog fetch error, using local fallback:', err.message);
+    return [
+      { id: 'high_fever', label: 'High Fever', category: 'systemic' },
+      { id: 'mild_fever', label: 'Mild Fever', category: 'systemic' },
+      { id: 'chills', label: 'Chills', category: 'systemic' },
+      { id: 'shivering', label: 'Shivering', category: 'systemic' },
+      { id: 'cough', label: 'Cough', category: 'localized' },
+      { id: 'headache', label: 'Headache', category: 'localized' },
+      { id: 'vomiting', label: 'Vomiting', category: 'localized' },
+      { id: 'nausea', label: 'Nausea', category: 'localized' },
+      { id: 'skin_rash', label: 'Skin Rash', category: 'localized' },
+      { id: 'joint_pain', label: 'Joint Pain', category: 'localized' },
+      { id: 'muscle_pain', label: 'Muscle Pain', category: 'localized' },
+      { id: 'fatigue', label: 'Fatigue', category: 'systemic' },
+      { id: 'breathlessness', label: 'Breathlessness', category: 'localized' },
+      { id: 'chest_pain', label: 'Chest Pain', category: 'localized' },
+      { id: 'diarrhoea', label: 'Diarrhoea', category: 'localized' },
+      { id: 'abdominal_pain', label: 'Abdominal Pain', category: 'localized' },
+      { id: 'yellowish_skin', label: 'Yellowish Skin (Jaundice)', category: 'localized' },
+      { id: 'loss_of_appetite', label: 'Loss Of Appetite', category: 'localized' },
+    ];
   }
 }
 

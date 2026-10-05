@@ -414,6 +414,57 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
+        {/* Featured AI Triage & Maternal Risk Checker Banner */}
+        <TouchableOpacity
+          style={styles.aiTriageBanner}
+          activeOpacity={0.88}
+          onPress={() => router.push('/ai-triage' as any)}
+        >
+          <LinearGradient
+            colors={['#042F2C', '#0F766E']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.aiTriageGradient}
+          >
+            <View style={styles.aiTriageTopRow}>
+              <View style={styles.aiTriageBadge}>
+                <Ionicons name="sparkles" size={13} color="#5EEAD4" />
+                <Text style={styles.aiTriageBadgeText}>CLINICAL AI & ML</Text>
+              </View>
+              <View style={styles.aiTriageLivePill}>
+                <View style={styles.aiTriagePulseDot} />
+                <Text style={styles.aiTriageLiveText}>Cloud ML Live</Text>
+              </View>
+            </View>
+
+            <Text style={styles.aiTriageTitle}>
+              {language === 'mr'
+                ? 'AI लक्षण व मातृ आरोग्य जोखीम तपासणी'
+                : language === 'hi'
+                ? 'AI लक्षण एवं मातृ स्वास्थ्य जोखिम कैलकुलेटर'
+                : 'AI Symptom & Maternal Risk Checker'}
+            </Text>
+            <Text style={styles.aiTriageDesc}>
+              {language === 'mr'
+                ? '४१ आजार आणि गर्भधारणा जोखमीचे स्वयंचलित क्लिनिकल विश्लेषण'
+                : language === 'hi'
+                ? '41 बीमारियों और गर्भावस्था जोखिम का रीयल-टाइम क्लिनिकल विश्लेषण'
+                : 'Instant clinical screening for 41 conditions & prenatal health'}
+            </Text>
+
+            <View style={styles.aiTriageFooter}>
+              <View style={styles.aiTriageTagsRow}>
+                <Text style={styles.aiTriageTag}>🤰 Maternal Risk</Text>
+                <Text style={styles.aiTriageTag}>🦠 41 Diseases</Text>
+              </View>
+              <View style={styles.aiTriageStartBtn}>
+                <Text style={styles.aiTriageStartBtnText}>Start Check</Text>
+                <Ionicons name="arrow-forward" size={13} color="#0F766E" />
+              </View>
+            </View>
+          </LinearGradient>
+        </TouchableOpacity>
+
         {/* Section Header: Healthcare Quick Actions */}
         <View style={styles.sectionHeaderRow}>
           <View>
@@ -1972,5 +2023,107 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  aiTriageBanner: {
+    borderRadius: 20,
+    marginBottom: 20,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
+  aiTriageGradient: {
+    padding: 18,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(94, 234, 212, 0.3)',
+  },
+  aiTriageTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  aiTriageBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(20, 184, 166, 0.25)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  aiTriageBadgeText: {
+    color: '#5EEAD4',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  aiTriageLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  aiTriagePulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#34D399',
+  },
+  aiTriageLiveText: {
+    color: '#6EE7B7',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  aiTriageTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
+  aiTriageDesc: {
+    fontSize: 12.5,
+    color: '#CCFBF1',
+    marginTop: 4,
+    lineHeight: 18,
+  },
+  aiTriageFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  aiTriageTagsRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  aiTriageTag: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  aiTriageStartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  aiTriageStartBtnText: {
+    color: '#0F766E',
+    fontSize: 12,
+    fontWeight: '800',
   },
 });

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -382,6 +383,27 @@ export default function AssistantScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* ML Clinical Triage Quick Shortcuts */}
+      <View style={styles.mlToolsStrip}>
+        <TouchableOpacity
+          style={styles.mlToolPill}
+          activeOpacity={0.8}
+          onPress={() => router.push('/ai-triage' as any)}
+        >
+          <Ionicons name="heart-circle" size={16} color="#0F766E" />
+          <Text style={styles.mlToolText}>Maternal Risk AI</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.mlToolPill}
+          activeOpacity={0.8}
+          onPress={() => router.push('/ai-triage' as any)}
+        >
+          <Ionicons name="fitness" size={16} color="#0F766E" />
+          <Text style={styles.mlToolText}>41-Disease Checker</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* Suggested Quick Prompts */}
       <View style={styles.suggestionsWrapper}>
@@ -1047,5 +1069,29 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  mlToolsStrip: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 4,
+    backgroundColor: '#FFFFFF',
+  },
+  mlToolPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  mlToolText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0F766E',
   },
 });
