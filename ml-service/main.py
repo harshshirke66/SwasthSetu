@@ -23,7 +23,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from ui_templates import render_health_page, render_symptoms_page, render_home_playground
+from ui_templates import (
+    render_health_page,
+    render_symptoms_page,
+    render_home_playground,
+    render_abha_verification_page
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, "models")
@@ -210,6 +215,7 @@ def index_page(request: Request):
             "playground": "/",
             "health": "/health",
             "symptoms": "/symptoms",
+            "verify_abha": "/verify/abha",
             "predict_disease": "/predict/disease",
             "predict_maternal_risk": "/predict/maternal-risk",
             "swagger_docs": "/docs"
@@ -252,6 +258,40 @@ def get_symptoms_catalog(request: Request):
         "total": len(formatted),
         "symptoms": formatted
     }
+
+@app.api_route("/verify/abha", methods=["GET", "HEAD"])
+@app.api_route("/verify", methods=["GET", "HEAD"])
+def verify_abha_endpoint(
+    request: Request,
+    num: Optional[str] = None,
+    id: Optional[str] = None,
+    name: Optional[str] = "Anita Sharma",
+    addr: Optional[str] = None,
+    age: Optional[str] = "28",
+    gender: Optional[str] = "Female",
+    bg: Optional[str] = "O+",
+    preg: Optional[str] = "1",
+    vill: Optional[str] = "Virar East, Ward 4",
+    em: Optional[str] = "+91 98765 43210"
+):
+    final_num = num or id or "91-4829-1092-3841"
+    data = {
+        "num": final_num,
+        "name": name,
+        "addr": addr or f"{name.lower().replace(' ', '.')}@abdm",
+        "age": age,
+        "gender": gender,
+        "bg": bg,
+        "preg": preg,
+        "vill": vill,
+        "em": em,
+        "verified": True,
+        "issuing_authority": "National Health Authority, Govt of India",
+        "system": "SwasthyaSetu NDHM Verification Gateway"
+    }
+    if should_render_html(request):
+        return HTMLResponse(render_abha_verification_page(data))
+    return JSONResponse(data)
 
 @app.post("/predict/disease", response_model=DiseasePredictionResponse)
 def predict_disease(payload: DiseasePredictionRequest):

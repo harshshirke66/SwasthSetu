@@ -115,13 +115,41 @@ export default function CaptureScreen() {
   const handleParseQrString = async (rawStr: string) => {
     try {
       let parsed: any;
-      if (rawStr.trim().startsWith('{')) {
-        parsed = JSON.parse(rawStr.trim());
+      const trimmed = rawStr.trim();
+
+      if (
+        trimmed.includes('/verify/abha') ||
+        trimmed.includes('/verify') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://')
+      ) {
+        // Universal Verification Web Link (e.g. from Google Lens or ABDM QR)
+        const getParam = (k: string) => {
+          const match = trimmed.match(new RegExp(`[?&]${k}=([^&#]*)`));
+          return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : null;
+        };
+
+        const name = getParam('name') || 'Scanned Citizen';
+        parsed = {
+          name,
+          abhaNumber: getParam('num') || getParam('id') || '91-4829-1092-3841',
+          abhaAddress: getParam('addr') || `${name.toLowerCase().replace(/\s+/g, '.')}@abdm`,
+          age: getParam('age') || '26',
+          gender: getParam('gender') || 'Female',
+          bloodGroup: getParam('bg') || 'O+',
+          pregnant: getParam('preg') === '1' || getParam('preg') === 'true',
+          highRisk: getParam('highRisk') === '1' || getParam('highRisk') === 'true',
+          village: getParam('vill') || 'Virar East, Ward 4',
+          emergencyContact: getParam('em') || '+91 98765 43210',
+          address: 'Registered Household',
+        };
+      } else if (trimmed.startsWith('{')) {
+        parsed = JSON.parse(trimmed);
       } else {
         // Plain ABHA Number input
         parsed = {
           name: 'Scanned Citizen',
-          abhaNumber: rawStr.trim(),
+          abhaNumber: trimmed,
           age: '28',
           gender: 'Female',
           village: 'Registered Ward',
@@ -160,23 +188,10 @@ export default function CaptureScreen() {
   };
 
   const handleLoadDemoCard = () => {
-    const demoJson = JSON.stringify({
-      v: '1.0',
-      type: 'ABDM_ABHA_HEALTH_CARD',
-      name: 'Anita Sharma',
-      abhaNumber: '91-4829-1092-3841',
-      abhaAddress: 'anita.sharma.2026@abdm',
-      age: 28,
-      gender: 'Female',
-      bloodGroup: 'B+',
-      pregnant: true,
-      highRisk: false,
-      village: 'Virar East, Ward 4',
-      emergencyContact: '+91 98765 43210',
-      address: 'Plot 14, Shanti Nagar, Virar East',
-    });
-    setScanInputText(demoJson);
-    handleParseQrString(demoJson);
+    const demoUrl =
+      'https://swasthyasetu-ml.onrender.com/verify/abha?num=91-4829-1092-3841&name=Anita+Sharma&gender=Female&age=28&bg=B%2B&preg=1&vill=Virar+East%2C+Ward+4&em=%2B919876543210';
+    setScanInputText(demoUrl);
+    handleParseQrString(demoUrl);
   };
 
   const handleFastRegisterToSqlite = async () => {

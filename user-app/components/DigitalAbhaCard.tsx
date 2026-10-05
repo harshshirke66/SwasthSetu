@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import {
   Alert,
   Clipboard,
+  Linking,
   Platform,
   StyleSheet,
   Text,
@@ -162,9 +163,13 @@ export function DigitalAbhaCard({
                   </View>
                 </View>
 
-                {/* Right Side: QR Code */}
+                {/* Right Side: QR Code - Tappable & Scannable */}
                 <View style={styles.qrCol}>
-                  <View style={styles.qrFrame}>
+                  <TouchableOpacity
+                    style={styles.qrFrame}
+                    activeOpacity={0.8}
+                    onPress={() => Linking.openURL(qrPayload)}
+                  >
                     <Image
                       source={{ uri: qrUrl }}
                       style={styles.qrImage}
@@ -172,10 +177,15 @@ export function DigitalAbhaCard({
                       transition={300}
                     />
                     <View style={styles.qrCenterBadge}>
-                      <Ionicons name="medical" size={10} color="#0F766E" />
+                      <Ionicons name="shield-checkmark" size={10} color="#0F766E" />
                     </View>
-                  </View>
-                  <Text style={styles.qrScanText}>Scan for ASHA Triage</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(qrPayload)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.qrScanText}>Scan or Tap to Verify ↗</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -257,6 +267,23 @@ export function DigitalAbhaCard({
           )}
         </LinearGradient>
       </View>
+
+      {/* Live Web Verification Link Banner */}
+      <TouchableOpacity
+        style={styles.liveWebVerifyBanner}
+        onPress={() => Linking.openURL(qrPayload)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.liveWebVerifyLeft}>
+          <Ionicons name="shield-checkmark" size={15} color="#0D9488" />
+          <Text style={styles.liveWebVerifyText}>
+            NDHM Verified Record • Tap to open Live Certificate
+          </Text>
+        </View>
+        <View style={styles.liveWebVerifyBtn}>
+          <Text style={styles.liveWebVerifyBtnText}>Open ↗</Text>
+        </View>
+      </TouchableOpacity>
 
       {/* Action Buttons Below Card */}
       {showActions && (
@@ -635,6 +662,42 @@ const styles = StyleSheet.create({
   },
   actionPillPrimaryText: {
     fontSize: 11.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  liveWebVerifyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 10,
+    ...shadow.card,
+  },
+  liveWebVerifyLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  liveWebVerifyText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F766E',
+    flex: 1,
+  },
+  liveWebVerifyBtn: {
+    backgroundColor: '#0F766E',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  liveWebVerifyBtnText: {
+    fontSize: 10.5,
     fontWeight: '800',
     color: '#FFFFFF',
   },

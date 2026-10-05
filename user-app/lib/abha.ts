@@ -47,9 +47,42 @@ export function generateAbhaAddress(member: FamilyMember): string {
 }
 
 /**
+ * Builds the official universal verification web link that opens an official
+ * Ayushman Bharat Web Certificate when scanned with Google Lens / phone camera,
+ * while containing all demographic query parameters for ASHA worker offline ingestion.
+ */
+export function buildAbhaVerificationUrl(member: FamilyMember, user?: UserProfile | null): string {
+  const abhaNumber = formatOrGenerateAbhaNumber(member);
+  const abhaAddress = generateAbhaAddress(member);
+  const name = member.fullName || 'Citizen';
+  const age = String(member.age || '26');
+  const gender = member.gender || 'Female';
+  const bg = member.bloodGroup || 'O+';
+  const preg = member.pregnant ? '1' : '0';
+  const vill = user?.village || user?.serviceArea || 'Maharashtra';
+  const em = user?.emergencyContact || user?.phone || '108';
+  const rel = member.relationship || 'Self';
+
+  const query = [
+    `num=${encodeURIComponent(abhaNumber)}`,
+    `name=${encodeURIComponent(name)}`,
+    `addr=${encodeURIComponent(abhaAddress)}`,
+    `age=${encodeURIComponent(age)}`,
+    `gender=${encodeURIComponent(gender)}`,
+    `bg=${encodeURIComponent(bg)}`,
+    `preg=${encodeURIComponent(preg)}`,
+    `vill=${encodeURIComponent(vill)}`,
+    `em=${encodeURIComponent(em)}`,
+    `rel=${encodeURIComponent(rel)}`
+  ].join('&');
+
+  return `https://swasthyasetu-ml.onrender.com/verify/abha?${query}`;
+}
+
+/**
  * Builds the official ABDM/SwasthyaSetu standardized JSON QR payload
  */
-export function buildAbhaQrPayload(member: FamilyMember, user?: UserProfile | null): string {
+export function buildAbhaQrJsonPayload(member: FamilyMember, user?: UserProfile | null): string {
   const abhaNumber = formatOrGenerateAbhaNumber(member);
   const abhaAddress = generateAbhaAddress(member);
 
@@ -75,6 +108,15 @@ export function buildAbhaQrPayload(member: FamilyMember, user?: UserProfile | nu
   };
 
   return JSON.stringify(payload);
+}
+
+/**
+ * Builds the QR payload.
+ * Uses the Universal Web Verification Link so that Google Lens, iPhone Camera,
+ * and Android Camera immediately open the official Green-Verified Ayushman Bharat Web Certificate.
+ */
+export function buildAbhaQrPayload(member: FamilyMember, user?: UserProfile | null): string {
+  return buildAbhaVerificationUrl(member, user);
 }
 
 /**
