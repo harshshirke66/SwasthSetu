@@ -18,10 +18,12 @@ import joblib
 # Suppress minor unpickle scikit-learn version notices
 warnings.filterwarnings("ignore")
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
+
+from ui_templates import render_health_page, render_symptoms_page, render_home_playground
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, "models")
@@ -184,53 +186,39 @@ def extract_symptoms_from_text(text: str, all_symptoms: List[str]) -> List[str]:
 # API ROUTES
 # -------------------------------------------------------------
 
+def should_render_html(request: Request) -> bool:
+    """Returns True if the request comes from a human web browser, False for curl/APIs."""
+    if request.query_params.get("format") == "json":
+        return False
+    accept = request.headers.get("accept", "")
+    return "text/html" in accept
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     # Return 204 No Content to suppress browser 404 logs
     return Response(status_code=204)
 
-@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
-def index_page():
-    uptime_min = round((time.time() - START_TIME) / 60, 1)
-    return f"""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <title>SwasthyaSetu ML Engine</title>
-      <style>
-        body {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #061917; color: #F1F5F9; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }}
-        .card {{ background: #0B2925; border: 1px solid #14B8A6; border-radius: 16px; padding: 32px; max-width: 520px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }}
-        h1 {{ color: #2DD4BF; margin-top: 0; font-size: 24px; }}
-        .badge {{ background: #0D9488; color: #fff; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }}
-        ul {{ padding-left: 20px; line-height: 1.8; color: #CCFBF1; }}
-        a {{ color: #5EEAD4; text-decoration: none; font-weight: 600; }}
-        a:hover {{ text-decoration: underline; }}
-        .status {{ margin-top: 20px; padding: 12px; background: rgba(20, 184, 166, 0.15); border-radius: 8px; font-size: 13px; }}
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <span class="badge">Render Free Tier Ready</span>
-        <h1>🩺 SwasthyaSetu ML Inference API</h1>
-        <p>Production Community Public Health Machine Learning Microservice.</p>
-        <ul>
-          <li><strong>Maternal Risk:</strong> <code>POST /predict/maternal-risk</code></li>
-          <li><strong>Disease Classifier:</strong> <code>POST /predict/disease</code></li>
-          <li><strong>Symptom Catalog:</strong> <code>GET /symptoms</code></li>
-          <li><strong>API Docs:</strong> <a href="/docs">Interactive Swagger Docs (/docs)</a></li>
-        </ul>
-        <div class="status">
-          🟢 <strong>Status:</strong> Online &bull; Uptime: {uptime_min} mins &bull; RAM: &lt; 60 MB
-        </div>
-      </div>
-    </body>
-    </html>
-    """
+@app.api_route("/", methods=["GET", "HEAD"])
+def index_page(request: Request):
+    if should_render_html(request):
+        return HTMLResponse(render_home_playground())
+    return {
+        "status": "online",
+        "service": "SwasthyaSetu ML Engine",
+        "version": "1.0.0",
+        "endpoints": {
+            "playground": "/",
+            "health": "/health",
+            "symptoms": "/symptoms",
+            "predict_disease": "/predict/disease",
+            "predict_maternal_risk": "/predict/maternal-risk",
+            "swagger_docs": "/docs"
+        }
+    }
 
 @app.api_route("/health", methods=["GET", "HEAD"])
-def health_check():
-    return {
+def health_check(request: Request):
+    health_data = {
         "status": "healthy",
         "service": "SwasthyaSetu ML Engine",
         "version": "1.0.0",
@@ -242,9 +230,12 @@ def health_check():
         "symptoms_count": len(metadata.get("symptoms", [])),
         "diseases_count": len(metadata.get("diseases", []))
     }
+    if should_render_html(request):
+        return HTMLResponse(render_health_page(health_data))
+    return JSONResponse(health_data)
 
-@app.get("/symptoms")
-def get_symptoms_catalog():
+@app.api_route("/symptoms", methods=["GET", "HEAD"])
+def get_symptoms_catalog(request: Request):
     symptoms = metadata.get("symptoms", [])
     formatted = [
         {
@@ -254,6 +245,8 @@ def get_symptoms_catalog():
         }
         for s in symptoms
     ]
+    if should_render_html(request):
+        return HTMLResponse(render_symptoms_page(formatted))
     return {
         "success": True,
         "total": len(formatted),
