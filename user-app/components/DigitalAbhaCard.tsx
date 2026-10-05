@@ -27,6 +27,7 @@ interface DigitalAbhaCardProps {
   user?: UserProfile | null;
   onBookPress?: () => void;
   showActions?: boolean;
+  cardRef?: React.RefObject<any>;
 }
 
 export function DigitalAbhaCard({
@@ -34,6 +35,7 @@ export function DigitalAbhaCard({
   user,
   onBookPress,
   showActions = true,
+  cardRef,
 }: DigitalAbhaCardProps) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -62,7 +64,11 @@ export function DigitalAbhaCard({
   return (
     <View style={styles.wrapper}>
       {/* The Physical Card Container */}
-      <View style={styles.cardContainer}>
+      <View
+        ref={cardRef}
+        collapsable={false}
+        style={styles.cardContainer}
+      >
         {/* Tricolor Ribbon */}
         <View style={styles.tricolorRibbon}>
           <View style={[styles.triColorStripe, { backgroundColor: '#FF9933' }]} />

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -16,6 +16,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
 import { DigitalAbhaCard } from '../components/DigitalAbhaCard';
 import { colors, radius, shadow } from '../constants/theme';
 import { FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../lib/api';
@@ -31,6 +33,8 @@ export default function HealthCardScreen() {
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isCapturing, setIsCapturing] = useState(false);
+  const cardRef = useRef<View>(null);
 
   useEffect(() => {
     (async () => {
@@ -58,6 +62,34 @@ export default function HealthCardScreen() {
 
   const handleShare = async () => {
     if (!selectedMember) return;
+    try {
+      setIsCapturing(true);
+
+      if (cardRef.current) {
+        // Capture crystal-clear PNG photo of the actual digital card
+        const uri = await captureRef(cardRef, {
+          format: 'png',
+          quality: 1.0,
+          result: 'tmpfile',
+        });
+
+        const isAvailable = await Sharing.isAvailableAsync();
+        if (isAvailable) {
+          await Sharing.shareAsync(uri, {
+            mimeType: 'image/png',
+            dialogTitle: `Ayushman Bharat Health Card - ${selectedMember.fullName}`,
+            UTI: 'public.png',
+          });
+          return;
+        }
+      }
+    } catch (err: any) {
+      console.log('Image capture notice, falling back:', err.message);
+    } finally {
+      setIsCapturing(false);
+    }
+
+    // Text fallback if sharing photos is not supported on platform
     const abhaNum = formatOrGenerateAbhaNumber(selectedMember);
     const abhaAddr = generateAbhaAddress(selectedMember);
 
@@ -65,6 +97,7 @@ export default function HealthCardScreen() {
 Name: ${selectedMember.fullName}
 ABHA Number: ${abhaNum}
 ABHA Address: ${abhaAddr}
+Verified Certificate: https://swasthyasetu-ml.onrender.com/verify/abha?num=${abhaNum}&name=${encodeURIComponent(selectedMember.fullName)}
 Registered with SwasthyaSetu Public Digital Health Platform.`;
 
     try {
@@ -122,8 +155,13 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
             style={styles.shareIconBtn}
             onPress={handleShare}
             activeOpacity={0.8}
+            disabled={isCapturing}
           >
-            <Ionicons name="share-social" size={18} color="#FFFFFF" />
+            {isCapturing ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Ionicons name="share-social" size={18} color="#FFFFFF" />
+            )}
           </TouchableOpacity>
         </View>
 
@@ -171,6 +209,7 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
           <View>
             {/* The Digital ABHA Card Component */}
             <DigitalAbhaCard
+              cardRef={cardRef}
               member={selectedMember}
               user={user}
               showActions={true}
@@ -206,9 +245,16 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
                 style={styles.shareBigBtn}
                 onPress={handleShare}
                 activeOpacity={0.85}
+                disabled={isCapturing}
               >
-                <Ionicons name="share-outline" size={18} color="#0F766E" />
-                <Text style={styles.shareBigBtnText}>Share / Send ABHA Card</Text>
+                {isCapturing ? (
+                  <ActivityIndicator size="small" color="#0F766E" />
+                ) : (
+                  <Ionicons name="image-outline" size={19} color="#0F766E" />
+                )}
+                <Text style={styles.shareBigBtnText}>
+                  {isCapturing ? 'Capturing Card Photo...' : 'Share Card Photo / Image'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
