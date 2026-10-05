@@ -18,7 +18,8 @@ function RootLayoutNav() {
       rootSegment === 'add-family-member' ||
       rootSegment === 'book-service' ||
       rootSegment === 'family-member-details' ||
-      rootSegment === 'ai-triage';
+      rootSegment === 'ai-triage' ||
+      rootSegment === 'health-card';
 
     // If user is logged in and not in authenticated screens, go to tabs
     if (user && !isInsideAuthenticatedScreens) {
@@ -69,6 +70,13 @@ function RootLayoutNav() {
         <Stack.Screen name="family-member-details" />
         <Stack.Screen
           name="ai-triage"
+          options={{
+            presentation: 'card',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="health-card"
           options={{
             presentation: 'card',
             animation: 'slide_from_right',

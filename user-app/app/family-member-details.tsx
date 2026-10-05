@@ -11,19 +11,22 @@ import {
   View,
 } from 'react-native';
 import { colors, radius, shadow, spacing } from '../constants/theme';
-import { FamilyMember, fetchFamilyMembers, getStoredUser } from '../lib/api';
+import { DigitalAbhaCard } from '../components/DigitalAbhaCard';
+import { FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../lib/api';
 
 export default function FamilyMemberDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [member, setMember] = useState<FamilyMember | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       try {
-        const user = await getStoredUser();
-        if (!user) return;
-        const members = await fetchFamilyMembers(user.id);
+        const stored = await getStoredUser();
+        if (!stored) return;
+        setUser(stored);
+        const members = await fetchFamilyMembers(stored.id);
         const found = members.find((m) => m.id === id);
         setMember(found || null);
       } catch (err) {
@@ -101,12 +104,8 @@ export default function FamilyMemberDetailsScreen() {
 
         {/* Health ID & Vitals Overview */}
         <View style={styles.body}>
-          {member.healthId && (
-            <View style={styles.infoCard}>
-              <Text style={styles.infoLabel}>Ayushman Bharat Health Account (ABHA)</Text>
-              <Text style={styles.infoValHighlight}>{member.healthId}</Text>
-            </View>
-          )}
+          {/* Official Ayushman Bharat Digital ABHA Card Component */}
+          <DigitalAbhaCard member={member} user={user} showActions={true} />
 
           {member.notes && (
             <View style={styles.infoCard}>

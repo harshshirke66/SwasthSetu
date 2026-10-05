@@ -135,6 +135,38 @@ export default function FamilyScreen() {
             />
           }
         >
+          {/* ABHA Universal Digital Health Banner */}
+          {familyMembers.length > 0 && !searchQuery && (
+            <TouchableOpacity
+              style={styles.abhaBanner}
+              activeOpacity={0.88}
+              onPress={() => router.push('/health-card' as any)}
+            >
+              <LinearGradient
+                colors={['#042F2C', '#0F766E']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.abhaBannerGradient}
+              >
+                <View style={styles.abhaBannerIconCircle}>
+                  <Ionicons name="card" size={18} color="#5EEAD4" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={styles.abhaBannerTitle}>Digital ABHA Health Cards</Text>
+                    <View style={styles.abhaBannerBadge}>
+                      <Text style={styles.abhaBannerBadgeText}>ABDM</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.abhaBannerSub}>
+                    Official digital health cards with scannable QR codes for all members.
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#5EEAD4" />
+              </LinearGradient>
+            </TouchableOpacity>
+          )}
+
           {filteredMembers.length === 0 ? (
             <View style={styles.emptyContainer}>
               <View style={styles.emptyIconCircle}>
@@ -253,6 +285,20 @@ export default function FamilyScreen() {
 
                     <View style={styles.actionLinksRow}>
                       <TouchableOpacity
+                        style={styles.abhaCardBtn}
+                        activeOpacity={0.8}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/health-card',
+                            params: { memberId: member.id },
+                          } as any)
+                        }
+                      >
+                        <Ionicons name="card-outline" size={13} color="#0F766E" />
+                        <Text style={styles.abhaCardBtnText}>ABHA Card</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
                         style={styles.bookCheckupBtn}
                         activeOpacity={0.8}
                         onPress={() => router.push('/book-service')}
@@ -262,7 +308,7 @@ export default function FamilyScreen() {
                       </TouchableOpacity>
 
                       <View style={styles.dossierBtn}>
-                        <Text style={styles.viewRecordsText}>View Dossier</Text>
+                        <Text style={styles.viewRecordsText}>Dossier</Text>
                         <Ionicons name="arrow-forward" size={12} color={colors.primary} />
                       </View>
                     </View>
@@ -618,5 +664,63 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  abhaBanner: {
+    borderRadius: 18,
+    marginBottom: 16,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
+  abhaBannerGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    gap: 12,
+  },
+  abhaBannerIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  abhaBannerTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  abhaBannerBadge: {
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  abhaBannerBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '900',
+    color: '#6EE7B7',
+  },
+  abhaBannerSub: {
+    fontSize: 11.5,
+    color: '#CCFBF1',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  abhaCardBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
+  abhaCardBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0F766E',
   },
 });
