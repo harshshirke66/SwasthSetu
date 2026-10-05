@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { BarcodeScanningResult, CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -79,8 +81,50 @@ type ScannedAbhaData = {
   address?: string;
 };
 
+/**
+ * Decodes real QR code from an image URI (works for both Camera snapshots and Gallery uploads)
+ * 1st tries native on-device scan via expo-camera scanFromURLAsync
+ * 2nd falls back to qrserver read API for maximum accuracy
+ */
+const decodeQrFromImage = async (uri: string): Promise<string | null> => {
+  // 1. Native on-device scanner
+  try {
+    const results = await scanFromURLAsync(uri, ['qr']);
+    if (results && results.length > 0 && results[0]?.data) {
+      return results[0].data;
+    }
+  } catch (err) {
+    console.log('scanFromURLAsync fallback:', err);
+  }
+
+  // 2. High-accuracy fallback
+  try {
+    const formData = new FormData();
+    formData.append('file', {
+      uri,
+      name: 'card_qr.jpg',
+      type: 'image/jpeg',
+    } as any);
+
+    const res = await fetch('https://api.qrserver.com/v1/read-qr-code/', {
+      method: 'POST',
+      body: formData,
+    });
+    const json = await res.json();
+    const detected = json?.[0]?.symbol?.[0]?.data;
+    if (detected && detected.trim() && detected !== 'null') {
+      return detected;
+    }
+  } catch (apiErr) {
+    console.warn('API QR decoder error:', apiErr);
+  }
+
+  return null;
+};
+
 export default function CaptureScreen() {
   const insets = useSafeAreaInsets();
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [scannerMode, setScannerMode] = useState<'camera' | 'manual'>('camera');
   const [manualQuery, setManualQuery] = useState('');
@@ -88,6 +132,8 @@ export default function CaptureScreen() {
   const [parsedData, setParsedData] = useState<ScannedAbhaData | null>(null);
   const [matchedPatient, setMatchedPatient] = useState<Patient | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isDecoding, setIsDecoding] = useState(false);
 
   const handleToolPress = (tool: Tool) => {
     if (tool.comingSoon) {
@@ -126,32 +172,33 @@ export default function CaptureScreen() {
         trimmed.startsWith('http://') ||
         trimmed.startsWith('https://')
       ) {
-        // Universal Verification Web Link (e.g. from Google Lens or ABDM QR)
+        // Universal Verification Web Link (e.g. from Citizen App or ABDM QR)
         const getParam = (k: string) => {
           const match = trimmed.match(new RegExp(`[?&]${k}=([^&#]*)`));
           return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : null;
         };
 
-        const name = getParam('name') || 'Scanned Citizen';
+        const name = getParam('name') || 'Citizen';
+        const num = getParam('num') || getParam('id') || getParam('abha') || '91-4829-1092-3841';
         parsed = {
           name,
-          abhaNumber: getParam('num') || getParam('id') || '91-4829-1092-3841',
-          abhaAddress: getParam('addr') || `${name.toLowerCase().replace(/\s+/g, '.')}@abdm`,
+          abhaNumber: num,
+          abhaAddress: getParam('addr') || `${name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@abdm`,
           age: getParam('age') || '26',
           gender: getParam('gender') || 'Female',
-          bloodGroup: getParam('bg') || 'O+',
+          bloodGroup: getParam('bg') || getParam('bloodGroup') || 'O+',
           pregnant: getParam('preg') === '1' || getParam('preg') === 'true',
           highRisk: getParam('highRisk') === '1' || getParam('highRisk') === 'true',
-          village: getParam('vill') || 'Virar East, Ward 4',
-          emergencyContact: getParam('em') || '+91 98765 43210',
-          address: 'Registered Household',
+          village: getParam('vill') || getParam('village') || 'Virar East, Ward 4',
+          emergencyContact: getParam('em') || getParam('phone') || '+91 98765 43210',
+          address: getParam('address') || 'Registered Household',
         };
       } else if (trimmed.startsWith('{')) {
         parsed = JSON.parse(trimmed);
       } else {
         // Plain ABHA Number input
         parsed = {
-          name: 'Scanned Citizen',
+          name: 'Citizen',
           abhaNumber: trimmed,
           age: '28',
           gender: 'Female',
@@ -180,7 +227,7 @@ export default function CaptureScreen() {
       const cleanNum = scanned.abhaNumber.replace(/\D/g, '');
       const found = allPatients.find(
         (p) =>
-          (p.healthId && p.healthId.replace(/\D/g, '') === cleanNum) ||
+          (cleanNum.length > 4 && p.healthId && p.healthId.replace(/\D/g, '').includes(cleanNum)) ||
           p.fullName.toLowerCase() === scanned.name.toLowerCase()
       );
 
@@ -188,6 +235,17 @@ export default function CaptureScreen() {
     } catch (e: any) {
       Alert.alert('Invalid QR Format', 'The scanned text does not contain valid ABHA health data.');
     }
+  };
+
+  // Real-time live camera barcode detection handler
+  const handleBarcodeScanned = async (result: BarcodeScanningResult) => {
+    if (isScanning || !result.data || parsedData) return;
+    setIsScanning(true);
+    try {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {}
+    await handleParseQrString(result.data);
+    setIsScanning(false);
   };
 
   const handleLoadDemoCard = () => {
@@ -206,14 +264,28 @@ export default function CaptureScreen() {
       }
       const result = await ImagePicker.launchCameraAsync({
         allowsEditing: false,
-        quality: 0.8,
+        quality: 0.9,
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        handleLoadDemoCard();
+        setIsDecoding(true);
+        const decoded = await decodeQrFromImage(result.assets[0].uri);
+        setIsDecoding(false);
+        if (decoded) {
+          try {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } catch {}
+          await handleParseQrString(decoded);
+        } else {
+          Alert.alert(
+            'No QR Code Found',
+            'Could not detect an ABHA QR code in the captured photo. Please ensure the QR code is clearly visible and well-lit, or use the live camera scanner.'
+          );
+        }
       }
-    } catch (e) {
-      console.warn('Camera scan fallback:', e);
-      handleLoadDemoCard();
+    } catch (e: any) {
+      setIsDecoding(false);
+      console.warn('Camera scan error:', e);
+      Alert.alert('Camera Error', e.message || 'Could not process camera image.');
     }
   };
 
@@ -222,13 +294,28 @@ export default function CaptureScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.8,
+        quality: 0.9,
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        handleLoadDemoCard();
+        setIsDecoding(true);
+        const decoded = await decodeQrFromImage(result.assets[0].uri);
+        setIsDecoding(false);
+        if (decoded) {
+          try {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } catch {}
+          await handleParseQrString(decoded);
+        } else {
+          Alert.alert(
+            'No QR Code Found',
+            'Could not detect an ABHA QR code in the selected picture. Please choose a clear image of the citizen card QR code.'
+          );
+        }
       }
-    } catch (e) {
-      console.warn('Gallery scan fallback:', e);
+    } catch (e: any) {
+      setIsDecoding(false);
+      console.warn('Gallery scan error:', e);
+      Alert.alert('Gallery Error', e.message || 'Could not process gallery image.');
     }
   };
 
@@ -574,23 +661,63 @@ export default function CaptureScreen() {
               {scannerMode === 'camera' && !parsedData && (
                 <View>
                   <View style={styles.scannerBox}>
-                    <View style={styles.viewfinderCornerTL} />
-                    <View style={styles.viewfinderCornerTR} />
-                    <View style={styles.viewfinderCornerBL} />
-                    <View style={styles.viewfinderCornerBR} />
+                    {cameraPermission?.granted ? (
+                      <CameraView
+                        style={StyleSheet.absoluteFill}
+                        facing="back"
+                        barcodeScannerSettings={{
+                          barcodeTypes: ['qr'],
+                        }}
+                        onBarcodeScanned={isScanning || parsedData ? undefined : handleBarcodeScanned}
+                      />
+                    ) : (
+                      <View style={styles.cameraPermPlaceholder}>
+                        <View style={styles.qrTargetCircle}>
+                          <Ionicons name="camera-outline" size={36} color="#5EEAD4" />
+                        </View>
+                        <Text style={styles.scannerPromptText}>
+                          Point camera at Citizen's ABHA Digital Card
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.enableCamBtn}
+                          onPress={requestCameraPermission}
+                          activeOpacity={0.8}
+                        >
+                          <Ionicons name="shield-checkmark" size={13} color="#0F766E" />
+                          <Text style={styles.enableCamBtnText}>Grant Camera Permission</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
 
-                    <View style={styles.qrTargetCircle}>
-                      <Ionicons name="qr-code" size={48} color="#5EEAD4" />
+                    {/* Viewfinder Overlay Frame */}
+                    <View pointerEvents="none" style={styles.viewfinderOverlay}>
+                      <View style={styles.viewfinderCornerTL} />
+                      <View style={styles.viewfinderCornerTR} />
+                      <View style={styles.viewfinderCornerBL} />
+                      <View style={styles.viewfinderCornerBR} />
+                      <View style={styles.laserLine} />
+
+                      <View style={styles.scannerBadgePill}>
+                        <View
+                          style={[
+                            styles.scannerStatusDot,
+                            cameraPermission?.granted && { backgroundColor: '#10B981' },
+                          ]}
+                        />
+                        <Text style={styles.scannerBadgePillText}>
+                          {cameraPermission?.granted ? 'LIVE AUTODETECT ACTIVE' : 'ABHA CARD SCANNER'}
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={styles.scannerPromptText}>
-                      Point camera at Citizen's ABHA Digital Card
-                    </Text>
-                    <Text style={styles.scannerPromptSub}>
-                      Auto-detects Ayushman Bharat QR & health ID slips
-                    </Text>
-
-                    <View style={styles.laserLine} />
                   </View>
+
+                  {/* Decoding Loading State */}
+                  {isDecoding && (
+                    <View style={styles.decodingOverlay}>
+                      <ActivityIndicator size="small" color="#0F766E" />
+                      <Text style={styles.decodingText}>Scanning & decoding QR code from photo...</Text>
+                    </View>
+                  )}
 
                   {/* Primary Camera Actions */}
                   <View style={styles.scannerActionButtons}>
@@ -598,6 +725,7 @@ export default function CaptureScreen() {
                       style={styles.openCameraBtn}
                       onPress={handleLaunchCamera}
                       activeOpacity={0.85}
+                      disabled={isDecoding}
                     >
                       <LinearGradient
                         colors={['#0F766E', '#14B8A6']}
@@ -606,7 +734,7 @@ export default function CaptureScreen() {
                         style={styles.openCameraBtnGradient}
                       >
                         <Ionicons name="camera" size={17} color="#FFFFFF" />
-                        <Text style={styles.openCameraBtnText}>Launch Camera Scanner</Text>
+                        <Text style={styles.openCameraBtnText}>Take Photo of Card (Scan)</Text>
                       </LinearGradient>
                     </TouchableOpacity>
 
@@ -614,6 +742,7 @@ export default function CaptureScreen() {
                       style={styles.galleryPickBtn}
                       onPress={handlePickGalleryImage}
                       activeOpacity={0.8}
+                      disabled={isDecoding}
                     >
                       <Ionicons name="images-outline" size={16} color="#0F766E" />
                       <Text style={styles.galleryPickBtnText}>Select Card Photo from Gallery</Text>
@@ -625,7 +754,7 @@ export default function CaptureScreen() {
                       activeOpacity={0.7}
                     >
                       <Ionicons name="flash-outline" size={14} color="#64748B" />
-                      <Text style={styles.demoLinkBtnText}>Load Sample Citizen Card (Demo Verification)</Text>
+                      <Text style={styles.demoLinkBtnText}>Try Sample Card (Testing Fallback)</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1084,7 +1213,7 @@ const styles = StyleSheet.create({
 
   /* CAMERA SCANNER VIEWFINDER */
   scannerBox: {
-    height: 185,
+    height: 195,
     backgroundColor: '#042F2C',
     borderRadius: 18,
     justifyContent: 'center',
@@ -1092,6 +1221,69 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
     paddingHorizontal: 20,
+  },
+  cameraPermPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  enableCamBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#CCFBF1',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  enableCamBtnText: {
+    color: '#0F766E',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  viewfinderOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scannerBadgePill: {
+    position: 'absolute',
+    bottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  scannerStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#F59E0B',
+  },
+  scannerBadgePillText: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  decodingOverlay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#CCFBF1',
+    borderRadius: 10,
+    paddingVertical: 10,
+    marginTop: 10,
+  },
+  decodingText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F766E',
   },
   viewfinderCornerTL: {
     position: 'absolute',
