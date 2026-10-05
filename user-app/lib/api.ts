@@ -370,7 +370,7 @@ export async function predictMaternalRiskFromMl(params: {
   const mlUrl = getMlApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
     const response = await fetch(`${mlUrl}/predict/maternal-risk`, {
       method: 'POST',
@@ -383,7 +383,7 @@ export async function predictMaternalRiskFromMl(params: {
     if (!response.ok) return null;
     return await response.json();
   } catch (err: any) {
-    console.warn('Render ML Maternal API unreachable:', err.message);
+    console.log('Render ML Maternal API notice:', err.message);
     return null;
   }
 }
@@ -412,7 +412,7 @@ export async function predictDiseaseFromMl(
   const mlUrl = getMlApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
     const response = await fetch(`${mlUrl}/predict/disease`, {
       method: 'POST',
@@ -425,7 +425,7 @@ export async function predictDiseaseFromMl(
     if (!response.ok) return null;
     return await response.json();
   } catch (err: any) {
-    console.warn('Disease ML API unreachable:', err.message);
+    console.log('Disease ML API notice:', err.message);
     return null;
   }
 }
@@ -436,11 +436,18 @@ export type SymptomItem = {
   category: string;
 };
 
+// In-memory symptoms cache to prevent redundant network fetches
+let cachedSymptomsCatalog: SymptomItem[] | null = null;
+
 export async function fetchSymptomsCatalogFromMl(): Promise<SymptomItem[]> {
+  if (cachedSymptomsCatalog && cachedSymptomsCatalog.length > 0) {
+    return cachedSymptomsCatalog;
+  }
+
   const mlUrl = getMlApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout for cold start / initial handshake
 
     const response = await fetch(`${mlUrl}/symptoms?format=json`, {
       headers: { 'Accept': 'application/json' },
@@ -450,29 +457,34 @@ export async function fetchSymptomsCatalogFromMl(): Promise<SymptomItem[]> {
     clearTimeout(timeout);
     if (!response.ok) throw new Error('Status ' + response.status);
     const data = await response.json();
-    return data.symptoms || [];
+    if (Array.isArray(data.symptoms) && data.symptoms.length > 0) {
+      cachedSymptomsCatalog = data.symptoms;
+      return data.symptoms;
+    }
   } catch (err: any) {
-    console.warn('Symptoms catalog fetch error, using local fallback:', err.message);
-    return [
-      { id: 'high_fever', label: 'High Fever', category: 'systemic' },
-      { id: 'mild_fever', label: 'Mild Fever', category: 'systemic' },
-      { id: 'chills', label: 'Chills', category: 'systemic' },
-      { id: 'shivering', label: 'Shivering', category: 'systemic' },
-      { id: 'cough', label: 'Cough', category: 'localized' },
-      { id: 'headache', label: 'Headache', category: 'localized' },
-      { id: 'vomiting', label: 'Vomiting', category: 'localized' },
-      { id: 'nausea', label: 'Nausea', category: 'localized' },
-      { id: 'skin_rash', label: 'Skin Rash', category: 'localized' },
-      { id: 'joint_pain', label: 'Joint Pain', category: 'localized' },
-      { id: 'muscle_pain', label: 'Muscle Pain', category: 'localized' },
-      { id: 'fatigue', label: 'Fatigue', category: 'systemic' },
-      { id: 'breathlessness', label: 'Breathlessness', category: 'localized' },
-      { id: 'chest_pain', label: 'Chest Pain', category: 'localized' },
-      { id: 'diarrhoea', label: 'Diarrhoea', category: 'localized' },
-      { id: 'abdominal_pain', label: 'Abdominal Pain', category: 'localized' },
-      { id: 'yellowish_skin', label: 'Yellowish Skin (Jaundice)', category: 'localized' },
-      { id: 'loss_of_appetite', label: 'Loss Of Appetite', category: 'localized' },
-    ];
+    // Graceful offline fallback without displaying intrusive LogBox yellow warning
+    console.log('Symptoms catalog using local clinical list:', err.message);
   }
+
+  return [
+    { id: 'high_fever', label: 'High Fever', category: 'systemic' },
+    { id: 'mild_fever', label: 'Mild Fever', category: 'systemic' },
+    { id: 'chills', label: 'Chills', category: 'systemic' },
+    { id: 'shivering', label: 'Shivering', category: 'systemic' },
+    { id: 'cough', label: 'Cough', category: 'localized' },
+    { id: 'headache', label: 'Headache', category: 'localized' },
+    { id: 'vomiting', label: 'Vomiting', category: 'localized' },
+    { id: 'nausea', label: 'Nausea', category: 'localized' },
+    { id: 'skin_rash', label: 'Skin Rash', category: 'localized' },
+    { id: 'joint_pain', label: 'Joint Pain', category: 'localized' },
+    { id: 'muscle_pain', label: 'Muscle Pain', category: 'localized' },
+    { id: 'fatigue', label: 'Fatigue', category: 'systemic' },
+    { id: 'breathlessness', label: 'Breathlessness', category: 'localized' },
+    { id: 'chest_pain', label: 'Chest Pain', category: 'localized' },
+    { id: 'diarrhoea', label: 'Diarrhoea', category: 'localized' },
+    { id: 'abdominal_pain', label: 'Abdominal Pain', category: 'localized' },
+    { id: 'yellowish_skin', label: 'Yellowish Skin (Jaundice)', category: 'localized' },
+    { id: 'loss_of_appetite', label: 'Loss Of Appetite', category: 'localized' },
+  ];
 }
 

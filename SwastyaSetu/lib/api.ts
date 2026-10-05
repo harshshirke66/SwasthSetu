@@ -288,7 +288,7 @@ export async function predictMaternalRiskFromMl(params: {
   const mlUrl = getMlApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000); // 5 sec timeout to avoid blocking field worker
+    const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout for cold start / initial handshake
 
     const response = await fetch(`${mlUrl}/predict/maternal-risk`, {
       method: 'POST',
@@ -301,7 +301,7 @@ export async function predictMaternalRiskFromMl(params: {
     if (!response.ok) return null;
     return await response.json();
   } catch (err: any) {
-    console.warn('Render ML Maternal API unreachable or cold starting, falling back to local model:', err.message);
+    console.log('Render ML Maternal API notice, using local offline model:', err.message);
     return null;
   }
 }
@@ -324,7 +324,7 @@ export async function predictDiseaseFromMl(
   const mlUrl = getMlApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
     const response = await fetch(`${mlUrl}/predict/disease`, {
       method: 'POST',
@@ -337,7 +337,7 @@ export async function predictDiseaseFromMl(
     if (!response.ok) return null;
     return await response.json();
   } catch (err: any) {
-    console.warn('Render ML Disease API unreachable or cold starting:', err.message);
+    console.log('Render ML Disease API notice:', err.message);
     return null;
   }
 }
