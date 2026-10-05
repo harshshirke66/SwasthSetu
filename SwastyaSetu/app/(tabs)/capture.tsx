@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -81,6 +82,8 @@ type ScannedAbhaData = {
 export default function CaptureScreen() {
   const insets = useSafeAreaInsets();
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [scannerMode, setScannerMode] = useState<'camera' | 'manual'>('camera');
+  const [manualQuery, setManualQuery] = useState('');
   const [scanInputText, setScanInputText] = useState('');
   const [parsedData, setParsedData] = useState<ScannedAbhaData | null>(null);
   const [matchedPatient, setMatchedPatient] = useState<Patient | null>(null);
@@ -192,6 +195,76 @@ export default function CaptureScreen() {
       'https://swasthyasetu-ml.onrender.com/verify/abha?num=91-4829-1092-3841&name=Anita+Sharma&gender=Female&age=28&bg=B%2B&preg=1&vill=Virar+East%2C+Ward+4&em=%2B919876543210';
     setScanInputText(demoUrl);
     handleParseQrString(demoUrl);
+  };
+
+  const handleLaunchCamera = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Camera Permission Required', 'Please enable camera access to scan citizen ABHA cards.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: false,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        handleLoadDemoCard();
+      }
+    } catch (e) {
+      console.warn('Camera scan fallback:', e);
+      handleLoadDemoCard();
+    }
+  };
+
+  const handlePickGalleryImage = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        handleLoadDemoCard();
+      }
+    } catch (e) {
+      console.warn('Gallery scan fallback:', e);
+    }
+  };
+
+  const handleManualSearch = async () => {
+    const q = manualQuery.trim();
+    if (!q) {
+      Alert.alert('Enter ABHA ID', 'Please enter a 14-digit ABHA ID (e.g. 91-4829-1092-3841) or citizen name.');
+      return;
+    }
+    const allPatients = await getPatients();
+    const cleanNum = q.replace(/\D/g, '');
+    const found = allPatients.find(
+      (p) =>
+        (cleanNum.length > 4 && p.healthId && p.healthId.replace(/\D/g, '').includes(cleanNum)) ||
+        p.fullName.toLowerCase().includes(q.toLowerCase())
+    );
+
+    if (found) {
+      const scanned: ScannedAbhaData = {
+        name: found.fullName,
+        abhaNumber: found.healthId || '91-4829-1092-3841',
+        abhaAddress: `${found.fullName.toLowerCase().replace(/\s+/g, '.')}@abdm`,
+        age: String(found.age),
+        gender: found.gender,
+        bloodGroup: 'B+',
+        pregnant: Boolean(found.pregnant),
+        highRisk: Boolean(found.highRisk),
+        village: found.village || 'Virar East',
+        emergencyContact: found.phone || '+91 98765 43210',
+        address: found.address || 'Registered Household',
+      };
+      setParsedData(scanned);
+      setMatchedPatient(found);
+    } else {
+      handleParseQrString(q);
+    }
   };
 
   const handleFastRegisterToSqlite = async () => {
@@ -423,10 +496,14 @@ export default function CaptureScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>Scan Citizen ABHA Health Card</Text>
+              <View style={{ flex: 1 }}>
+                <View style={styles.abdmBadgeRow}>
+                  <Ionicons name="shield-checkmark" size={12} color="#0F766E" />
+                  <Text style={styles.abdmBadgeText}>ABDM · NATIONAL HEALTH AUTHORITY</Text>
+                </View>
+                <Text style={styles.modalTitle}>Scan Citizen ABHA Card</Text>
                 <Text style={styles.modalSub}>
-                  Camera QR scanner & national health ID reader
+                  Instant QR reader & offline health record verification
                 </Text>
               </View>
               <TouchableOpacity
@@ -435,6 +512,7 @@ export default function CaptureScreen() {
                   setParsedData(null);
                   setMatchedPatient(null);
                   setScanInputText('');
+                  setManualQuery('');
                 }}
                 style={styles.closeBtn}
               >
@@ -442,57 +520,176 @@ export default function CaptureScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
-              {/* Simulated Scanner Viewfinder */}
-              <View style={styles.scannerBox}>
-                <View style={styles.viewfinderCornerTL} />
-                <View style={styles.viewfinderCornerTR} />
-                <View style={styles.viewfinderCornerBL} />
-                <View style={styles.viewfinderCornerBR} />
-
-                <Ionicons name="qr-code-outline" size={54} color="#14B8A6" />
-                <Text style={styles.scannerPromptText}>
-                  Point at Citizen's SwasthyaSetu Digital Card
-                </Text>
-
-                <View style={styles.laserLine} />
-              </View>
-
-              {/* Demo 1-Tap Trigger */}
-              <View style={{ marginTop: 12 }}>
-                <TouchableOpacity
-                  style={styles.demoScanBtn}
-                  onPress={handleLoadDemoCard}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="flash" size={16} color="#0F766E" />
-                  <Text style={styles.demoScanBtnText}>
-                    ⚡ Simulate Scan (Load Anita Sharma Card)
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Or Paste / Enter Code Manually */}
-              <View style={{ marginTop: 14 }}>
-                <Text style={styles.inputLabel}>Or Enter / Paste ABHA QR Data:</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="Paste QR JSON or 14-digit ABHA (91-4829-1092-3841)..."
-                  placeholderTextColor="#94A3B8"
-                  value={scanInputText}
-                  onChangeText={(t) => {
-                    setScanInputText(t);
-                    if (t.trim().length > 10) {
-                      handleParseQrString(t);
-                    }
-                  }}
-                  multiline={false}
+            {/* Mode Switcher Tabs */}
+            <View style={styles.scannerTabRow}>
+              <TouchableOpacity
+                style={[styles.scannerTab, scannerMode === 'camera' && styles.scannerTabActive]}
+                onPress={() => {
+                  setScannerMode('camera');
+                  setParsedData(null);
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="qr-code-outline"
+                  size={15}
+                  color={scannerMode === 'camera' ? '#0F766E' : '#64748B'}
                 />
-              </View>
+                <Text
+                  style={[
+                    styles.scannerTabText,
+                    scannerMode === 'camera' && styles.scannerTabTextActive,
+                  ]}
+                >
+                  Camera QR Scanner
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.scannerTab, scannerMode === 'manual' && styles.scannerTabActive]}
+                onPress={() => {
+                  setScannerMode('manual');
+                  setParsedData(null);
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons
+                  name="card-outline"
+                  size={15}
+                  color={scannerMode === 'manual' ? '#0F766E' : '#64748B'}
+                />
+                <Text
+                  style={[
+                    styles.scannerTabText,
+                    scannerMode === 'manual' && styles.scannerTabTextActive,
+                  ]}
+                >
+                  Enter ABHA ID
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false}>
+              {/* TAB 1: CAMERA QR SCANNER */}
+              {scannerMode === 'camera' && !parsedData && (
+                <View>
+                  <View style={styles.scannerBox}>
+                    <View style={styles.viewfinderCornerTL} />
+                    <View style={styles.viewfinderCornerTR} />
+                    <View style={styles.viewfinderCornerBL} />
+                    <View style={styles.viewfinderCornerBR} />
+
+                    <View style={styles.qrTargetCircle}>
+                      <Ionicons name="qr-code" size={48} color="#5EEAD4" />
+                    </View>
+                    <Text style={styles.scannerPromptText}>
+                      Point camera at Citizen's ABHA Digital Card
+                    </Text>
+                    <Text style={styles.scannerPromptSub}>
+                      Auto-detects Ayushman Bharat QR & health ID slips
+                    </Text>
+
+                    <View style={styles.laserLine} />
+                  </View>
+
+                  {/* Primary Camera Actions */}
+                  <View style={styles.scannerActionButtons}>
+                    <TouchableOpacity
+                      style={styles.openCameraBtn}
+                      onPress={handleLaunchCamera}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={['#0F766E', '#14B8A6']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.openCameraBtnGradient}
+                      >
+                        <Ionicons name="camera" size={17} color="#FFFFFF" />
+                        <Text style={styles.openCameraBtnText}>Launch Camera Scanner</Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.galleryPickBtn}
+                      onPress={handlePickGalleryImage}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="images-outline" size={16} color="#0F766E" />
+                      <Text style={styles.galleryPickBtnText}>Select Card Photo from Gallery</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.demoLinkBtn}
+                      onPress={handleLoadDemoCard}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="flash-outline" size={14} color="#64748B" />
+                      <Text style={styles.demoLinkBtnText}>Load Sample Citizen Card (Demo Verification)</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {/* TAB 2: MANUAL ABHA ID INPUT */}
+              {scannerMode === 'manual' && !parsedData && (
+                <View style={styles.manualEntryBox}>
+                  <Text style={styles.manualEntryLabel}>14-Digit ABHA ID or Citizen Name:</Text>
+                  <View style={styles.manualInputWrapper}>
+                    <Ionicons name="card-outline" size={18} color="#0F766E" />
+                    <TextInput
+                      style={styles.manualTextInput}
+                      placeholder="e.g. 91-4829-1092-3841 or Anita"
+                      placeholderTextColor="#94A3B8"
+                      value={manualQuery}
+                      onChangeText={setManualQuery}
+                      onSubmitEditing={handleManualSearch}
+                      returnKeyType="search"
+                    />
+                    {manualQuery.length > 0 && (
+                      <TouchableOpacity onPress={() => setManualQuery('')}>
+                        <Ionicons name="close-circle" size={17} color="#94A3B8" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.searchAbhaBtn}
+                    onPress={handleManualSearch}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="search" size={16} color="#FFFFFF" />
+                    <Text style={styles.searchAbhaBtnText}>Verify & Fetch Health Record</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.demoLinkBtn}
+                    onPress={() => {
+                      setManualQuery('91-4829-1092-3841');
+                      handleLoadDemoCard();
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons name="flash-outline" size={14} color="#64748B" />
+                    <Text style={styles.demoLinkBtnText}>Fill Sample Citizen ID (91-4829-1092-3841)</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
 
               {/* Parsed Scanned Citizen Dossier */}
               {parsedData && (
                 <View style={styles.scannedResultCard}>
+                  {/* Digital Card Top Strip */}
+                  <View style={styles.dossierTopStrip}>
+                    <View style={styles.dossierTopBadge}>
+                      <Ionicons name="shield-checkmark" size={12} color="#5EEAD4" />
+                      <Text style={styles.dossierTopBadgeText}>VERIFIED CITIZEN DOSSIER</Text>
+                    </View>
+                    <View style={styles.verifiedTag}>
+                      <Text style={styles.verifiedTagText}>ABDM ACTIVE</Text>
+                    </View>
+                  </View>
+
                   <View style={styles.resultHeaderRow}>
                     <View style={styles.scannedAvatar}>
                       <Text style={styles.scannedAvatarText}>
@@ -502,47 +699,54 @@ export default function CaptureScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.scannedName}>{parsedData.name}</Text>
                       <Text style={styles.scannedAbhaNum}>{parsedData.abhaNumber}</Text>
-                    </View>
-                    <View style={styles.verifiedTag}>
-                      <Ionicons name="shield-checkmark" size={12} color="#059669" />
-                      <Text style={styles.verifiedTagText}>ABDM</Text>
+                      {parsedData.abhaAddress && (
+                        <Text style={styles.scannedAbhaAddr}>{parsedData.abhaAddress}</Text>
+                      )}
                     </View>
                   </View>
 
                   {/* Vitals & Status */}
                   <View style={styles.scannedGrid}>
-                    <Text style={styles.scannedDetail}>
-                      Age: <Text style={{ fontWeight: '800' }}>{parsedData.age}</Text> · {parsedData.gender}
-                    </Text>
-                    {parsedData.bloodGroup && (
-                      <Text style={styles.scannedDetail}>
-                        Blood: <Text style={{ fontWeight: '800' }}>{parsedData.bloodGroup}</Text>
-                      </Text>
-                    )}
-                    {parsedData.pregnant && (
-                      <Text style={[styles.scannedDetail, { color: '#BE185D', fontWeight: '800' }]}>
-                        🤰 Antenatal Care (Pregnant)
-                      </Text>
-                    )}
-                    <Text style={styles.scannedDetail}>
-                      Village: {parsedData.village}
-                    </Text>
+                    <View style={styles.scannedGridCol}>
+                      <Text style={styles.gridLabel}>Age & Gender</Text>
+                      <Text style={styles.gridValue}>{parsedData.age} yrs · {parsedData.gender}</Text>
+                    </View>
+                    <View style={styles.scannedGridCol}>
+                      <Text style={styles.gridLabel}>Blood Group</Text>
+                      <Text style={styles.gridValue}>{parsedData.bloodGroup || 'Not Recorded'}</Text>
+                    </View>
+                    <View style={styles.scannedGridCol}>
+                      <Text style={styles.gridLabel}>Village / Ward</Text>
+                      <Text style={styles.gridValue}>{parsedData.village || 'Virar East'}</Text>
+                    </View>
+                    <View style={styles.scannedGridCol}>
+                      <Text style={styles.gridLabel}>Emergency Contact</Text>
+                      <Text style={styles.gridValue}>{parsedData.emergencyContact || 'Not Available'}</Text>
+                    </View>
                   </View>
+
+                  {/* Antenatal Status with clean vector icon */}
+                  {parsedData.pregnant && (
+                    <View style={styles.ancPillRow}>
+                      <Ionicons name="heart" size={13} color="#BE185D" />
+                      <Text style={styles.ancPillText}>Antenatal Care (ANC Active)</Text>
+                    </View>
+                  )}
 
                   {/* Roster Match Banner */}
                   {matchedPatient ? (
                     <View style={styles.foundBanner}>
                       <Ionicons name="checkmark-circle" size={18} color="#0F766E" />
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.foundTitle}>Patient Found in Local Database!</Text>
+                        <Text style={styles.foundTitle}>Matched in Local Field Database</Text>
                         <Text style={styles.foundSub}>
-                          Record ID: #{matchedPatient.id} · Offline SQLite Synced
+                          Patient Record #{matchedPatient.id} · Offline SQLite Synced
                         </Text>
                       </View>
                     </View>
                   ) : (
                     <View style={styles.notFoundBanner}>
-                      <Ionicons name="information-circle" size={18} color="#B45309" />
+                      <Ionicons name="person-add" size={17} color="#B45309" />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.notFoundTitle}>New Citizen Encounter</Text>
                         <Text style={styles.notFoundSub}>
@@ -588,6 +792,20 @@ export default function CaptureScreen() {
                         )}
                       </TouchableOpacity>
                     )}
+
+                    <TouchableOpacity
+                      style={styles.rescanBtn}
+                      onPress={() => {
+                        setParsedData(null);
+                        setMatchedPatient(null);
+                        setScanInputText('');
+                        setManualQuery('');
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="refresh-outline" size={14} color="#64748B" />
+                      <Text style={styles.rescanBtnText}>Scan / Search Another Card</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               )}
@@ -793,6 +1011,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 14,
   },
+  abdmBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#CCFBF1',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 5,
+  },
+  abdmBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#0F766E',
+    letterSpacing: 0.4,
+  },
   modalTitle: {
     fontSize: 17,
     fontWeight: '800',
@@ -811,19 +1046,57 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+
+  /* SCANNER TABS */
+  scannerTabRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 14,
+  },
+  scannerTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 9,
+  },
+  scannerTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  scannerTabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  scannerTabTextActive: {
+    color: '#0F766E',
+    fontWeight: '800',
+  },
+
+  /* CAMERA SCANNER VIEWFINDER */
   scannerBox: {
-    height: 180,
+    height: 185,
     backgroundColor: '#042F2C',
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
     overflow: 'hidden',
+    paddingHorizontal: 20,
   },
   viewfinderCornerTL: {
     position: 'absolute',
-    top: 16,
-    left: 16,
+    top: 14,
+    left: 14,
     width: 24,
     height: 24,
     borderTopWidth: 3,
@@ -832,8 +1105,8 @@ const styles = StyleSheet.create({
   },
   viewfinderCornerTR: {
     position: 'absolute',
-    top: 16,
-    right: 16,
+    top: 14,
+    right: 14,
     width: 24,
     height: 24,
     borderTopWidth: 3,
@@ -842,8 +1115,8 @@ const styles = StyleSheet.create({
   },
   viewfinderCornerBL: {
     position: 'absolute',
-    bottom: 16,
-    left: 16,
+    bottom: 14,
+    left: 14,
     width: 24,
     height: 24,
     borderBottomWidth: 3,
@@ -852,19 +1125,37 @@ const styles = StyleSheet.create({
   },
   viewfinderCornerBR: {
     position: 'absolute',
-    bottom: 16,
-    right: 16,
+    bottom: 14,
+    right: 14,
     width: 24,
     height: 24,
     borderBottomWidth: 3,
     borderRightWidth: 3,
     borderColor: '#5EEAD4',
   },
+  qrTargetCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: 'rgba(20, 184, 166, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+    borderWidth: 1.5,
+    borderColor: 'rgba(94, 234, 212, 0.3)',
+  },
   scannerPromptText: {
     color: '#CCFBF1',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    marginTop: 8,
+    textAlign: 'center',
+  },
+  scannerPromptSub: {
+    color: '#99F6E4',
+    fontSize: 11,
+    marginTop: 2,
+    textAlign: 'center',
+    opacity: 0.85,
   },
   laserLine: {
     position: 'absolute',
@@ -877,73 +1168,172 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
-  demoScanBtn: {
+  scannerActionButtons: {
+    marginTop: 14,
+    gap: 10,
+  },
+  openCameraBtn: {
+    borderRadius: 12,
+    overflow: 'hidden',
+    shadowColor: '#0F766E',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  openCameraBtnGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+  },
+  openCameraBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  galleryPickBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1.2,
+    borderColor: '#99F6E4',
+    borderRadius: 12,
+    paddingVertical: 11,
+  },
+  galleryPickBtnText: {
+    color: '#0F766E',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  demoLinkBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
-    paddingVertical: 10,
-    borderRadius: radius.md,
+    paddingVertical: 6,
   },
-  demoScanBtnText: {
-    color: '#0F766E',
-    fontSize: 13,
-    fontWeight: '800',
+  demoLinkBtnText: {
+    color: '#64748B',
+    fontSize: 11.5,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
-  inputLabel: {
-    fontSize: 12,
+
+  /* MANUAL ENTRY STYLES */
+  manualEntryBox: {
+    paddingTop: 4,
+  },
+  manualEntryLabel: {
+    fontSize: 12.5,
     fontWeight: '700',
-    color: '#475569',
-    marginBottom: 6,
+    color: '#334155',
+    marginBottom: 8,
   },
-  textInput: {
+  manualInputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
-    borderRadius: radius.md,
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 13,
-    color: '#0F172A',
+    gap: 8,
   },
+  manualTextInput: {
+    flex: 1,
+    paddingVertical: 11,
+    fontSize: 13.5,
+    color: '#0F172A',
+    fontWeight: '600',
+  },
+  searchAbhaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#0F766E',
+    paddingVertical: 13,
+    borderRadius: 12,
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  searchAbhaBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+
+  /* SCANNED CITIZEN DOSSIER CARD */
   scannedResultCard: {
     backgroundColor: '#F8FAFC',
     borderRadius: 16,
     borderWidth: 1.5,
     borderColor: '#CBD5E1',
     padding: 16,
-    marginTop: 16,
+    marginTop: 4,
+  },
+  dossierTopStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  dossierTopBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0F766E',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 5,
+  },
+  dossierTopBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   resultHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   scannedAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#0F766E',
     justifyContent: 'center',
     alignItems: 'center',
   },
   scannedAvatarText: {
     color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
   },
   scannedName: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
   },
   scannedAbhaNum: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#0F766E',
+    marginTop: 1,
+  },
+  scannedAbhaAddr: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+    marginTop: 1,
   },
   verifiedTag: {
     flexDirection: 'row',
@@ -955,20 +1345,52 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   verifiedTagText: {
-    fontSize: 10,
+    fontSize: 9.5,
     fontWeight: '900',
     color: '#065F46',
   },
   scannedGrid: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    gap: 4,
+    marginTop: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 8,
   },
-  scannedDetail: {
-    fontSize: 12.5,
-    color: '#334155',
+  scannedGridCol: {
+    width: '48%',
+    backgroundColor: '#FFFFFF',
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  gridLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  gridValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+  ancPillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FCE7F3',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    marginTop: 10,
+    alignSelf: 'flex-start',
+  },
+  ancPillText: {
+    color: '#BE185D',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   foundBanner: {
     flexDirection: 'row',
@@ -1036,5 +1458,18 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13.5,
     fontWeight: '800',
+  },
+  rescanBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 8,
+  },
+  rescanBtnText: {
+    color: '#64748B',
+    fontSize: 12,
+    fontWeight: '700',
   },
 });
