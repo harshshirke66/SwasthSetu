@@ -584,7 +584,7 @@ export default function AiTriageScreen() {
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                   <View>
                     <Text style={styles.cardHeaderTitle}>
-                      ⚠️ {language === 'mr' ? 'धोक्याची लक्षणे (Tap to Select)' : language === 'hi' ? 'खतरे के लक्षण (Tap to Select)' : 'Pregnancy Danger Signs'}
+                      {language === 'mr' ? 'धोक्याची लक्षणे (Tap to Select)' : language === 'hi' ? 'खतरे के लक्षण (Tap to Select)' : 'Pregnancy Danger Signs'}
                     </Text>
                     <Text style={styles.cardHeaderSub}>
                       {language === 'mr'
@@ -659,7 +659,7 @@ export default function AiTriageScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.slipAccordionTitle}>
-                      📋 {language === 'mr'
+                      {language === 'mr'
                         ? 'डॉक्टर / आशा पावतीतील बीपी-साखर आहे? (पर्यायी)'
                         : language === 'hi'
                         ? 'क्या डॉक्टर या आशा पर्ची का BP / Sugar है? (वैकल्पिक)'
@@ -684,25 +684,25 @@ export default function AiTriageScreen() {
                   <View style={styles.slipContentBox}>
                     {/* Presets */}
                     <View style={styles.presetsCard}>
-                      <Text style={styles.presetTitle}>⚡ Quick Clinical Presets:</Text>
+                      <Text style={styles.presetTitle}>Quick Clinical Presets:</Text>
                       <View style={styles.presetButtonsRow}>
                         <TouchableOpacity
                           style={styles.presetBtn}
                           onPress={() => handleMaternalPreset('normal')}
                         >
-                          <Text style={styles.presetBtnText}>🟢 Normal Prenatal</Text>
+                          <Text style={styles.presetBtnText}>Normal Prenatal</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.presetBtn, { borderColor: '#F43F5E' }]}
                           onPress={() => handleMaternalPreset('hypertension')}
                         >
-                          <Text style={[styles.presetBtnText, { color: '#E11D48' }]}>🔴 High BP Alert</Text>
+                          <Text style={[styles.presetBtnText, { color: '#E11D48' }]}>High BP Alert</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={[styles.presetBtn, { borderColor: '#D97706' }]}
                           onPress={() => handleMaternalPreset('diabetes')}
                         >
-                          <Text style={[styles.presetBtnText, { color: '#B45309' }]}>🟠 Sugar Alert</Text>
+                          <Text style={[styles.presetBtnText, { color: '#B45309' }]}>Sugar Alert</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -896,7 +896,7 @@ export default function AiTriageScreen() {
                   {/* Primary Drivers */}
                   {maternalResult.primary_drivers.length > 0 && (
                     <View style={styles.driversBox}>
-                      <Text style={styles.driversTitle}>⚠️ Clinical Risk Drivers:</Text>
+                      <Text style={styles.driversTitle}>Clinical Risk Drivers:</Text>
                       {maternalResult.primary_drivers.map((d, i) => (
                         <View key={i} style={styles.driverItem}>
                           <Ionicons name="alert-circle" size={15} color="#E11D48" />
@@ -908,7 +908,7 @@ export default function AiTriageScreen() {
 
                   {/* Protocol */}
                   <View style={styles.protocolBox}>
-                    <Text style={styles.protocolTitle}>📋 Recommended Clinical Protocol:</Text>
+                    <Text style={styles.protocolTitle}>Recommended Clinical Protocol:</Text>
                     <Text style={styles.protocolText}>
                       {language === 'mr' && maternalResult.action_protocol_mr
                         ? maternalResult.action_protocol_mr
@@ -972,7 +972,7 @@ export default function AiTriageScreen() {
             <View>
               {/* Quick Popular Symptoms Chips */}
               <View style={styles.card}>
-                <Text style={styles.cardHeaderTitle}>🦠 Common Symptoms (Tap to Select)</Text>
+                <Text style={styles.cardHeaderTitle}>Common Symptoms (Tap to Select)</Text>
                 <Text style={styles.cardHeaderSub}>
                   Select symptoms observed in patient to match against 41 clinical conditions.
                 </Text>
@@ -1211,7 +1211,7 @@ export default function AiTriageScreen() {
                   {diseaseResult.differential_diagnoses &&
                     diseaseResult.differential_diagnoses.length > 1 && (
                       <View style={{ marginTop: 14 }}>
-                        <Text style={styles.driversTitle}>🔬 Differential Diagnoses (Alternatives):</Text>
+                        <Text style={styles.driversTitle}>Differential Diagnoses (Alternatives):</Text>
                         {diseaseResult.differential_diagnoses.slice(0, 3).map((item, idx) => (
                           <View key={idx} style={styles.diffRow}>
                             <Text style={styles.diffName}>{item.disease}</Text>
@@ -1225,7 +1225,7 @@ export default function AiTriageScreen() {
 
                   {/* Protocol */}
                   <View style={styles.protocolBox}>
-                    <Text style={styles.protocolTitle}>📋 Recommended Health Action:</Text>
+                    <Text style={styles.protocolTitle}>Recommended Health Action:</Text>
                     <Text style={styles.protocolText}>{diseaseResult.action_protocol}</Text>
                   </View>
 
