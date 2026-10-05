@@ -255,13 +255,13 @@ export default function FamilyScreen() {
                       {member.pregnant && (
                         <View style={styles.pregnantBadge}>
                           <Ionicons name="heart" size={12} color="#BE185D" />
-                          <Text style={styles.pregnantBadgeText}>🤰 Antenatal Care (Pregnant)</Text>
+                          <Text style={styles.pregnantBadgeText}>Antenatal Care (Pregnant)</Text>
                         </View>
                       )}
                       {member.highRisk && (
                         <View style={styles.highRiskBadge}>
                           <Ionicons name="warning" size={12} color="#DC2626" />
-                          <Text style={styles.highRiskBadgeText}>⚠️ High Priority Case</Text>
+                          <Text style={styles.highRiskBadgeText}>High Priority Case</Text>
                         </View>
                       )}
                       {member.healthId ? (

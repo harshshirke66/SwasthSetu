@@ -614,33 +614,52 @@ export default function AiTriageScreen() {
                         onPress={() => toggleDangerSign(item.id)}
                         activeOpacity={0.8}
                       >
-                        <View style={[styles.dangerIconBox, isSelected && styles.dangerIconBoxSelected]}>
+                        {/* 1 Single Premium Icon Box */}
+                        <View
+                          style={[
+                            styles.dangerIconBox,
+                            item.critical ? styles.dangerIconBoxCritical : styles.dangerIconBoxNormal,
+                            isSelected && styles.dangerIconBoxSelected,
+                          ]}
+                        >
                           <Ionicons
                             name={item.icon as any}
-                            size={20}
-                            color={isSelected ? '#E11D48' : item.critical ? '#E11D48' : '#0F766E'}
+                            size={21}
+                            color={isSelected ? '#FFFFFF' : item.critical ? '#E11D48' : '#0F766E'}
                           />
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={[styles.dangerCardTitle, isSelected && styles.dangerCardTitleSelected]}>
-                              {label}
-                            </Text>
-                            {item.critical && (
-                              <View style={styles.urgentBadge}>
-                                <Text style={styles.urgentBadgeText}>
-                                  {language === 'mr' ? 'तातडीचे' : language === 'hi' ? 'गंभीर' : 'Critical'}
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                          <Text style={styles.dangerCardSub}>{sub}</Text>
+
+                        {/* Title & Subtitle */}
+                        <View style={styles.dangerCardBody}>
+                          <Text
+                            style={[styles.dangerCardTitle, isSelected && styles.dangerCardTitleSelected]}
+                            numberOfLines={2}
+                          >
+                            {label}
+                          </Text>
+                          <Text
+                            style={[styles.dangerCardSub, isSelected && styles.dangerCardSubSelected]}
+                            numberOfLines={2}
+                          >
+                            {sub}
+                          </Text>
                         </View>
-                        <Ionicons
-                          name={isSelected ? 'checkbox' : 'square-outline'}
-                          size={22}
-                          color={isSelected ? '#E11D48' : '#CBD5E1'}
-                        />
+
+                        {/* Right Status Meta: Badge + Selection Indicator */}
+                        <View style={styles.dangerCardMeta}>
+                          {item.critical && (
+                            <View style={[styles.urgentBadge, isSelected && styles.urgentBadgeSelected]}>
+                              <Text style={[styles.urgentBadgeText, isSelected && styles.urgentBadgeTextSelected]}>
+                                {language === 'mr' ? 'तातडीचे' : language === 'hi' ? 'गंभीर' : 'Critical'}
+                              </Text>
+                            </View>
+                          )}
+                          <Ionicons
+                            name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={22}
+                            color={isSelected ? '#E11D48' : '#CBD5E1'}
+                          />
+                        </View>
                       </TouchableOpacity>
                     );
                   })}
@@ -844,126 +863,285 @@ export default function AiTriageScreen() {
               </View>
 
               {/* Maternal Result Display */}
-              {maternalResult && (
-                <View
-                  style={[
-                    styles.resultCard,
-                    maternalResult.risk_level === 'CRITICAL'
-                      ? styles.resCritical
-                      : maternalResult.risk_level === 'HIGH'
-                      ? styles.resHigh
-                      : maternalResult.risk_level === 'MODERATE'
-                      ? styles.resMod
-                      : styles.resLow,
-                  ]}
-                >
-                  <View style={styles.resultHeader}>
-                    <View>
-                      <Text style={styles.resultSubLabel}>ASSESSMENT RESULT</Text>
-                      <Text style={styles.resultMainTitle}>
-                        {maternalResult.risk_level} RISK LEVEL
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.scoreBadge,
-                        maternalResult.risk_level === 'CRITICAL'
-                          ? { backgroundColor: '#FEE2E2' }
-                          : maternalResult.risk_level === 'HIGH'
-                          ? { backgroundColor: '#FFE4E6' }
-                          : maternalResult.risk_level === 'MODERATE'
-                          ? { backgroundColor: '#FEF3C7' }
-                          : { backgroundColor: '#CCFBF1' },
-                      ]}
+              {/* Maternal Result Display */}
+              {maternalResult && (() => {
+                const isCritical = maternalResult.risk_level === 'CRITICAL';
+                const isHigh = maternalResult.risk_level === 'HIGH';
+                const isMod = maternalResult.risk_level === 'MODERATE';
+
+                const rawProtocol =
+                  language === 'mr' && maternalResult.action_protocol_mr
+                    ? maternalResult.action_protocol_mr
+                    : language === 'hi' && maternalResult.action_protocol_hi
+                    ? maternalResult.action_protocol_hi
+                    : maternalResult.action_protocol;
+
+                const cleanProtocol = rawProtocol.replace(
+                  /^(CRITICAL PREGNANCY WARNING SIGNS|MODERATE MATERNAL RISK|ROUTINE ANTENATAL CARE \(ANC\)|नियमित प्रसव पूर्व देखभाल|गंभीर खतरे के लक्षण|मध्यम जोखिम \(Moderate Risk\)|धोक्याची गंभीर लक्षणे|मध्यम जोखीम|नियमित प्रसूतीपूर्व काळजी):\s*/i,
+                  ''
+                );
+
+                const bannerColors = isCritical
+                  ? ['#991B1B', '#DC2626']
+                  : isHigh
+                  ? ['#9F1239', '#E11D48']
+                  : isMod
+                  ? ['#92400E', '#D97706']
+                  : ['#065F46', '#059669'];
+
+                const statusTitle =
+                  language === 'mr'
+                    ? isCritical
+                      ? 'अति-गंभीर जोखीम'
+                      : isHigh
+                      ? 'उच्च जोखीम पातळी'
+                      : isMod
+                      ? 'मध्यम जोखीम पातळी'
+                      : 'सामान्य व सुरक्षित'
+                    : language === 'hi'
+                    ? isCritical
+                      ? 'अति-गंभीर जोखिम'
+                      : isHigh
+                      ? 'उच्च जोखिम स्तर'
+                      : isMod
+                      ? 'मध्यम जोखिम स्तर'
+                      : 'सामान्य व सुरक्षित'
+                    : `${maternalResult.risk_level} RISK LEVEL`;
+
+                return (
+                  <View
+                    style={[
+                      styles.maternalResultCard,
+                      isCritical
+                        ? styles.cardBorderCritical
+                        : isHigh
+                        ? styles.cardBorderHigh
+                        : isMod
+                        ? styles.cardBorderMod
+                        : styles.cardBorderLow,
+                    ]}
+                  >
+                    {/* Top Gradient Banner Header */}
+                    <LinearGradient
+                      colors={bannerColors as any}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.resultBanner}
                     >
-                      <Text
+                      <View style={styles.resultBannerLeft}>
+                        <View style={styles.resultShieldBox}>
+                          <Ionicons
+                            name={isCritical || isHigh ? 'warning' : isMod ? 'alert-circle' : 'shield-checkmark'}
+                            size={22}
+                            color="#FFFFFF"
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.resultBannerSub}>
+                            {language === 'mr'
+                              ? 'क्लिनिकल ट्रायज निष्कर्ष'
+                              : language === 'hi'
+                              ? 'क्लिनिकल जांच रिपोर्ट'
+                              : 'CLINICAL TRIAGE ASSESSMENT'}
+                          </Text>
+                          <Text style={styles.resultBannerTitle}>{statusTitle}</Text>
+                        </View>
+                      </View>
+
+                      {/* Score Badge */}
+                      <View style={styles.resultScoreBadge}>
+                        <Text style={styles.resultScoreNumber}>{maternalResult.risk_score}</Text>
+                        <Text style={styles.resultScoreMax}>/100</Text>
+                      </View>
+                    </LinearGradient>
+
+                    <View style={styles.resultContentBody}>
+                      {/* Visual Color-Coded Risk Gauge Bar */}
+                      <View style={styles.riskGaugeContainer}>
+                        <View style={styles.gaugeTrackWrapper}>
+                          <View style={styles.gaugeTrack}>
+                            <View style={[styles.gaugeSegment, { backgroundColor: '#10B981', flex: 1 }]} />
+                            <View style={[styles.gaugeSegment, { backgroundColor: '#FBBF24', flex: 1 }]} />
+                            <View style={[styles.gaugeSegment, { backgroundColor: '#F97316', flex: 1 }]} />
+                            <View style={[styles.gaugeSegment, { backgroundColor: '#EF4444', flex: 1 }]} />
+                          </View>
+                          <View
+                            style={[
+                              styles.gaugePointer,
+                              { left: `${Math.max(4, Math.min(95, maternalResult.risk_score))}%` },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.gaugePointerDot,
+                                { backgroundColor: isCritical ? '#DC2626' : isHigh ? '#E11D48' : isMod ? '#D97706' : '#10B981' },
+                              ]}
+                            />
+                          </View>
+                        </View>
+                        <View style={styles.gaugeLabelsRow}>
+                          <Text style={styles.gaugeLabel}>Low (0-25)</Text>
+                          <Text style={styles.gaugeLabel}>Moderate</Text>
+                          <Text style={styles.gaugeLabel}>High</Text>
+                          <Text style={styles.gaugeLabel}>Critical (80+)</Text>
+                        </View>
+                      </View>
+
+                      {/* Primary Drivers / Detected Warning Signs */}
+                      {maternalResult.primary_drivers.length > 0 && (
+                        <View style={styles.driverSectionBox}>
+                          <View style={styles.driverSectionHeader}>
+                            <Ionicons name="warning-outline" size={15} color={isCritical || isHigh ? '#BE123C' : '#D97706'} />
+                            <Text style={styles.driverSectionTitle}>
+                              {language === 'mr'
+                                ? 'तपासणीत आढळलेले धोक्याचे घटक:'
+                                : language === 'hi'
+                                ? 'पहचाने गए खतरे के प्रमुख कारण:'
+                                : 'Identified Clinical Risk Drivers:'}
+                            </Text>
+                          </View>
+
+                          <View style={{ gap: 8, marginTop: 8 }}>
+                            {maternalResult.primary_drivers.map((d, i) => {
+                              const parts = d.split(' - ');
+                              const title = parts[0];
+                              const note = parts.slice(1).join(' - ');
+
+                              return (
+                                <View key={i} style={styles.driverPillCard}>
+                                  <View style={styles.driverPillIconBox}>
+                                    <Ionicons name="alert-circle" size={16} color="#E11D48" />
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <Text style={styles.driverPillTitle}>{title}</Text>
+                                    {note ? <Text style={styles.driverPillNote}>{note}</Text> : null}
+                                  </View>
+                                </View>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      )}
+
+                      {/* Recommended Clinical Protocol */}
+                      <View
                         style={[
-                          styles.scoreBadgeText,
-                          maternalResult.risk_level === 'CRITICAL'
-                            ? { color: '#991B1B' }
-                            : maternalResult.risk_level === 'HIGH'
-                            ? { color: '#BE123C' }
-                            : maternalResult.risk_level === 'MODERATE'
-                            ? { color: '#B45309' }
-                            : { color: '#0F766E' },
+                          styles.protocolCard,
+                          isCritical || isHigh
+                            ? styles.protocolCardDanger
+                            : isMod
+                            ? styles.protocolCardWarning
+                            : styles.protocolCardSafe,
                         ]}
                       >
-                        SCORE: {maternalResult.risk_score}/100
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Primary Drivers */}
-                  {maternalResult.primary_drivers.length > 0 && (
-                    <View style={styles.driversBox}>
-                      <Text style={styles.driversTitle}>Clinical Risk Drivers:</Text>
-                      {maternalResult.primary_drivers.map((d, i) => (
-                        <View key={i} style={styles.driverItem}>
-                          <Ionicons name="alert-circle" size={15} color="#E11D48" />
-                          <Text style={styles.driverText}>{d}</Text>
+                        <View style={styles.protocolCardHeader}>
+                          <Ionicons
+                            name={isCritical || isHigh ? 'medkit' : isMod ? 'alert-circle' : 'shield-checkmark'}
+                            size={16}
+                            color={isCritical || isHigh ? '#BE123C' : isMod ? '#B45309' : '#047857'}
+                          />
+                          <Text
+                            style={[
+                              styles.protocolCardHeaderTitle,
+                              { color: isCritical || isHigh ? '#9F1239' : isMod ? '#92400E' : '#065F46' },
+                            ]}
+                          >
+                            {language === 'mr'
+                              ? 'वैद्यकीय सल्ला व पुढील कृती'
+                              : language === 'hi'
+                              ? 'चिकित्सीय सलाह व अगला कदम'
+                              : 'Recommended Medical Action Protocol'}
+                          </Text>
                         </View>
-                      ))}
+                        <Text
+                          style={[
+                            styles.protocolCardBodyText,
+                            { color: isCritical || isHigh ? '#881337' : isMod ? '#78350F' : '#064E3B' },
+                          ]}
+                        >
+                          {cleanProtocol}
+                        </Text>
+                      </View>
+
+                      {/* Action CTAs */}
+                      <View style={styles.resultActionsRow}>
+                        {maternalResult.emergency_108 && (
+                          <TouchableOpacity
+                            style={styles.ambulanceBtn}
+                            onPress={() => Linking.openURL('tel:108')}
+                            activeOpacity={0.85}
+                          >
+                            <LinearGradient
+                              colors={['#DC2626', '#B91C1C']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 0 }}
+                              style={styles.ambulanceBtnGradient}
+                            >
+                              <View style={styles.ambulanceIconBubble}>
+                                <Ionicons name="call" size={16} color="#DC2626" />
+                              </View>
+                              <Text style={styles.ambulanceBtnText}>
+                                {language === 'mr'
+                                  ? '१०८ आपत्कालीन रुग्णवाहिका बोलवा'
+                                  : language === 'hi'
+                                  ? '108 आपातकालीन एम्बुलेंस बुलाएं'
+                                  : 'Call 108 Emergency Ambulance'}
+                              </Text>
+                            </LinearGradient>
+                          </TouchableOpacity>
+                        )}
+
+                        <TouchableOpacity
+                          style={styles.ashaBookBtn}
+                          onPress={() =>
+                            router.push(
+                              `/book-service?service=Antenatal / Pregnancy Care&familyMemberId=${
+                                selectedMember?.id || ''
+                              }` as any
+                            )
+                          }
+                          activeOpacity={0.85}
+                        >
+                          <View style={styles.ashaIconBubble}>
+                            <Ionicons name="calendar" size={16} color="#0F766E" />
+                          </View>
+                          <Text style={styles.ashaBookBtnText}>
+                            {language === 'mr'
+                              ? 'आशा सेविकेची घरभेट बुक करा (मोफत)'
+                              : language === 'hi'
+                              ? 'आशा दीदी का होम विजिट बुक करें (निःशुल्क)'
+                              : 'Book ASHA Home Visit (Free ANC Care)'}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={styles.recheckAction}
+                          onPress={() => {
+                            setMaternalResult(null);
+                            setSelectedDangerSigns([]);
+                            setAge('');
+                            setSystolicBp('');
+                            setDiastolicBp('');
+                            setBloodSugar('');
+                            setBodyTemp('');
+                            setHeartRate('');
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="refresh-outline" size={15} color="#64748B" />
+                          <Text style={styles.recheckActionText}>
+                            {language === 'mr'
+                              ? 'पुन्हा तपासणी करा / नवीन लक्षणे निवडा'
+                              : language === 'hi'
+                              ? 'दोबारा जांच करें / नए लक्षण चुनें'
+                              : 'Clear & Re-evaluate Symptoms'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                  )}
-
-                  {/* Protocol */}
-                  <View style={styles.protocolBox}>
-                    <Text style={styles.protocolTitle}>Recommended Clinical Protocol:</Text>
-                    <Text style={styles.protocolText}>
-                      {language === 'mr' && maternalResult.action_protocol_mr
-                        ? maternalResult.action_protocol_mr
-                        : language === 'hi' && maternalResult.action_protocol_hi
-                        ? maternalResult.action_protocol_hi
-                        : maternalResult.action_protocol}
-                    </Text>
                   </View>
-
-                  {/* Call to Actions */}
-                  <View style={styles.ctaRow}>
-                    {maternalResult.emergency_108 && (
-                      <TouchableOpacity
-                        style={styles.emergencyBtn}
-                        onPress={() => Linking.openURL('tel:108')}
-                      >
-                        <Ionicons name="call" size={16} color="#FFFFFF" />
-                        <Text style={styles.emergencyBtnText}>Call 108 Emergency Now</Text>
-                      </TouchableOpacity>
-                    )}
-
-                    <TouchableOpacity
-                      style={styles.bookCtaBtn}
-                      onPress={() =>
-                        router.push(
-                          `/book-service?service=Antenatal / Pregnancy Care&familyMemberId=${
-                            selectedMember?.id || ''
-                          }` as any
-                        )
-                      }
-                    >
-                      <Ionicons name="calendar" size={16} color="#FFFFFF" />
-                      <Text style={styles.bookCtaText}>Book ASHA Home Visit</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.resetBtn}
-                      onPress={() => {
-                        setMaternalResult(null);
-                        setSelectedDangerSigns([]);
-                        setAge('');
-                        setSystolicBp('');
-                        setDiastolicBp('');
-                        setBloodSugar('');
-                        setBodyTemp('');
-                        setHeartRate('');
-                      }}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="refresh-outline" size={15} color="#64748B" />
-                      <Text style={styles.resetBtnText}>Clear Assessment & Start Fresh</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
+                );
+              })()}
             </View>
           )}
 
@@ -1788,10 +1966,10 @@ const styles = StyleSheet.create({
   dangerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#F8FAFC',
-    borderRadius: radius.md,
-    padding: 12,
+    backgroundColor: '#FAFAFA',
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
   },
@@ -1800,45 +1978,72 @@ const styles = StyleSheet.create({
     borderColor: '#F43F5E',
   },
   dangerIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    marginRight: 12,
+  },
+  dangerIconBoxNormal: {
+    backgroundColor: '#F0FDFA',
+  },
+  dangerIconBoxCritical: {
+    backgroundColor: '#FEF2F2',
   },
   dangerIconBoxSelected: {
-    backgroundColor: '#FFE4E6',
-    borderColor: '#FDA4AF',
+    backgroundColor: '#E11D48',
+  },
+  dangerCardBody: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingRight: 6,
   },
   dangerCardTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#1E293B',
+    color: '#0F172A',
+    lineHeight: 18,
   },
   dangerCardTitleSelected: {
-    color: '#BE123C',
+    color: '#9F1239',
     fontWeight: '800',
   },
   dangerCardSub: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#64748B',
     marginTop: 2,
     lineHeight: 15,
   },
+  dangerCardSubSelected: {
+    color: '#9F1239',
+    opacity: 0.85,
+  },
+  dangerCardMeta: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 6,
+    marginLeft: 4,
+  },
   urgentBadge: {
     backgroundColor: '#FEE2E2',
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 6,
     borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  urgentBadgeSelected: {
+    backgroundColor: '#FFFFFF',
     borderColor: '#FECDD3',
   },
   urgentBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
+    color: '#BE123C',
+    letterSpacing: 0.2,
+  },
+  urgentBadgeTextSelected: {
     color: '#E11D48',
   },
   slipAccordionCard: {
@@ -1896,6 +2101,270 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     color: '#047857',
+  },
+  maternalResultCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    marginBottom: 20,
+    borderWidth: 1.5,
+    ...shadow.card,
+  },
+  cardBorderCritical: {
+    borderColor: '#DC2626',
+  },
+  cardBorderHigh: {
+    borderColor: '#F43F5E',
+  },
+  cardBorderMod: {
+    borderColor: '#F59E0B',
+  },
+  cardBorderLow: {
+    borderColor: '#10B981',
+  },
+  resultBanner: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  resultBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  resultShieldBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  resultBannerSub: {
+    fontSize: 10.5,
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  resultBannerTitle: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginTop: 1,
+  },
+  resultScoreBadge: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  resultScoreNumber: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  resultScoreMax: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  resultContentBody: {
+    padding: 16,
+  },
+  riskGaugeContainer: {
+    marginBottom: 16,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  gaugeTrackWrapper: {
+    position: 'relative',
+    height: 20,
+    justifyContent: 'center',
+  },
+  gaugeTrack: {
+    height: 8,
+    borderRadius: 999,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    gap: 2,
+  },
+  gaugeSegment: {
+    height: '100%',
+  },
+  gaugePointer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    marginLeft: -8,
+  },
+  gaugePointerDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2.5,
+    borderColor: '#FFFFFF',
+    elevation: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.25,
+    shadowRadius: 2,
+  },
+  gaugeLabelsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  gaugeLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  driverSectionBox: {
+    marginBottom: 16,
+  },
+  driverSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  driverSectionTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  driverPillCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFF1F2',
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  driverPillIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FFE4E6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  driverPillTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#9F1239',
+  },
+  driverPillNote: {
+    fontSize: 11,
+    color: '#BE123C',
+    marginTop: 2,
+  },
+  protocolCard: {
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  protocolCardDanger: {
+    backgroundColor: '#FFF1F2',
+    borderColor: '#FECDD3',
+  },
+  protocolCardWarning: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  protocolCardSafe: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  protocolCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 6,
+  },
+  protocolCardHeaderTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  protocolCardBodyText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  resultActionsRow: {
+    gap: 10,
+  },
+  ambulanceBtn: {
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
+  ambulanceBtnGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingVertical: 13,
+  },
+  ambulanceIconBubble: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ambulanceBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  ashaBookBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1.5,
+    borderColor: '#0F766E',
+    paddingVertical: 12,
+    borderRadius: radius.md,
+  },
+  ashaIconBubble: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ashaBookBtnText: {
+    color: '#0F766E',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  recheckAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    marginTop: 2,
+  },
+  recheckActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
   },
   resetBtn: {
     flexDirection: 'row',

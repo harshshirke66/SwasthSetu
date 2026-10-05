@@ -452,13 +452,34 @@ export default function HomeScreen() {
                 : 'Instant clinical screening for 41 conditions & prenatal health'}
             </Text>
 
+            {/* Capability Feature Pills */}
+            <View style={styles.aiTriagePillsRow}>
+              <View style={styles.aiTriageTagPill}>
+                <Ionicons name="shield-checkmark" size={12} color="#5EEAD4" />
+                <Text style={styles.aiTriageTagText}>
+                  {language === 'mr' ? 'मातृ जोखीम' : language === 'hi' ? 'मातृ जोखिम' : 'Maternal Risk'}
+                </Text>
+              </View>
+              <View style={styles.aiTriageTagPill}>
+                <Ionicons name="medical" size={12} color="#5EEAD4" />
+                <Text style={styles.aiTriageTagText}>
+                  {language === 'mr' ? '४१ आजार' : language === 'hi' ? '41 रोग' : '41 Conditions'}
+                </Text>
+              </View>
+            </View>
+
+            {/* Bottom Action Footer */}
             <View style={styles.aiTriageFooter}>
-              <View style={styles.aiTriageTagsRow}>
-                <Text style={styles.aiTriageTag}>🤰 Maternal Risk</Text>
-                <Text style={styles.aiTriageTag}>🦠 41 Diseases</Text>
+              <View style={styles.aiTriageHint}>
+                <Ionicons name="flash" size={12} color="#5EEAD4" />
+                <Text style={styles.aiTriageHintText}>
+                  {language === 'mr' ? 'त्वरित मोफत अहवाल' : language === 'hi' ? 'त्वरित फ्री रिपोर्ट' : 'Instant Screening'}
+                </Text>
               </View>
               <View style={styles.aiTriageStartBtn}>
-                <Text style={styles.aiTriageStartBtnText}>Start Check</Text>
+                <Text style={styles.aiTriageStartBtnText}>
+                  {language === 'mr' ? 'तपासा' : language === 'hi' ? 'जांचें' : 'Start Check'}
+                </Text>
                 <Ionicons name="arrow-forward" size={13} color="#0F766E" />
               </View>
             </View>
@@ -667,12 +688,14 @@ export default function HomeScreen() {
 
                       {member.pregnant && (
                         <View style={styles.pregnantTag}>
-                          <Text style={styles.pregnantTagText}>🤰 Expecting</Text>
+                          <Ionicons name="heart" size={10} color="#BE185D" />
+                          <Text style={styles.pregnantTagText}>Expecting</Text>
                         </View>
                       )}
                       {member.highRisk && (
                         <View style={styles.highRiskTag}>
-                          <Text style={styles.highRiskTagText}>⚠️ High Risk</Text>
+                          <Ionicons name="warning" size={10} color={colors.danger} />
+                          <Text style={styles.highRiskTagText}>High Risk</Text>
                         </View>
                       )}
                     </View>
@@ -1468,6 +1491,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   pregnantTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3.5,
     backgroundColor: '#FCE7F3',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -1479,6 +1505,9 @@ const styles = StyleSheet.create({
     color: '#BE185D',
   },
   highRiskTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3.5,
     backgroundColor: colors.dangerSoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -2031,7 +2060,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   aiTriageGradient: {
-    padding: 18,
+    padding: 16,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(94, 234, 212, 0.3)',
@@ -2089,6 +2118,28 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 18,
   },
+  aiTriagePillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  aiTriageTagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  aiTriageTagText: {
+    color: '#E0F2FE',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   aiTriageFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -2096,21 +2147,18 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    borderTopColor: 'rgba(255, 255, 255, 0.12)',
   },
-  aiTriageTagsRow: {
+  aiTriageHint: {
     flexDirection: 'row',
-    gap: 6,
+    alignItems: 'center',
+    gap: 4.5,
+    flexShrink: 1,
   },
-  aiTriageTag: {
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    color: '#FFFFFF',
-    fontSize: 11,
+  aiTriageHintText: {
+    color: '#5EEAD4',
+    fontSize: 11.5,
     fontWeight: '700',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
   },
   aiTriageStartBtn: {
     flexDirection: 'row',

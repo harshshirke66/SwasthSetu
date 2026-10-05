@@ -314,11 +314,11 @@ export default function AddFamilyMemberScreen() {
         visible={successModalVisible}
         type="success"
         badgeTag="FAMILY ROSTER UPDATED"
-        title="Member Registered! 🎉"
+        title="Member Registered!"
         message={`${fullName} has been successfully added to your household health roster.`}
         bulletPoints={[
           `Relationship: ${relationship} (${age} yrs)`,
-          pregnant ? '🤰 Maternal & Antenatal care tracking active' : '📋 ABHA profile linked',
+          pregnant ? 'Maternal & Antenatal care tracking active' : 'ABHA profile linked',
           'Eligible for verified doorstep ASHA visits',
         ]}
         primaryButtonText="Done"

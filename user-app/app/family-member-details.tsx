@@ -91,12 +91,14 @@ export default function FamilyMemberDetailsScreen() {
             )}
             {member.pregnant && (
               <View style={[styles.headerPill, { backgroundColor: 'rgba(236, 72, 153, 0.3)' }]}>
-                <Text style={styles.headerPillText}>🤰 Pregnant</Text>
+                <Ionicons name="heart" size={12} color="#FCE7F3" />
+                <Text style={styles.headerPillText}>Pregnant</Text>
               </View>
             )}
             {member.highRisk && (
               <View style={[styles.headerPill, { backgroundColor: 'rgba(239, 68, 68, 0.3)' }]}>
-                <Text style={styles.headerPillText}>⚠️ High Clinical Risk</Text>
+                <Ionicons name="warning" size={12} color="#FEE2E2" />
+                <Text style={styles.headerPillText}>High Clinical Risk</Text>
               </View>
             )}
           </View>

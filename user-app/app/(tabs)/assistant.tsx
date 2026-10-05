@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
@@ -85,6 +86,31 @@ export default function AssistantScreen() {
   const [showVoiceModal, setShowVoiceModal] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
+
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+
+  // Monitor keyboard visibility for optimal chat height and smooth UX
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => {
+        setIsKeyboardVisible(true);
+        setTimeout(() => {
+          scrollViewRef.current?.scrollToEnd({ animated: true });
+        }, 80);
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => {
+        setIsKeyboardVisible(false);
+      }
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Stop audio speech when screen unmounts
   useEffect(() => {
@@ -223,6 +249,7 @@ export default function AssistantScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
       style={styles.container}
     >
       <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
@@ -297,6 +324,7 @@ export default function AssistantScreen() {
         ref={scrollViewRef}
         contentContainerStyle={styles.messagesList}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
       >
         {/* Date Divider */}
@@ -384,54 +412,63 @@ export default function AssistantScreen() {
         )}
       </ScrollView>
 
-      {/* ML Clinical Triage Quick Shortcuts */}
-      <View style={styles.mlToolsStrip}>
-        <TouchableOpacity
-          style={styles.mlToolPill}
-          activeOpacity={0.8}
-          onPress={() => router.push('/ai-triage' as any)}
-        >
-          <Ionicons name="heart-circle" size={16} color="#0F766E" />
-          <Text style={styles.mlToolText}>Maternal Risk AI</Text>
-        </TouchableOpacity>
+      {/* ML Clinical Triage Quick Shortcuts (hidden when typing) */}
+      {!isKeyboardVisible && (
+        <View style={styles.mlToolsStrip}>
+          <TouchableOpacity
+            style={styles.mlToolPill}
+            activeOpacity={0.8}
+            onPress={() => router.push('/ai-triage' as any)}
+          >
+            <Ionicons name="heart-circle" size={16} color="#0F766E" />
+            <Text style={styles.mlToolText}>Maternal Risk AI</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.mlToolPill}
-          activeOpacity={0.8}
-          onPress={() => router.push('/ai-triage' as any)}
-        >
-          <Ionicons name="fitness" size={16} color="#0F766E" />
-          <Text style={styles.mlToolText}>41-Disease Checker</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Suggested Quick Prompts */}
-      <View style={styles.suggestionsWrapper}>
-        <View style={styles.suggestionsHeader}>
-          <Ionicons name="bulb-outline" size={12} color={colors.primary} />
-          <Text style={styles.suggestionsTitle}>{t.suggestedTopics}</Text>
+          <TouchableOpacity
+            style={styles.mlToolPill}
+            activeOpacity={0.8}
+            onPress={() => router.push('/ai-triage' as any)}
+          >
+            <Ionicons name="fitness" size={16} color="#0F766E" />
+            <Text style={styles.mlToolText}>41-Disease Checker</Text>
+          </TouchableOpacity>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.suggestionChips}
-        >
-          {suggestions.map((s, idx) => (
-            <TouchableOpacity
-              key={idx}
-              style={styles.suggestionChip}
-              onPress={() => handleSend(s.text)}
-              activeOpacity={0.7}
-            >
-              <Ionicons name={s.icon} size={13} color={colors.primary} />
-              <Text style={styles.suggestionChipText}>{s.text}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+      )}
+
+      {/* Suggested Quick Prompts (hidden when typing) */}
+      {!isKeyboardVisible && (
+        <View style={styles.suggestionsWrapper}>
+          <View style={styles.suggestionsHeader}>
+            <Ionicons name="bulb-outline" size={12} color={colors.primary} />
+            <Text style={styles.suggestionsTitle}>{t.suggestedTopics}</Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.suggestionChips}
+          >
+            {suggestions.map((s, idx) => (
+              <TouchableOpacity
+                key={idx}
+                style={styles.suggestionChip}
+                onPress={() => handleSend(s.text)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name={s.icon} size={13} color={colors.primary} />
+                <Text style={styles.suggestionChipText}>{s.text}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
 
       {/* Input Box */}
-      <View style={styles.inputContainer}>
+      <View
+        style={[
+          styles.inputContainer,
+          isKeyboardVisible && Platform.OS === 'android' && { paddingBottom: 10 },
+        ]}
+      >
         <TouchableOpacity
           style={styles.voiceTriggerBtn}
           onPress={() => setShowVoiceModal(true)}
@@ -442,9 +479,16 @@ export default function AssistantScreen() {
         </TouchableOpacity>
 
         <View style={styles.inputFieldBox}>
-          <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.inkFaint} />
+          <Ionicons
+            name="chatbox-ellipses-outline"
+            size={18}
+            color={colors.inkFaint}
+            style={styles.inputIcon}
+          />
           <TextInput
             style={styles.textInput}
+            multiline={true}
+            blurOnSubmit={false}
             placeholder={
               language === 'mr'
                 ? 'प्रश्न विचारा किंवा माइक दाबा...'
@@ -455,8 +499,6 @@ export default function AssistantScreen() {
             placeholderTextColor={colors.inkFaint}
             value={inputText}
             onChangeText={setInputText}
-            onSubmitEditing={() => handleSend()}
-            returnKeyType="send"
           />
         </View>
         <TouchableOpacity
@@ -904,10 +946,10 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     backgroundColor: '#FFFFFF',
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
     gap: 8,
@@ -928,20 +970,30 @@ const styles = StyleSheet.create({
   inputFieldBox: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     backgroundColor: '#F8FAFC',
-    borderRadius: radius.pill,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     paddingHorizontal: 12,
-    height: 44,
+    minHeight: 44,
+    maxHeight: 120,
     gap: 8,
+  },
+  inputIcon: {
+    alignSelf: 'flex-end',
+    marginBottom: Platform.OS === 'ios' ? 12 : 11,
   },
   textInput: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 13.5,
+    lineHeight: 19,
     color: colors.ink,
-    paddingVertical: 0,
+    minHeight: 36,
+    maxHeight: 110,
+    paddingTop: Platform.OS === 'ios' ? 8 : 7,
+    paddingBottom: Platform.OS === 'ios' ? 8 : 7,
+    textAlignVertical: 'center',
   },
   sendButton: {
     width: 44,

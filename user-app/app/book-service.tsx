@@ -453,7 +453,7 @@ export default function BookServiceScreen() {
                         {m.fullName}
                       </Text>
                       <Text style={styles.memberChipRel}>
-                        {m.relationship} {m.pregnant ? '🤰' : ''}
+                        {m.relationship} {m.pregnant ? '(ANC)' : ''}
                       </Text>
                     </View>
                   </TouchableOpacity>
