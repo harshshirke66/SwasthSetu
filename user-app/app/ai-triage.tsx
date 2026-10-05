@@ -32,6 +32,108 @@ import {
 } from '../lib/api';
 import { useLanguage } from '../lib/i18n';
 
+interface DangerSign {
+  id: string;
+  icon: string;
+  label: string;
+  labelHi: string;
+  labelMr: string;
+  subtitle: string;
+  subtitleHi: string;
+  subtitleMr: string;
+  clinicalMeaning: string;
+  clinicalMeaningHi: string;
+  clinicalMeaningMr: string;
+  critical: boolean;
+}
+
+const PREGNANCY_DANGER_SIGNS: DangerSign[] = [
+  {
+    id: 'severe_headache_vision',
+    icon: 'eye-outline',
+    label: 'Severe Headache / Blurred Vision',
+    labelHi: 'तेज सिरदर्द / आँखों के आगे अंधेरा',
+    labelMr: 'तीव्र डोकेदुखी / डोळ्यांसमोर अंधारी',
+    subtitle: 'Sign of dangerous high BP (Pre-eclampsia)',
+    subtitleHi: 'उच्च रक्तचाप (Pre-eclampsia) का संकेत',
+    subtitleMr: 'उच्च रक्तदाब (Pre-eclampsia) चे लक्षण',
+    clinicalMeaning: 'Pre-eclampsia / dangerous BP spike risk',
+    clinicalMeaningHi: 'उच्च रक्तचाप / प्री-एक्लेम्पसिया का खतरा',
+    clinicalMeaningMr: 'अतिउच्च रक्तदाबाचा संभाव्य धोका',
+    critical: true,
+  },
+  {
+    id: 'swelling_face_hands',
+    icon: 'water-outline',
+    label: 'Sudden Swelling in Face, Hands, Feet',
+    labelHi: 'हाथ, पैर या चेहरे पर अचानक अत्यधिक सूजन',
+    labelMr: 'हात, पाय किंवा चेहऱ्यावर अचानक आलेली सूज',
+    subtitle: 'Fluid retention & protein alert',
+    subtitleHi: 'शरीर में सूजन व प्रोटीन रिसाव का संकेत',
+    subtitleMr: 'शरीरात पाणी साठणे व सूज',
+    clinicalMeaning: 'Fluid retention & proteinuria warning',
+    clinicalMeaningHi: 'मूत्र में प्रोटीन व सूजन चेतावनी',
+    clinicalMeaningMr: 'शरीरात पाणी साठणे व प्रोटीन चे लक्षण',
+    critical: false,
+  },
+  {
+    id: 'reduced_fetal_movement',
+    icon: 'heart-dislike-outline',
+    label: 'Baby Movement Stopped / Very Low',
+    labelHi: 'शिशु की हलचल कम होना या बंद होना',
+    labelMr: 'बाळाची हालचाल मंदावणे किंवा थांबणे',
+    subtitle: 'Foetal kick count dangerously low',
+    subtitleHi: 'शिशु को तुरंत जांच की आवश्यकता',
+    subtitleMr: 'बाळाची हालचाल तपासणे गरजेचे',
+    clinicalMeaning: 'Potential foetal distress requiring urgent Doppler / NST scan',
+    clinicalMeaningHi: 'गर्भस्थ शिशु की धड़कन / ऑक्सीजन की जांच जरूरी',
+    clinicalMeaningMr: 'गर्भस्थ बाळाला तातडीने डॉक्टर तपासणीची गरज',
+    critical: true,
+  },
+  {
+    id: 'bleeding_watery_discharge',
+    icon: 'alert-circle-outline',
+    label: 'Vaginal Bleeding or Water Leakage',
+    labelHi: 'रक्तस्राव (Bleeding) या पानी छूटना (Leakage)',
+    labelMr: 'रक्तस्त्राव किंवा अंगावरून पाणी जाणे',
+    subtitle: 'Risk of early labor or placenta issue',
+    subtitleHi: 'समय पूर्व प्रसव या नाल की समस्या',
+    subtitleMr: 'अकाली प्रसूती किंवा नाळेची समस्या',
+    clinicalMeaning: 'Risk of placenta praevia, abruption or premature membrane rupture',
+    clinicalMeaningHi: 'नाल से रक्तस्राव या समय पूर्व प्रसव का गंभीर खतरा',
+    clinicalMeaningMr: 'वार निसटणे किंवा अकाली प्रसूतीचा गंभीर धोका',
+    critical: true,
+  },
+  {
+    id: 'severe_abdominal_pain',
+    icon: 'flash-outline',
+    label: 'Severe Abdominal Pain / Contractions',
+    labelHi: 'पेट में असहनीय दर्द या तेज मरोड़',
+    labelMr: 'पोटाच्या भागात तीव्र वेदना / कळा',
+    subtitle: 'Uterine stress or premature contractions',
+    subtitleHi: 'गर्भाशय में तेज ऐंठन का संकेत',
+    subtitleMr: 'गर्भाशयात तीव्र वेदना',
+    clinicalMeaning: 'Preterm labor contractions or uterine distress',
+    clinicalMeaningHi: 'समय पूर्व प्रसव या गर्भाशय पीड़ा का संकेत',
+    clinicalMeaningMr: 'अकाली कळा किंवा गर्भाशय ताणाचे लक्षण',
+    critical: true,
+  },
+  {
+    id: 'high_fever_chills',
+    icon: 'thermometer-outline',
+    label: 'High Fever with Chills / Shivering',
+    labelHi: 'कंपकंपी के साथ तेज बुखार (Chills / Fever)',
+    labelMr: 'थंडी वाजून तीव्र ताप येणे',
+    subtitle: 'Potential maternal or amniotic infection',
+    subtitleHi: 'इन्फेक्शन या संक्रमण का खतरा',
+    subtitleMr: 'संसर्गाचा संभाव्य धोका',
+    clinicalMeaning: 'Severe maternal or amniotic infection risk',
+    clinicalMeaningHi: 'गंभीर इन्फेक्शन या गर्भजल संक्रमण का खतरा',
+    clinicalMeaningMr: 'गंभीर संसर्ग किंवा गर्भजल संसर्गाचा धोका',
+    critical: false,
+  },
+];
+
 const POPULAR_SYMPTOMS = [
   { id: 'high_fever', label: 'High Fever', icon: 'thermometer' },
   { id: 'chills', label: 'Chills', icon: 'snow' },
@@ -57,6 +159,8 @@ export default function AiTriageScreen() {
   const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
 
   // Maternal Form State
+  const [selectedDangerSigns, setSelectedDangerSigns] = useState<string[]>([]);
+  const [showVitalsSlip, setShowVitalsSlip] = useState(false);
   const [age, setAge] = useState('');
   const [systolicBp, setSystolicBp] = useState('');
   const [diastolicBp, setDiastolicBp] = useState('');
@@ -109,7 +213,16 @@ export default function AiTriageScreen() {
     }
   };
 
+  const toggleDangerSign = (signId: string) => {
+    if (selectedDangerSigns.includes(signId)) {
+      setSelectedDangerSigns(selectedDangerSigns.filter((s) => s !== signId));
+    } else {
+      setSelectedDangerSigns([...selectedDangerSigns, signId]);
+    }
+  };
+
   const handleMaternalPreset = (preset: 'normal' | 'hypertension' | 'diabetes') => {
+    setShowVitalsSlip(true);
     if (preset === 'normal') {
       setAge('25');
       setSystolicBp('118');
@@ -134,7 +247,36 @@ export default function AiTriageScreen() {
     }
   };
 
-  const handleAssessMaternalRisk = async () => {
+  const handleAssessMaternalRisk = async (routineMode = false) => {
+    if (routineMode) {
+      setSelectedDangerSigns([]);
+      setMaternalResult({
+        success: true,
+        risk_level: 'LOW',
+        risk_score: 12,
+        primary_drivers: [
+          language === 'mr'
+            ? 'कोणतेही गंभीर धोक्याचे लक्षण नाही'
+            : language === 'hi'
+            ? 'कोई गंभीर खतरे का लक्षण नहीं पाया गया'
+            : 'No acute danger signs reported',
+          language === 'mr'
+            ? 'नियमित तपासणी व लसीकरण पूर्ण ठेवा'
+            : language === 'hi'
+            ? 'नियमित जांच व टीकाकरण जारी रखें'
+            : 'Maintain scheduled ANC checkups & vaccination',
+        ],
+        action_protocol:
+          'Routine Antenatal Care (ANC): Continue daily Iron & Folic Acid (IFA) and Calcium tablets. Schedule your monthly checkup at your local PHC on the 9th of every month (PMSMA Clinic). Keep your assigned ASHA worker updated.',
+        action_protocol_hi:
+          'नियमित प्रसव पूर्व देखभाल: प्रतिदिन आयरन-फोलिक एसिड (IFA) और कैल्शियम की गोली लें। हर महीने की 9 तारीख को PMSMA क्लिनिक में निःशुल्क डॉक्टर जांच कराएं। आशा दीदी के संपर्क में रहें।',
+        action_protocol_mr:
+          'नियमित प्रसूतीपूर्व काळजी: दररोज आयर्न-फॉलिक अ‍ॅसिड आणि कॅल्शियमच्या गोळ्या घ्या. दर महिन्याच्या ९ तारखेला PMSMA क्लिनिकमध्ये मोफत तपासणी करून घ्या आणि आशा सेविकेशी संपर्कात राहा.',
+        emergency_108: false,
+      });
+      return;
+    }
+
     const a = parseFloat(age);
     const sbp = parseFloat(systolicBp);
     const dbp = parseFloat(diastolicBp);
@@ -142,31 +284,104 @@ export default function AiTriageScreen() {
     const bt = parseFloat(bodyTemp);
     const hr = parseFloat(heartRate);
 
-    if (isNaN(a) || isNaN(sbp) || isNaN(dbp)) {
-      Alert.alert('Invalid Vitals', 'Please enter valid numbers for Age, Systolic BP, and Diastolic BP.');
+    const hasVitals = !isNaN(a) && !isNaN(sbp) && !isNaN(dbp);
+    const hasDangerSigns = selectedDangerSigns.length > 0;
+
+    if (!hasVitals && !hasDangerSigns) {
+      Alert.alert(
+        language === 'mr' ? 'माहिती आवश्यक' : language === 'hi' ? 'लक्षण चुनें' : 'Selection Required',
+        language === 'mr'
+          ? 'कृपया वरील धोक्याची लक्षणे निवडा किंवा डॉक्टरांच्या पावतीतील बीपी/साखर भरा. अथवा खालील नियमित काळजी बटण दाबा.'
+          : language === 'hi'
+          ? 'कृपया ऊपर दिए गए खतरे के लक्षण चुनें या डॉक्टर की पर्ची से BP/Sugar भरें। या नीचे दिए गए नियमित देखभाल बटन पर टैप करें।'
+          : 'Please select any observed danger signs above or enter doctor slip vitals, or tap "Routine Care Guidance".'
+      );
       return;
     }
 
     setMaternalLoading(true);
     setMaternalResult(null);
 
-    const res = await predictMaternalRiskFromMl({
-      age: a,
-      systolic_bp: sbp,
-      diastolic_bp: dbp,
-      blood_sugar: isNaN(bs) ? undefined : bs,
-      body_temp: isNaN(bt) ? undefined : bt,
-      heart_rate: isNaN(hr) ? undefined : hr,
-    });
+    // If clinical vitals were provided, query ML service
+    let mlRes: MlMaternalRiskResult | null = null;
+    if (hasVitals) {
+      mlRes = await predictMaternalRiskFromMl({
+        age: a,
+        systolic_bp: sbp,
+        diastolic_bp: dbp,
+        blood_sugar: isNaN(bs) ? undefined : bs,
+        body_temp: isNaN(bt) ? undefined : bt,
+        heart_rate: isNaN(hr) ? undefined : hr,
+      });
+    }
 
     setMaternalLoading(false);
-    if (res && res.success) {
-      setMaternalResult(res);
+
+    // Compile Danger Signs drivers
+    const dangerDrivers: string[] = [];
+    let hasCriticalDanger = false;
+
+    selectedDangerSigns.forEach((signId) => {
+      const found = PREGNANCY_DANGER_SIGNS.find((s) => s.id === signId);
+      if (found) {
+        if (found.critical) hasCriticalDanger = true;
+        const labelText =
+          language === 'mr' ? found.labelMr : language === 'hi' ? found.labelHi : found.label;
+        const meaningText =
+          language === 'mr' ? found.clinicalMeaningMr : language === 'hi' ? found.clinicalMeaningHi : found.clinicalMeaning;
+        dangerDrivers.push(`${labelText} - ${meaningText}`);
+      }
+    });
+
+    if (hasVitals && mlRes && mlRes.success) {
+      // Merge ML model vitals with Danger Signs
+      const combinedDrivers = [...dangerDrivers, ...mlRes.primary_drivers];
+      const isCritical = hasCriticalDanger || mlRes.risk_level === 'CRITICAL' || mlRes.risk_level === 'HIGH';
+      const score = Math.max(mlRes.risk_score, hasCriticalDanger ? 88 : dangerDrivers.length > 0 ? 65 : 20);
+
+      setMaternalResult({
+        ...mlRes,
+        risk_level: isCritical ? (hasCriticalDanger && mlRes.risk_level === 'CRITICAL' ? 'CRITICAL' : 'HIGH') : mlRes.risk_level,
+        risk_score: score,
+        primary_drivers: combinedDrivers,
+        emergency_108: hasCriticalDanger || mlRes.emergency_108,
+      });
     } else {
-      Alert.alert(
-        'Offline Prediction',
-        'Could not reach Render ML server. In case of maternal emergency, please dial 108 immediately.'
-      );
+      // Direct clinical evaluation based on Danger Signs
+      if (hasCriticalDanger) {
+        setMaternalResult({
+          success: true,
+          risk_level: 'HIGH',
+          risk_score: 85,
+          primary_drivers: dangerDrivers,
+          action_protocol:
+            'CRITICAL PREGNANCY WARNING SIGNS: Immediate hospital evaluation required. Please call 108 Emergency Ambulance or visit the nearest First Referral Unit (FRU) / Sub-district Hospital immediately. An urgent ASHA home visit is also recommended.',
+          action_protocol_hi:
+            'गंभीर खतरे के लक्षण: तुरंत अस्पताल जाने की आवश्यकता है। कृपया तुरंत 108 एम्बुलेंस पर कॉल करें या नजदीकी उप-जिला अस्पताल / FRU पहुंचें। आशा दीदी को भी तुरंत सूचित करें।',
+          action_protocol_mr:
+            'धोक्याची गंभीर लक्षणे: तातडीने रुग्णालयात जाण्याची गरज आहे. कृपया त्वरित १०८ रुग्णवाहिकेशी संपर्क साधा किंवा जवळच्या उपजिल्हा रुग्णालयात दाखल व्हा. आशा सेविकेला त्वरित कळवा.',
+          emergency_108: true,
+        });
+      } else if (hasDangerSigns) {
+        setMaternalResult({
+          success: true,
+          risk_level: 'MODERATE',
+          risk_score: 60,
+          primary_drivers: dangerDrivers,
+          action_protocol:
+            'MODERATE MATERNAL RISK: Swelling or persistent fever requires timely clinical evaluation. Book an ASHA home visit for blood pressure check, urine protein strip test, and arrange a clinical checkup at the PHC.',
+          action_protocol_hi:
+            'मध्यम जोखिम (Moderate Risk): सूजन या बुखार की समय पर जांच आवश्यक है। BP और यूरिन प्रोटीन टेस्ट के लिए आशा दीदी का होम विजिट बुक करें और नजदीकी स्वास्थ्य केंद्र जाएं।',
+          action_protocol_mr:
+            'मध्यम जोखीम: सूज किंवा तापाची वेळेवर तपासणी आवश्यक आहे. बीपी व लघवी तपासणीसाठी आशा सेविकेची भेट बुक करा आणि प्राथमिक आरोग्य केंद्रात जा.',
+          emergency_108: false,
+        });
+      } else {
+        Alert.alert(
+          'Service Notice',
+          'Please select danger signs or enter clinic slip vitals to assess.'
+        );
+      }
     }
   };
 
@@ -339,131 +554,248 @@ export default function AiTriageScreen() {
           {/* TAB 1: MATERNAL HEALTH RISK */}
           {activeTab === 'maternal' && (
             <View>
-              {/* Presets */}
-              <View style={styles.presetsCard}>
-                <Text style={styles.presetTitle}>⚡ Quick Clinical Presets:</Text>
-                <View style={styles.presetButtonsRow}>
-                  <TouchableOpacity
-                    style={styles.presetBtn}
-                    onPress={() => handleMaternalPreset('normal')}
-                  >
-                    <Text style={styles.presetBtnText}>🟢 Normal Prenatal</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.presetBtn, { borderColor: '#F43F5E' }]}
-                    onPress={() => handleMaternalPreset('hypertension')}
-                  >
-                    <Text style={[styles.presetBtnText, { color: '#E11D48' }]}>🔴 High BP Alert</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.presetBtn, { borderColor: '#D97706' }]}
-                    onPress={() => handleMaternalPreset('diabetes')}
-                  >
-                    <Text style={[styles.presetBtnText, { color: '#B45309' }]}>🟠 Sugar Alert</Text>
-                  </TouchableOpacity>
+              {/* Notice Banner: PMSMA Danger Signs Protocol */}
+              <View style={styles.maternalNoticeCard}>
+                <View style={styles.maternalNoticeHeader}>
+                  <View style={styles.maternalNoticeIcon}>
+                    <Ionicons name="shield-checkmark" size={20} color="#0F766E" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.maternalNoticeTitle}>
+                      {language === 'mr'
+                        ? 'मातृ आरोग्य व धोक्याची लक्षणे (PMSMA)'
+                        : language === 'hi'
+                        ? 'मातृ स्वास्थ्य व खतरे के लक्षण (PMSMA)'
+                        : 'Maternal Warning Signs (PMSMA Protocol)'}
+                    </Text>
+                    <Text style={styles.maternalNoticeSub}>
+                      {language === 'mr'
+                        ? 'गरोदर मातेमध्ये खालीलपैकी कोणतेही लक्षण आढळल्यास त्वरित निवडून जोखीम तपासा'
+                        : language === 'hi'
+                        ? 'गर्भवती महिला में कोई भी चेतावनी लक्षण दिखने पर तुरंत चुनें'
+                        : 'Recognize critical warning signs recommended under National Health Mission'}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
-              {/* Vitals Form Inputs */}
+              {/* Danger Signs Checklist */}
               <View style={styles.card}>
-                <Text style={styles.cardHeaderTitle}>🩺 Enter Prenatal Clinical Vitals</Text>
-                <Text style={styles.cardHeaderSub}>
-                  Values are analyzed against UCI Maternal Health Risk Machine Learning model.
-                </Text>
-
-                <View style={styles.inputGrid}>
-                  {/* Age */}
-                  <View style={styles.inputCol}>
-                    <Text style={styles.inputLabel}>Mother's Age (Yrs)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      keyboardType="numeric"
-                      value={age}
-                      onChangeText={setAge}
-                      placeholder="e.g. 26"
-                      placeholderTextColor="#94A3B8"
-                    />
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <View>
+                    <Text style={styles.cardHeaderTitle}>
+                      ⚠️ {language === 'mr' ? 'धोक्याची लक्षणे (Tap to Select)' : language === 'hi' ? 'खतरे के लक्षण (Tap to Select)' : 'Pregnancy Danger Signs'}
+                    </Text>
+                    <Text style={styles.cardHeaderSub}>
+                      {language === 'mr'
+                        ? 'मातेमध्ये जाणवणारी लक्षणे सिलेक्ट करा'
+                        : language === 'hi'
+                        ? 'महिला में दिखने वाले लक्षण चुनें'
+                        : 'Select signs observed in the mother'}
+                    </Text>
                   </View>
-
-                  {/* Heart Rate */}
-                  <View style={styles.inputCol}>
-                    <Text style={styles.inputLabel}>Heart Rate (bpm)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      keyboardType="numeric"
-                      value={heartRate}
-                      onChangeText={setHeartRate}
-                      placeholder="e.g. 76"
-                      placeholderTextColor="#94A3B8"
-                    />
-                  </View>
+                  {selectedDangerSigns.length > 0 && (
+                    <TouchableOpacity onPress={() => setSelectedDangerSigns([])} activeOpacity={0.7}>
+                      <Text style={{ fontSize: 12, color: '#E11D48', fontWeight: '700' }}>Clear All</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
 
-                <View style={styles.inputGrid}>
-                  {/* Systolic BP */}
-                  <View style={styles.inputCol}>
-                    <Text style={styles.inputLabel}>Systolic BP (mmHg)</Text>
-                    <TextInput
-                      style={[styles.textInput, Number(systolicBp) >= 140 ? styles.inputWarning : null]}
-                      keyboardType="numeric"
-                      value={systolicBp}
-                      onChangeText={setSystolicBp}
-                      placeholder="e.g. 120"
-                      placeholderTextColor="#94A3B8"
-                    />
-                  </View>
+                <View style={styles.dangerSignsContainer}>
+                  {PREGNANCY_DANGER_SIGNS.map((item) => {
+                    const isSelected = selectedDangerSigns.includes(item.id);
+                    const label = language === 'mr' ? item.labelMr : language === 'hi' ? item.labelHi : item.label;
+                    const sub = language === 'mr' ? item.subtitleMr : language === 'hi' ? item.subtitleHi : item.subtitle;
 
-                  {/* Diastolic BP */}
-                  <View style={styles.inputCol}>
-                    <Text style={styles.inputLabel}>Diastolic BP (mmHg)</Text>
-                    <TextInput
-                      style={[styles.textInput, Number(diastolicBp) >= 90 ? styles.inputWarning : null]}
-                      keyboardType="numeric"
-                      value={diastolicBp}
-                      onChangeText={setDiastolicBp}
-                      placeholder="e.g. 80"
-                      placeholderTextColor="#94A3B8"
-                    />
-                  </View>
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[styles.dangerCard, isSelected && styles.dangerCardSelected]}
+                        onPress={() => toggleDangerSign(item.id)}
+                        activeOpacity={0.8}
+                      >
+                        <View style={[styles.dangerIconBox, isSelected && styles.dangerIconBoxSelected]}>
+                          <Ionicons
+                            name={item.icon as any}
+                            size={20}
+                            color={isSelected ? '#E11D48' : item.critical ? '#E11D48' : '#0F766E'}
+                          />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={[styles.dangerCardTitle, isSelected && styles.dangerCardTitleSelected]}>
+                              {label}
+                            </Text>
+                            {item.critical && (
+                              <View style={styles.urgentBadge}>
+                                <Text style={styles.urgentBadgeText}>
+                                  {language === 'mr' ? 'तातडीचे' : language === 'hi' ? 'गंभीर' : 'Critical'}
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text style={styles.dangerCardSub}>{sub}</Text>
+                        </View>
+                        <Ionicons
+                          name={isSelected ? 'checkbox' : 'square-outline'}
+                          size={22}
+                          color={isSelected ? '#E11D48' : '#CBD5E1'}
+                        />
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
+              </View>
 
-                <View style={styles.inputGrid}>
-                  {/* Blood Glucose */}
-                  <View style={styles.inputCol}>
-                    <Text style={styles.inputLabel}>Blood Sugar (mmol/L)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      keyboardType="numeric"
-                      value={bloodSugar}
-                      onChangeText={setBloodSugar}
-                      placeholder="e.g. 7.0"
-                      placeholderTextColor="#94A3B8"
-                    />
+              {/* Doctor / ASHA Slip Accordion (Optional Vitals) */}
+              <View style={styles.slipAccordionCard}>
+                <TouchableOpacity
+                  style={styles.slipAccordionHeader}
+                  onPress={() => setShowVitalsSlip(!showVitalsSlip)}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.slipIconBox}>
+                    <Ionicons name="document-text" size={20} color="#0F766E" />
                   </View>
-
-                  {/* Body Temp */}
-                  <View style={styles.inputCol}>
-                    <Text style={styles.inputLabel}>Temperature (°F)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      keyboardType="numeric"
-                      value={bodyTemp}
-                      onChangeText={setBodyTemp}
-                      placeholder="e.g. 98.6"
-                      placeholderTextColor="#94A3B8"
-                    />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.slipAccordionTitle}>
+                      📋 {language === 'mr'
+                        ? 'डॉक्टर / आशा पावतीतील बीपी-साखर आहे? (पर्यायी)'
+                        : language === 'hi'
+                        ? 'क्या डॉक्टर या आशा पर्ची का BP / Sugar है? (वैकल्पिक)'
+                        : 'Have Clinic / ASHA Checkup Slip? (Optional Vitals)'}
+                    </Text>
+                    <Text style={styles.slipAccordionSub}>
+                      {language === 'mr'
+                        ? 'पडताळणीसाठी पावतीतील आकडे भरून ML द्वारे तपासा'
+                        : language === 'hi'
+                        ? 'सटीक जांच के लिए पर्ची के नंबर भरें व ML मॉडल चलाएं'
+                        : 'Enter numbers from ANC slip to run UCI ML Model'}
+                    </Text>
                   </View>
-                </View>
+                  <Ionicons
+                    name={showVitalsSlip ? 'chevron-up' : 'chevron-down'}
+                    size={20}
+                    color="#0F766E"
+                  />
+                </TouchableOpacity>
 
-                {/* Calculate Button */}
+                {showVitalsSlip && (
+                  <View style={styles.slipContentBox}>
+                    {/* Presets */}
+                    <View style={styles.presetsCard}>
+                      <Text style={styles.presetTitle}>⚡ Quick Clinical Presets:</Text>
+                      <View style={styles.presetButtonsRow}>
+                        <TouchableOpacity
+                          style={styles.presetBtn}
+                          onPress={() => handleMaternalPreset('normal')}
+                        >
+                          <Text style={styles.presetBtnText}>🟢 Normal Prenatal</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.presetBtn, { borderColor: '#F43F5E' }]}
+                          onPress={() => handleMaternalPreset('hypertension')}
+                        >
+                          <Text style={[styles.presetBtnText, { color: '#E11D48' }]}>🔴 High BP Alert</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.presetBtn, { borderColor: '#D97706' }]}
+                          onPress={() => handleMaternalPreset('diabetes')}
+                        >
+                          <Text style={[styles.presetBtnText, { color: '#B45309' }]}>🟠 Sugar Alert</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+
+                    {/* Vitals Form Inputs */}
+                    <View style={styles.inputGrid}>
+                      <View style={styles.inputCol}>
+                        <Text style={styles.inputLabel}>Mother's Age (Yrs)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          keyboardType="numeric"
+                          value={age}
+                          onChangeText={setAge}
+                          placeholder="e.g. 26"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                      <View style={styles.inputCol}>
+                        <Text style={styles.inputLabel}>Heart Rate (bpm)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          keyboardType="numeric"
+                          value={heartRate}
+                          onChangeText={setHeartRate}
+                          placeholder="e.g. 76"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGrid}>
+                      <View style={styles.inputCol}>
+                        <Text style={styles.inputLabel}>Systolic BP (mmHg)</Text>
+                        <TextInput
+                          style={[styles.textInput, Number(systolicBp) >= 140 ? styles.inputWarning : null]}
+                          keyboardType="numeric"
+                          value={systolicBp}
+                          onChangeText={setSystolicBp}
+                          placeholder="e.g. 120"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                      <View style={styles.inputCol}>
+                        <Text style={styles.inputLabel}>Diastolic BP (mmHg)</Text>
+                        <TextInput
+                          style={[styles.textInput, Number(diastolicBp) >= 90 ? styles.inputWarning : null]}
+                          keyboardType="numeric"
+                          value={diastolicBp}
+                          onChangeText={setDiastolicBp}
+                          placeholder="e.g. 80"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGrid}>
+                      <View style={styles.inputCol}>
+                        <Text style={styles.inputLabel}>Blood Sugar (mmol/L)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          keyboardType="numeric"
+                          value={bloodSugar}
+                          onChangeText={setBloodSugar}
+                          placeholder="e.g. 7.0"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                      <View style={styles.inputCol}>
+                        <Text style={styles.inputLabel}>Temperature (°F)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          keyboardType="numeric"
+                          value={bodyTemp}
+                          onChangeText={setBodyTemp}
+                          placeholder="e.g. 98.6"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                    </View>
+                  </View>
+                )}
+              </View>
+
+              {/* Assessment Action Buttons */}
+              <View style={{ marginTop: 6, gap: 10, marginBottom: 14 }}>
                 <TouchableOpacity
                   style={styles.primaryBtn}
-                  onPress={handleAssessMaternalRisk}
+                  onPress={() => handleAssessMaternalRisk(false)}
                   disabled={maternalLoading}
                   activeOpacity={0.85}
                 >
                   <LinearGradient
-                    colors={['#0F766E', '#14B8A6']}
+                    colors={selectedDangerSigns.length > 0 ? ['#BE123C', '#E11D48'] : ['#0F766E', '#14B8A6']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.btnGradient}
@@ -472,17 +804,42 @@ export default function AiTriageScreen() {
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <>
-                        <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+                        <Ionicons
+                          name={selectedDangerSigns.length > 0 ? 'alert-circle' : 'shield-checkmark'}
+                          size={18}
+                          color="#FFFFFF"
+                        />
                         <Text style={styles.btnText}>
-                          {language === 'mr'
-                            ? 'मातृ जोखीम मोजा (Calculate Risk)'
+                          {selectedDangerSigns.length > 0
+                            ? language === 'mr'
+                              ? `धोक्याची जोखीम तपासा (${selectedDangerSigns.length} लक्षणे)`
+                              : language === 'hi'
+                              ? `खतरे की जांच करें (${selectedDangerSigns.length} लक्षण)`
+                              : `Assess Maternal Risk (${selectedDangerSigns.length} Signs)`
+                            : language === 'mr'
+                            ? 'मातृ जोखीम तपासा (Check Risk)'
                             : language === 'hi'
-                            ? 'मातृ जोखिम की गणना करें'
-                            : 'Assess Maternal Health Risk'}
+                            ? 'मातृ जोखिम की जांच करें'
+                            : 'Check Maternal Health Risk'}
                         </Text>
                       </>
                     )}
                   </LinearGradient>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.routineCareBtn}
+                  onPress={() => handleAssessMaternalRisk(true)}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={17} color="#059669" />
+                  <Text style={styles.routineCareBtnText}>
+                    {language === 'mr'
+                      ? 'कोणतेही लक्षण नाही (नियमित काळजी सल्ला)'
+                      : language === 'hi'
+                      ? 'कोई खतरे का लक्षण नहीं (नियमित देखभाल सलाह)'
+                      : 'No Danger Signs (Routine Care Schedule)'}
+                  </Text>
                 </TouchableOpacity>
               </View>
 
@@ -569,7 +926,7 @@ export default function AiTriageScreen() {
                         onPress={() => Linking.openURL('tel:108')}
                       >
                         <Ionicons name="call" size={16} color="#FFFFFF" />
-                        <Text style={styles.emergencyBtnText}>Call 108 Now</Text>
+                        <Text style={styles.emergencyBtnText}>Call 108 Emergency Now</Text>
                       </TouchableOpacity>
                     )}
 
@@ -585,6 +942,24 @@ export default function AiTriageScreen() {
                     >
                       <Ionicons name="calendar" size={16} color="#FFFFFF" />
                       <Text style={styles.bookCtaText}>Book ASHA Home Visit</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.resetBtn}
+                      onPress={() => {
+                        setMaternalResult(null);
+                        setSelectedDangerSigns([]);
+                        setAge('');
+                        setSystolicBp('');
+                        setDiastolicBp('');
+                        setBloodSugar('');
+                        setBodyTemp('');
+                        setHeartRate('');
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="refresh-outline" size={15} color="#64748B" />
+                      <Text style={styles.resetBtnText}>Clear Assessment & Start Fresh</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1374,5 +1749,166 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#0F766E',
+  },
+  maternalNoticeCard: {
+    backgroundColor: '#ECFDF5',
+    borderRadius: radius.md,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  maternalNoticeHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  maternalNoticeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  maternalNoticeTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#065F46',
+  },
+  maternalNoticeSub: {
+    fontSize: 11.5,
+    color: '#047857',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  dangerSignsContainer: {
+    gap: 10,
+  },
+  dangerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F8FAFC',
+    borderRadius: radius.md,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+  },
+  dangerCardSelected: {
+    backgroundColor: '#FFF1F2',
+    borderColor: '#F43F5E',
+  },
+  dangerIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  dangerIconBoxSelected: {
+    backgroundColor: '#FFE4E6',
+    borderColor: '#FDA4AF',
+  },
+  dangerCardTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  dangerCardTitleSelected: {
+    color: '#BE123C',
+    fontWeight: '800',
+  },
+  dangerCardSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  urgentBadge: {
+    backgroundColor: '#FEE2E2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: '#FECDD3',
+  },
+  urgentBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#E11D48',
+  },
+  slipAccordionCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    marginBottom: 14,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
+  slipAccordionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 14,
+    backgroundColor: '#F0FDFA',
+  },
+  slipIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  slipAccordionTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0F766E',
+  },
+  slipAccordionSub: {
+    fontSize: 11,
+    color: '#14B8A6',
+    marginTop: 2,
+  },
+  slipContentBox: {
+    padding: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  routineCareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#10B981',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.md,
+  },
+  routineCareBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  resetBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
   },
 });
