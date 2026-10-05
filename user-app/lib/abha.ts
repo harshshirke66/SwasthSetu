@@ -124,5 +124,5 @@ export function buildAbhaQrPayload(member: FamilyMember, user?: UserProfile | nu
  */
 export function getAbhaQrCodeUrl(qrDataString: string): string {
   const encoded = encodeURIComponent(qrDataString);
-  return `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=14&color=0b2522&bgcolor=ffffff&data=${encoded}`;
+  return `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=6&color=0b2522&bgcolor=ffffff&data=${encoded}`;
 }

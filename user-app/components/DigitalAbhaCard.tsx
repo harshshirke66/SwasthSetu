@@ -80,17 +80,9 @@ export function DigitalAbhaCard({
           <View style={styles.cardHeader}>
             <View style={styles.brandRow}>
               <View style={styles.emblemIconCircle}>
-                <Ionicons name="medical" size={14} color="#5EEAD4" />
+                <Ionicons name="medical" size={13} color="#5EEAD4" />
               </View>
-              <View>
-                <Text style={styles.cardIssuerGovt}>NATIONAL DIGITAL HEALTH MISSION</Text>
-                <Text style={styles.cardSchemeTitle}>स्वास्थ्यसेतु • Ayushman Bharat Digital Card</Text>
-              </View>
-            </View>
-
-            <View style={styles.officialChip}>
-              <Ionicons name="shield-checkmark" size={11} color="#34D399" />
-              <Text style={styles.officialChipText}>ABDM</Text>
+              <Text style={styles.cardIssuerGovt}>NATIONAL DIGITAL HEALTH MISSION</Text>
             </View>
           </View>
 
@@ -163,7 +155,7 @@ export function DigitalAbhaCard({
                   </View>
                 </View>
 
-                {/* Right Side: QR Code - Tappable & Scannable */}
+                {/* Right Side: QR Code - Tappable & Scannable (Larger for instant scanning) */}
                 <View style={styles.qrCol}>
                   <TouchableOpacity
                     style={styles.qrFrame}
@@ -173,12 +165,9 @@ export function DigitalAbhaCard({
                     <Image
                       source={{ uri: qrUrl }}
                       style={styles.qrImage}
-                      contentFit="cover"
-                      transition={300}
+                      contentFit="contain"
+                      transition={200}
                     />
-                    <View style={styles.qrCenterBadge}>
-                      <Ionicons name="shield-checkmark" size={10} color="#0F766E" />
-                    </View>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => Linking.openURL(qrPayload)}
@@ -364,9 +353,8 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingBottom: 10,
+    paddingBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.12)',
   },
@@ -376,9 +364,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emblemIconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: 'rgba(20, 184, 166, 0.3)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -386,33 +374,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(94, 234, 212, 0.4)',
   },
   cardIssuerGovt: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     color: '#99F6E4',
-    letterSpacing: 0.6,
-  },
-  cardSchemeTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  officialChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(16, 185, 129, 0.22)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-  },
-  officialChipText: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#6EE7B7',
-    letterSpacing: 0.4,
+    letterSpacing: 0.8,
   },
   cardBodyFront: {
     paddingTop: 12,
@@ -518,12 +483,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   qrFrame: {
-    width: 90,
-    height: 90,
+    width: 106,
+    height: 106,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 5,
-    position: 'relative',
+    borderRadius: 14,
+    padding: 6,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadow.card,
@@ -532,17 +496,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     borderRadius: 8,
-  },
-  qrCenterBadge: {
-    position: 'absolute',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#0F766E',
   },
   qrScanText: {
     fontSize: 8.5,
