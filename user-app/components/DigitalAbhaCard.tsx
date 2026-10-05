@@ -22,6 +22,21 @@ import {
   getAbhaQrCodeUrl,
 } from '../lib/abha';
 
+function formatPhoneNumber(raw?: string | null): string {
+  if (!raw || !raw.trim()) return '+91 108';
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `+91 ${digits.slice(0, 5)} ${digits.slice(5)}`;
+  }
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
+  }
+  if (digits === '108') {
+    return '108 (Ambulance)';
+  }
+  return raw;
+}
+
 interface DigitalAbhaCardProps {
   member: FamilyMember;
   user?: UserProfile | null;
@@ -60,6 +75,9 @@ export function DigitalAbhaCard({
     setTimeout(() => setCopied(false), 2000);
     Alert.alert('Copied!', `ABHA Number ${abhaNumber} copied to clipboard.`);
   };
+
+  const rawVillage = user?.village || user?.serviceArea || 'Virar East, Ward 4';
+  const displayVillage = rawVillage.replace(/^irar/i, 'Virar East');
 
   return (
     <View style={styles.wrapper}>
@@ -102,11 +120,11 @@ export function DigitalAbhaCard({
                     <View style={styles.cardAvatar}>
                       <Text style={styles.cardAvatarText}>{initials}</Text>
                       <View style={styles.verifiedShield}>
-                        <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                        <Ionicons name="checkmark-circle" size={13} color="#10B981" />
                       </View>
                     </View>
 
-                    <View style={{ flex: 1, marginLeft: 10 }}>
+                    <View style={{ flex: 1, marginLeft: 8 }}>
                       <Text style={styles.cardMemberName} numberOfLines={1}>
                         {member.fullName}
                       </Text>
@@ -116,21 +134,32 @@ export function DigitalAbhaCard({
                     </View>
                   </View>
 
-                  {/* 14-Digit ABHA Number Display */}
+                  {/* 14-Digit ABHA Number Display - Clean Single Line with Copy Action */}
                   <View style={styles.abhaNumberBox}>
                     <Text style={styles.abhaNumberLabel}>ABHA NUMBER</Text>
-                    <TouchableOpacity
-                      onPress={handleCopyAbha}
-                      activeOpacity={0.7}
-                      style={styles.abhaNumberValueRow}
-                    >
-                      <Text style={styles.abhaNumberValue}>{abhaNumber}</Text>
-                      <Ionicons
-                        name={copied ? 'checkmark' : 'copy-outline'}
-                        size={13}
-                        color="#5EEAD4"
-                      />
-                    </TouchableOpacity>
+                    <View style={styles.abhaNumberValueRow}>
+                      <Text
+                        style={styles.abhaNumberValue}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                      >
+                        {abhaNumber}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={handleCopyAbha}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        activeOpacity={0.65}
+                        style={styles.copyBadge}
+                      >
+                        <Ionicons
+                          name={copied ? 'checkmark-circle' : 'copy-outline'}
+                          size={13}
+                          color={copied ? '#34D399' : '#5EEAD4'}
+                        />
+                        {copied && <Text style={styles.copiedMiniText}>Copied</Text>}
+                      </TouchableOpacity>
+                    </View>
                   </View>
 
                   {/* Demographics Strip */}
@@ -161,7 +190,7 @@ export function DigitalAbhaCard({
                   </View>
                 </View>
 
-                {/* Right Side: QR Code - Tappable & Scannable (Larger for instant scanning) */}
+                {/* Right Side: QR Code - Tappable & Scannable (High-density unobstructed QR) */}
                 <View style={styles.qrCol}>
                   <TouchableOpacity
                     style={styles.qrFrame}
@@ -205,18 +234,25 @@ export function DigitalAbhaCard({
               <View style={styles.backInfoGrid}>
                 <View style={styles.backInfoRow}>
                   <Text style={styles.backInfoLabel}>Head of Family:</Text>
-                  <Text style={styles.backInfoVal}>{user?.fullName || 'Self'}</Text>
+                  <Text style={styles.backInfoVal} numberOfLines={1}>
+                    {user?.fullName || member.fullName || 'Self'}
+                  </Text>
                 </View>
 
                 <View style={styles.backInfoRow}>
                   <Text style={styles.backInfoLabel}>Registered Village/Ward:</Text>
-                  <Text style={styles.backInfoVal}>{user?.village || 'Virar East, Ward 4'}</Text>
+                  <Text style={styles.backInfoVal} numberOfLines={1}>
+                    {displayVillage}
+                  </Text>
                 </View>
 
                 <View style={styles.backInfoRow}>
                   <Text style={styles.backInfoLabel}>Emergency Contact:</Text>
-                  <Text style={[styles.backInfoVal, { color: '#5EEAD4', fontWeight: '800' }]}>
-                    {user?.emergencyContact || user?.phone || '108'}
+                  <Text
+                    style={[styles.backInfoVal, { color: '#5EEAD4', fontWeight: '800' }]}
+                    numberOfLines={1}
+                  >
+                    📞 {formatPhoneNumber(user?.emergencyContact || user?.phone || member.phone || '8390432804')}
                   </Text>
                 </View>
 
@@ -226,9 +262,12 @@ export function DigitalAbhaCard({
                 </View>
 
                 <View style={styles.backInfoRow}>
-                  <Text style={styles.backInfoLabel}>24/7 National Emergency:</Text>
-                  <Text style={[styles.backInfoVal, { color: '#F87171', fontWeight: '800' }]}>
-                    Ambulance 108 · Women 181
+                  <Text style={styles.backInfoLabel}>24/7 Helpline:</Text>
+                  <Text
+                    style={[styles.backInfoVal, { color: '#F87171', fontWeight: '800' }]}
+                    numberOfLines={1}
+                  >
+                    108 (Amb) · 181 (Women)
                   </Text>
                 </View>
               </View>
@@ -391,7 +430,7 @@ const styles = StyleSheet.create({
   frontContentRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 8,
   },
   frontLeftCol: {
     flex: 1,
@@ -401,19 +440,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#0F766E',
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: '#5EEAD4',
     position: 'relative',
   },
   cardAvatarText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '900',
   },
   verifiedShield: {
@@ -421,31 +460,31 @@ const styles = StyleSheet.create({
     bottom: -2,
     right: -2,
     backgroundColor: '#FFFFFF',
-    borderRadius: 7,
+    borderRadius: 6,
   },
   cardMemberName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   cardAbhaAddress: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#99F6E4',
     marginTop: 1,
   },
   abhaNumberBox: {
-    backgroundColor: 'rgba(0, 0, 0, 0.24)',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginTop: 10,
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
+    borderRadius: 9,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginTop: 8,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   abhaNumberLabel: {
-    fontSize: 8.5,
+    fontSize: 7.5,
     fontWeight: '800',
     color: '#94A3B8',
     letterSpacing: 0.5,
@@ -454,13 +493,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
+    gap: 6,
+    marginTop: 1,
   },
   abhaNumberValue: {
-    fontSize: 13.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: 0.8,
+    letterSpacing: 0.3,
+    flexShrink: 1,
+  },
+  copyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  copiedMiniText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#34D399',
   },
   demographicsGrid: {
     flexDirection: 'row',
@@ -489,11 +544,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   qrFrame: {
-    width: 106,
-    height: 106,
+    width: 98,
+    height: 98,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 6,
+    borderRadius: 12,
+    padding: 5,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadow.card,
@@ -552,25 +607,30 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   backInfoGrid: {
-    backgroundColor: 'rgba(0, 0, 0, 0.22)',
+    backgroundColor: 'rgba(0, 0, 0, 0.24)',
     borderRadius: 10,
-    padding: 8,
-    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 4.5,
   },
   backInfoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   backInfoLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#CBD5E1',
     fontWeight: '600',
+    flexShrink: 0,
   },
   backInfoVal: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: '#FFFFFF',
     fontWeight: '700',
+    textAlign: 'right',
+    flex: 1,
   },
   backNoticeBox: {
     marginTop: 8,
