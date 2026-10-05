@@ -18,7 +18,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing, type } from '../../constants/theme';
-import { addPatient, getPatients, Patient } from '../../database/database';
+import { addPatient, getAssignedAppointments, getPatients, Patient } from '../../database/database';
+import { getApiBaseUrl } from '../../lib/api';
 
 type Tool = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -82,6 +83,32 @@ type ScannedAbhaData = {
 };
 
 /**
+ * Automatically formats Indian ABHA 14-digit IDs into XX-XXXX-XXXX-XXXX
+ * Automatically inserts hyphens after 2nd, 6th, and 10th digits while typing.
+ * Preserves alphabetic text if searching by citizen name.
+ */
+export const formatAbhaInput = (input: string): string => {
+  if (/[a-zA-Z]/.test(input)) {
+    return input;
+  }
+  const rawDigits = input.replace(/\D/g, '').slice(0, 14);
+  let formatted = '';
+  if (rawDigits.length > 0) {
+    formatted = rawDigits.slice(0, 2);
+  }
+  if (rawDigits.length > 2) {
+    formatted += '-' + rawDigits.slice(2, 6);
+  }
+  if (rawDigits.length > 6) {
+    formatted += '-' + rawDigits.slice(6, 10);
+  }
+  if (rawDigits.length > 10) {
+    formatted += '-' + rawDigits.slice(10, 14);
+  }
+  return formatted;
+};
+
+/**
  * Decodes real QR code from an image URI (works for both Camera snapshots and Gallery uploads)
  * 1st tries native on-device scan via expo-camera scanFromURLAsync
  * 2nd falls back to qrserver read API for maximum accuracy
@@ -134,6 +161,7 @@ export default function CaptureScreen() {
   const [registering, setRegistering] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isDecoding, setIsDecoding] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
 
   const handleToolPress = (tool: Tool) => {
     if (tool.comingSoon) {
@@ -325,32 +353,140 @@ export default function CaptureScreen() {
       Alert.alert('Enter ABHA ID', 'Please enter a 14-digit ABHA ID (e.g. 91-4829-1092-3841) or citizen name.');
       return;
     }
-    const allPatients = await getPatients();
-    const cleanNum = q.replace(/\D/g, '');
-    const found = allPatients.find(
-      (p) =>
-        (cleanNum.length > 4 && p.healthId && p.healthId.replace(/\D/g, '').includes(cleanNum)) ||
-        p.fullName.toLowerCase().includes(q.toLowerCase())
-    );
 
-    if (found) {
-      const scanned: ScannedAbhaData = {
-        name: found.fullName,
-        abhaNumber: found.healthId || '91-4829-1092-3841',
-        abhaAddress: `${found.fullName.toLowerCase().replace(/\s+/g, '.')}@abdm`,
-        age: String(found.age),
-        gender: found.gender,
-        bloodGroup: 'B+',
-        pregnant: Boolean(found.pregnant),
-        highRisk: Boolean(found.highRisk),
-        village: found.village || 'Virar East',
-        emergencyContact: found.phone || '+91 98765 43210',
-        address: found.address || 'Registered Household',
-      };
-      setParsedData(scanned);
-      setMatchedPatient(found);
-    } else {
-      handleParseQrString(q);
+    setIsSearching(true);
+    const cleanNum = q.replace(/\D/g, '');
+
+    try {
+      // 1. Search in local offline SQLite database
+      const allPatients = await getPatients().catch(() => [] as Patient[]);
+      const foundLocal = allPatients.find(
+        (p) =>
+          (cleanNum.length >= 6 && p.healthId && p.healthId.replace(/\D/g, '') === cleanNum) ||
+          (cleanNum.length >= 6 && p.healthId && p.healthId.replace(/\D/g, '').includes(cleanNum)) ||
+          (p.fullName && p.fullName.trim().toLowerCase() === q.trim().toLowerCase()) ||
+          (p.fullName && p.fullName.trim().toLowerCase().includes(q.trim().toLowerCase()))
+      );
+
+      if (foundLocal) {
+        const cleanName = foundLocal.fullName.toLowerCase().replace(/[^a-z0-9]/g, '.').replace(/\.+/g, '.');
+        const scanned: ScannedAbhaData = {
+          name: foundLocal.fullName,
+          abhaNumber: foundLocal.healthId || q,
+          abhaAddress: `${cleanName}@abdm`,
+          age: String(foundLocal.age || '28'),
+          gender: foundLocal.gender || 'Female',
+          bloodGroup: 'B+',
+          pregnant: Boolean(foundLocal.pregnant),
+          highRisk: Boolean(foundLocal.highRisk),
+          village: foundLocal.village || 'Virar East',
+          emergencyContact: foundLocal.phone || '+91 98765 43210',
+          address: foundLocal.address || 'Registered Household',
+        };
+        setParsedData(scanned);
+        setMatchedPatient(foundLocal);
+        setIsSearching(false);
+        return;
+      }
+
+      // 2. Search in assigned appointments from backend
+      const appointments = await getAssignedAppointments().catch(() => [] as any[]);
+      const foundApp = appointments.find((a) => {
+        const p = a.patient;
+        if (!p) return false;
+        const pClean = (p.healthId || '').replace(/\D/g, '');
+        return (
+          (cleanNum.length >= 6 && pClean === cleanNum) ||
+          (cleanNum.length >= 6 && pClean.includes(cleanNum)) ||
+          (p.fullName && p.fullName.trim().toLowerCase().includes(q.trim().toLowerCase()))
+        );
+      });
+
+      if (foundApp && foundApp.patient) {
+        const p = foundApp.patient;
+        const cleanName = (p.fullName || 'Citizen').toLowerCase().replace(/[^a-z0-9]/g, '.').replace(/\.+/g, '.');
+        const scanned: ScannedAbhaData = {
+          name: p.fullName || 'Citizen',
+          abhaNumber: p.healthId || q,
+          abhaAddress: `${cleanName}@abdm`,
+          age: String(p.age || '30'),
+          gender: p.gender || 'Female',
+          bloodGroup: p.bloodGroup || 'B+',
+          pregnant: Boolean(p.pregnant),
+          highRisk: Boolean(p.highRisk),
+          village: p.village || foundApp.serviceArea || 'Virar East',
+          emergencyContact: p.phone || foundApp.householdAddress || '+91 98765 43210',
+          address: p.address || foundApp.householdAddress || 'Registered Household',
+        };
+        setParsedData(scanned);
+        setMatchedPatient(null);
+        setIsSearching(false);
+        return;
+      }
+
+      // 3. Search central server backend (/api/mobile/abha)
+      const baseUrl = getApiBaseUrl();
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 6000);
+        const res = await fetch(`${baseUrl}/api/mobile/abha?q=${encodeURIComponent(q)}`, {
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+        const json = await res.json();
+        if (json.success && json.found && json.citizen) {
+          const c = json.citizen;
+          const scanned: ScannedAbhaData = {
+            name: c.name,
+            abhaNumber: c.abhaNumber || q,
+            abhaAddress: c.abhaAddress,
+            age: String(c.age || '28'),
+            gender: c.gender || 'Female',
+            bloodGroup: c.bloodGroup || 'O+',
+            pregnant: Boolean(c.pregnant),
+            highRisk: Boolean(c.highRisk),
+            village: c.village || 'Virar East',
+            emergencyContact: c.emergencyContact || '+91 98765 43210',
+            address: c.address || 'Registered Household',
+          };
+          setParsedData(scanned);
+          setMatchedPatient(null);
+          setIsSearching(false);
+          return;
+        }
+      } catch (netErr) {
+        console.log('Central ABHA search notice:', netErr);
+      }
+
+      // 4. If not found in any database:
+      if (cleanNum.length === 14) {
+        Alert.alert(
+          'ABHA ID Not Registered',
+          `ABHA ID "${q}" has a valid 14-digit ABDM format, but no matching record was found in your field database or central records.\n\nWould you like to register this citizen now?`,
+          [
+            {
+              text: 'Register New Citizen',
+              onPress: () => {
+                setShowScannerModal(false);
+                router.push({
+                  pathname: '/add-patient',
+                  params: { healthId: q },
+                });
+              },
+            },
+            { text: 'Cancel', style: 'cancel' },
+          ]
+        );
+      } else {
+        Alert.alert(
+          'No Citizen Found',
+          `No citizen record found matching "${q}". Please check the 14-digit ABHA ID or citizen name.`
+        );
+      }
+    } catch (e: any) {
+      Alert.alert('Search Error', e.message || 'Could not perform search.');
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -771,9 +907,11 @@ export default function CaptureScreen() {
                       placeholder="e.g. 91-4829-1092-3841 or Anita"
                       placeholderTextColor="#94A3B8"
                       value={manualQuery}
-                      onChangeText={setManualQuery}
+                      onChangeText={(val) => setManualQuery(formatAbhaInput(val))}
                       onSubmitEditing={handleManualSearch}
                       returnKeyType="search"
+                      maxLength={17}
+                      autoCapitalize="words"
                     />
                     {manualQuery.length > 0 && (
                       <TouchableOpacity onPress={() => setManualQuery('')}>
@@ -786,21 +924,27 @@ export default function CaptureScreen() {
                     style={styles.searchAbhaBtn}
                     onPress={handleManualSearch}
                     activeOpacity={0.85}
+                    disabled={isSearching}
                   >
-                    <Ionicons name="search" size={16} color="#FFFFFF" />
-                    <Text style={styles.searchAbhaBtnText}>Verify & Fetch Health Record</Text>
+                    {isSearching ? (
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                    ) : (
+                      <>
+                        <Ionicons name="search" size={16} color="#FFFFFF" />
+                        <Text style={styles.searchAbhaBtnText}>Verify & Fetch Health Record</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     style={styles.demoLinkBtn}
                     onPress={() => {
                       setManualQuery('91-4829-1092-3841');
-                      handleLoadDemoCard();
                     }}
                     activeOpacity={0.7}
                   >
                     <Ionicons name="flash-outline" size={14} color="#64748B" />
-                    <Text style={styles.demoLinkBtnText}>Fill Sample Citizen ID (91-4829-1092-3841)</Text>
+                    <Text style={styles.demoLinkBtnText}>Insert Sample ABHA ID (91-4829-1092-3841)</Text>
                   </TouchableOpacity>
                 </View>
               )}
