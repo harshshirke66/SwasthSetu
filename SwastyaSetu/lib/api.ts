@@ -253,3 +253,91 @@ export async function updateAppointmentStatusOnBackend(
     return { success: false, error: error.message };
   }
 }
+
+/**
+ * ML Microservice on Render (https://swasthyasetu-ml.onrender.com)
+ */
+export function getMlApiBaseUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_ML_API_URL;
+  if (envUrl && envUrl.trim()) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+  return 'https://swasthyasetu-ml.onrender.com';
+}
+
+export type MlMaternalRiskResult = {
+  success: boolean;
+  risk_level: 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+  risk_score: number;
+  primary_drivers: string[];
+  action_protocol: string;
+  action_protocol_hi: string;
+  action_protocol_mr: string;
+  emergency_108: boolean;
+  vitals_summary?: any;
+};
+
+export async function predictMaternalRiskFromMl(params: {
+  age: number;
+  systolic_bp: number;
+  diastolic_bp: number;
+  blood_sugar?: number;
+  body_temp?: number;
+  heart_rate?: number;
+}): Promise<MlMaternalRiskResult | null> {
+  const mlUrl = getMlApiBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000); // 5 sec timeout to avoid blocking field worker
+
+    const response = await fetch(`${mlUrl}/predict/maternal-risk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeout);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (err: any) {
+    console.warn('Render ML Maternal API unreachable or cold starting, falling back to local model:', err.message);
+    return null;
+  }
+}
+
+export type MlDiseaseResult = {
+  success: boolean;
+  predicted_disease: string;
+  confidence: number;
+  severity: string;
+  action_protocol: string;
+  emergency_108: boolean;
+  differential_diagnoses: { disease: string; probability: number; severity: string }[];
+  matched_symptoms: string[];
+};
+
+export async function predictDiseaseFromMl(
+  symptoms: string[],
+  symptom_text?: string
+): Promise<MlDiseaseResult | null> {
+  const mlUrl = getMlApiBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    const response = await fetch(`${mlUrl}/predict/disease`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symptoms, symptom_text }),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeout);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (err: any) {
+    console.warn('Render ML Disease API unreachable or cold starting:', err.message);
+    return null;
+  }
+}

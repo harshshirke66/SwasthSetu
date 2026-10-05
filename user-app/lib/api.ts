@@ -336,3 +336,46 @@ export async function sendChatMessage(
   }
 }
 
+/**
+ * ML Microservice on Render (https://swasthyasetu-ml.onrender.com)
+ */
+export function getMlApiBaseUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_ML_API_URL;
+  if (envUrl && envUrl.trim()) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+  return 'https://swasthyasetu-ml.onrender.com';
+}
+
+export async function predictDiseaseFromMl(
+  symptoms: string[],
+  symptom_text?: string
+): Promise<{
+  success: boolean;
+  predicted_disease?: string;
+  confidence?: number;
+  severity?: string;
+  action_protocol?: string;
+  emergency_108?: boolean;
+} | null> {
+  const mlUrl = getMlApiBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 6000);
+
+    const response = await fetch(`${mlUrl}/predict/disease`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symptoms, symptom_text }),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeout);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch (err: any) {
+    console.warn('Disease ML API unreachable:', err.message);
+    return null;
+  }
+}
+

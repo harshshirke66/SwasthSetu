@@ -10,10 +10,15 @@ Designed for Render Free Tier (Memory footprint < 60 MB RAM)
 import os
 import json
 import time
+import warnings
 from typing import List, Optional
 import numpy as np
 import joblib
-from fastapi import FastAPI, HTTPException
+
+# Suppress minor unpickle scikit-learn version notices
+warnings.filterwarnings("ignore")
+
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -179,7 +184,12 @@ def extract_symptoms_from_text(text: str, all_symptoms: List[str]) -> List[str]:
 # API ROUTES
 # -------------------------------------------------------------
 
-@app.get("/", response_class=HTMLResponse)
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # Return 204 No Content to suppress browser 404 logs
+    return Response(status_code=204)
+
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 def index_page():
     uptime_min = round((time.time() - START_TIME) / 60, 1)
     return f"""
@@ -218,7 +228,7 @@ def index_page():
     </html>
     """
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
     return {
         "status": "healthy",
