@@ -287,29 +287,39 @@ export function DigitalAbhaCard({
 
       {/* Action Buttons Below Card */}
       {showActions && (
-        <View style={styles.actionsBar}>
-          <TouchableOpacity
-            style={styles.actionPill}
-            onPress={() => setIsFlipped(!isFlipped)}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="repeat" size={14} color="#0F766E" />
-            <Text style={styles.actionPillText}>
-              {isFlipped ? 'View Front Side' : 'View Emergency Back'}
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.actionsContainer}>
+          {/* Row 1: Flip & Copy (Utility Row) */}
+          <View style={styles.utilityRow}>
+            <TouchableOpacity
+              style={styles.utilityBtn}
+              onPress={() => setIsFlipped(!isFlipped)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="repeat" size={15} color="#0F766E" />
+              <Text style={styles.utilityBtnText}>
+                {isFlipped ? 'View Front Side' : 'Flip to Back'}
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.actionPill}
-            onPress={handleCopyAbha}
-            activeOpacity={0.8}
-          >
-            <Ionicons name={copied ? 'checkmark' : 'copy'} size={14} color="#0F766E" />
-            <Text style={styles.actionPillText}>{copied ? 'Copied!' : 'Copy ABHA'}</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.utilityBtn}
+              onPress={handleCopyAbha}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={copied ? 'checkmark-circle' : 'copy-outline'}
+                size={15}
+                color={copied ? '#10B981' : '#0F766E'}
+              />
+              <Text style={[styles.utilityBtnText, copied && { color: '#10B981' }]}>
+                {copied ? 'Copied!' : 'Copy ABHA'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
+          {/* Row 2: Book Checkup (Primary CTA) */}
           <TouchableOpacity
-            style={[styles.actionPill, styles.actionPillPrimary]}
+            style={styles.primaryCtaBtn}
             onPress={
               onBookPress ||
               (() =>
@@ -319,8 +329,8 @@ export function DigitalAbhaCard({
             }
             activeOpacity={0.85}
           >
-            <Ionicons name="calendar" size={14} color="#FFFFFF" />
-            <Text style={styles.actionPillPrimaryText}>Book Checkup</Text>
+            <Ionicons name="calendar" size={15} color="#FFFFFF" />
+            <Text style={styles.primaryCtaText}>Book Doorstep Checkup</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -632,38 +642,48 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  actionsBar: {
-    flexDirection: 'row',
-    gap: 8,
+  actionsContainer: {
     marginTop: 10,
-    justifyContent: 'space-between',
+    gap: 8,
   },
-  actionPill: {
+  utilityRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  utilityBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 6,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: '#99F6E4',
-    paddingVertical: 8,
-    borderRadius: 999,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 12,
     ...shadow.card,
   },
-  actionPillText: {
-    fontSize: 11.5,
+  utilityBtnText: {
+    fontSize: 12,
     fontWeight: '700',
     color: '#0F766E',
   },
-  actionPillPrimary: {
+  primaryCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
     backgroundColor: '#0F766E',
-    borderColor: '#0F766E',
+    paddingVertical: 11,
+    borderRadius: 12,
+    ...shadow.card,
   },
-  actionPillPrimaryText: {
-    fontSize: 11.5,
+  primaryCtaText: {
+    fontSize: 12.5,
     fontWeight: '800',
     color: '#FFFFFF',
+    letterSpacing: 0.2,
   },
   liveWebVerifyBanner: {
     flexDirection: 'row',
