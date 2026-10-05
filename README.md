@@ -21,11 +21,16 @@ SwastyaSetu/
 │   ├── constants/      # Theme tokens, colors, typography
 │   └── lib/            # REST API client & offline token management
 │
-└── admin-portal/       # 💻 District Health Admin Portal & API Engine (Next.js 16)
-    ├── src/app/        # App Router pages & REST microservices (/api/user/..., /api/mobile/...)
-    ├── src/components/ # Glassmorphic UI components & Allocation Engine
-    ├── src/lib/        # Neon PostgreSQL data service & automated Gmail SMTP emails
-    └── prisma/         # Prisma ORM schema & migrations
+├── admin-portal/       # 💻 District Health Admin Portal & API Engine (Next.js 16)
+│   ├── src/app/        # App Router pages & REST microservices (/api/user/..., /api/mobile/...)
+│   ├── src/components/ # Glassmorphic UI components & Allocation Engine
+│   ├── src/lib/        # Neon PostgreSQL data service & automated Gmail SMTP emails
+│   └── prisma/         # Prisma ORM schema & migrations
+│
+└── ml-service/         # 🤖 Community Health ML Microservice (FastAPI - Render Free Tier)
+    ├── models/         # Pre-trained Maternal Risk & 41-Disease Symptom Models (< 1MB)
+    ├── main.py         # REST inference endpoints (/predict/disease, /predict/maternal-risk)
+    └── render.yaml     # Render Blueprint for automated deployment
 ```
 
 ---
@@ -59,6 +64,15 @@ npx expo start -c
 ```
 - Scan QR code using Expo Go on Android or iOS.
 - Supports full offline data capture with automatic synchronization.
+
+### 4. ML Clinical Inference Microservice (`ml-service`)
+```bash
+cd ml-service
+python -m pip install -r requirements.txt
+python main.py
+```
+- Interactive Swagger API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+- Ready for 1-click deployment on Render free tier via `render.yaml`.
 
 ---
 
