@@ -234,7 +234,7 @@ export default function SurveillanceMapClient({
             <div className="stat-info-value" style={{ color: '#EF4444' }}>
               {criticalCount}
             </div>
-            <div className="stat-info-sub" style={{ color: '#F87171', fontWeight: 600 }}>
+            <div className="stat-info-sub" style={{ color: '#DC2626', fontWeight: 700 }}>
               Dengue & High-Risk ANC Clusters
             </div>
           </div>
@@ -287,48 +287,53 @@ export default function SurveillanceMapClient({
       {criticalCount > 0 ? (
         <div
           style={{
-            background: 'linear-gradient(90deg, rgba(239, 68, 68, 0.15) 0%, rgba(15, 23, 42, 0.4) 100%)',
-            border: '1px solid rgba(239, 68, 68, 0.35)',
-            borderRadius: '12px',
-            padding: '12px 18px',
+            background: '#FFF1F2',
+            border: '1px solid #FECDD3',
+            borderLeft: '5px solid #E11D48',
+            borderRadius: '14px',
+            padding: '16px 20px',
             marginBottom: '20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '12px',
+            gap: '16px',
+            boxShadow: '0 2px 10px rgba(225, 29, 72, 0.08)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: 1, minWidth: '320px' }}>
             <div
               style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: '#EF4444',
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                background: '#E11D48',
                 color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
+                boxShadow: '0 4px 12px rgba(225, 29, 72, 0.28)',
               }}
             >
-              <AlertTriangle size={18} />
+              <AlertTriangle size={20} />
             </div>
             <div>
-              <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#FCA5A5' }}>
+              <div style={{ fontWeight: 800, fontSize: '14.5px', color: '#9F1239', letterSpacing: '-0.2px' }}>
                 CRITICAL CLINICAL ALERT: {criticalCount} Case{criticalCount > 1 ? 's' : ''} in{' '}
                 {Array.from(new Set(points.filter((p) => p.riskLevel === 'CRITICAL').map((c) => c.locality))).join(', ')}
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '3px', lineHeight: 1.4 }}>
                 Identified:{' '}
-                {points
-                  .filter((p) => p.riskLevel === 'CRITICAL')
-                  .map((c) => `${c.patientName} (${c.diseaseLabel})`)
-                  .slice(0, 2)
-                  .join(' · ')}
+                <strong style={{ color: '#0F172A' }}>
+                  {points
+                    .filter((p) => p.riskLevel === 'CRITICAL')
+                    .map((c) => `${c.patientName} (${c.diseaseLabel})`)
+                    .slice(0, 2)
+                    .join(' · ')}
+                </strong>
                 {criticalCount > 2 ? ` and ${criticalCount - 2} more` : ''}. Assigned ASHA:{' '}
-                <strong>
+                <strong style={{ color: '#0F766E' }}>
                   {Array.from(new Set(points.filter((p) => p.riskLevel === 'CRITICAL').map((c) => c.workerName))).join(', ')}
                 </strong>
                 .
@@ -337,13 +342,21 @@ export default function SurveillanceMapClient({
           </div>
 
           <button
-            className="btn btn-primary"
+            className="btn"
             style={{
-              padding: '6px 14px',
-              fontSize: '12px',
-              background: '#EF4444',
-              borderColor: '#EF4444',
+              padding: '9px 18px',
+              fontSize: '12.5px',
+              fontWeight: 800,
+              background: '#E11D48',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
               gap: '6px',
+              boxShadow: '0 4px 12px rgba(225, 29, 72, 0.3)',
+              transition: 'all 0.15s ease',
             }}
             onClick={() => {
               setRiskFilter('CRITICAL');
@@ -353,42 +366,45 @@ export default function SurveillanceMapClient({
               }
             }}
           >
-            Focus Critical Case
+            <MapPin size={14} /> Focus Critical Case
           </button>
         </div>
       ) : points.length > 0 ? (
         <div
           style={{
-            background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            borderRadius: '12px',
-            padding: '12px 18px',
+            background: '#F0FDF4',
+            border: '1px solid #BBF7D0',
+            borderLeft: '5px solid #16A34A',
+            borderRadius: '14px',
+            padding: '16px 20px',
             marginBottom: '20px',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
+            gap: '14px',
+            boxShadow: '0 2px 8px rgba(22, 163, 74, 0.06)',
           }}
         >
           <div
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              background: '#10B981',
+              width: '40px',
+              height: '40px',
+              borderRadius: '10px',
+              background: '#16A34A',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
+              boxShadow: '0 4px 10px rgba(22, 163, 74, 0.25)',
             }}
           >
-            <CheckCircle2 size={18} />
+            <CheckCircle2 size={20} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#A7F3D0' }}>
+            <div style={{ fontWeight: 800, fontSize: '14.5px', color: '#166534' }}>
               COMMUNITY RADAR NORMAL: Zero Critical Disease Outbreaks
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: '12.5px', color: '#15803D', marginTop: '2px' }}>
               All {points.length} field visit records are clinically stable. Surveillance geo-tracking active.
             </div>
           </div>
@@ -396,56 +412,65 @@ export default function SurveillanceMapClient({
       ) : (
         <div
           style={{
-            background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)',
-            border: '1px solid rgba(59, 130, 246, 0.3)',
-            borderRadius: '12px',
-            padding: '12px 18px',
+            background: '#F0F9FF',
+            border: '1px solid #BAE6FD',
+            borderLeft: '5px solid #0284C7',
+            borderRadius: '14px',
+            padding: '16px 20px',
             marginBottom: '20px',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
+            gap: '14px',
+            boxShadow: '0 2px 8px rgba(2, 132, 199, 0.06)',
           }}
         >
           <div
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '8px',
-              background: '#3B82F6',
+              width: '40px',
+              height: '40px',
+              borderRadius: '10px',
+              background: '#0284C7',
               color: '#FFFFFF',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
+              boxShadow: '0 4px 10px rgba(2, 132, 199, 0.25)',
             }}
           >
-            <Radio size={18} />
+            <Radio size={20} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#93C5FD' }}>
+            <div style={{ fontWeight: 800, fontSize: '14.5px', color: '#075985' }}>
               GIS RADAR READY: Awaiting Field Visit Submissions
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: '12.5px', color: '#0369A1', marginTop: '2px' }}>
               Live visits logged by ASHA workers with GPS coordinates will appear here automatically.
             </div>
           </div>
         </div>
       )}
 
-      {/* Filter and Control Bar */}
+      {/* Unified Filter & Control Toolbar */}
       <div
+        className="card"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '14px',
           flexWrap: 'wrap',
-          marginBottom: '16px',
+          marginBottom: '20px',
+          padding: '12px 18px',
+          background: '#FFFFFF',
+          borderRadius: '14px',
+          border: '1px solid var(--border-light)',
+          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
         }}
       >
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flex: 1, minWidth: '300px' }}>
-          {/* Search */}
-          <div style={{ position: 'relative', width: '260px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', flex: 1, minWidth: '320px', alignItems: 'center' }}>
+          {/* Search Box */}
+          <div style={{ position: 'relative', width: '280px' }}>
             <Search
               size={15}
               style={{
@@ -454,65 +479,91 @@ export default function SurveillanceMapClient({
                 top: '50%',
                 transform: 'translateY(-50%)',
                 color: 'var(--text-muted)',
+                pointerEvents: 'none',
               }}
             />
             <input
               type="text"
               className="input-field"
-              placeholder="Search patient, disease, or ABHA..."
+              placeholder="Search patient, disease, ABHA..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ paddingLeft: '36px', height: '38px', fontSize: '12.5px' }}
+              style={{ paddingLeft: '36px', height: '38px', fontSize: '13px' }}
             />
           </div>
 
           {/* Locality Dropdown */}
-          <select
-            className="input-field"
-            value={selectedLocality}
-            onChange={(e) => setSelectedLocality(e.target.value)}
-            style={{ width: 'auto', height: '38px', fontSize: '12.5px', fontWeight: 600 }}
-          >
-            <option value="ALL">All Wards / Localities ({points.length})</option>
-            {localities.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
-              </option>
-            ))}
-          </select>
+          <div style={{ position: 'relative', minWidth: '220px' }}>
+            <select
+              className="input-field"
+              value={selectedLocality}
+              onChange={(e) => setSelectedLocality(e.target.value)}
+              style={{ height: '38px', fontSize: '13px', fontWeight: 600, color: 'var(--text-heading)' }}
+            >
+              <option value="ALL">All Wards / Localities ({points.length})</option>
+              {localities.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        {/* Risk Level Filter Buttons */}
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {(['ALL', 'CRITICAL', 'MODERATE', 'NORMAL'] as const).map((level) => (
-            <button
-              key={level}
-              onClick={() => setRiskFilter(level)}
-              className="btn"
-              style={{
-                fontSize: '11.5px',
-                padding: '6px 12px',
-                fontWeight: 700,
-                background:
-                  riskFilter === level
-                    ? level === 'CRITICAL'
-                      ? '#EF4444'
-                      : level === 'MODERATE'
-                      ? '#F59E0B'
-                      : level === 'NORMAL'
-                      ? '#10B981'
-                      : 'var(--primary)'
-                    : 'rgba(255, 255, 255, 0.05)',
-                color: riskFilter === level ? '#FFFFFF' : 'var(--text-muted)',
-                borderColor: riskFilter === level ? 'transparent' : 'rgba(255, 255, 255, 0.1)',
-              }}
-            >
-              {level === 'ALL' && `All (${points.length})`}
-              {level === 'CRITICAL' && `🔴 Outbreak (${criticalCount})`}
-              {level === 'MODERATE' && `🟡 Moderate (${moderateCount})`}
-              {level === 'NORMAL' && `🟢 Normal (${normalCount})`}
-            </button>
-          ))}
+        {/* Risk Level Segmented Pill Tabs */}
+        <div
+          style={{
+            display: 'inline-flex',
+            background: '#F1F5F9',
+            padding: '4px',
+            borderRadius: '10px',
+            gap: '4px',
+            border: '1px solid #E2E8F0',
+          }}
+        >
+          {(
+            [
+              { id: 'ALL', label: `All (${points.length})`, dot: null, activeBg: '#0F766E' },
+              { id: 'CRITICAL', label: `Outbreak (${criticalCount})`, dot: '#EF4444', activeBg: '#EF4444' },
+              { id: 'MODERATE', label: `Moderate (${moderateCount})`, dot: '#F59E0B', activeBg: '#F59E0B' },
+              { id: 'NORMAL', label: `Normal (${normalCount})`, dot: '#10B981', activeBg: '#10B981' },
+            ] as const
+          ).map((item) => {
+            const isActive = riskFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setRiskFilter(item.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 14px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  borderRadius: '7px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  background: isActive ? item.activeBg : 'transparent',
+                  color: isActive ? '#FFFFFF' : '#475569',
+                  boxShadow: isActive ? '0 2px 6px rgba(0, 0, 0, 0.15)' : 'none',
+                }}
+              >
+                {item.dot && (
+                  <span
+                    style={{
+                      width: '7px',
+                      height: '7px',
+                      borderRadius: '50%',
+                      background: isActive ? '#FFFFFF' : item.dot,
+                    }}
+                  />
+                )}
+                {item.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
