@@ -104,6 +104,9 @@ export default function IncentivesClient({
     .filter((wb) => selectedWorkerIds.includes(wb.worker.id))
     .reduce((sum, wb) => sum + wb.balance, 0);
 
+  const unpaidWorkerBalances = workerBalances.filter((wb) => !wb.isPaid);
+  const totalUnpaidAmount = unpaidWorkerBalances.reduce((sum, wb) => sum + wb.balance, 0);
+
   // Execute batch disbursement
   const handleConfirmDisbursement = async () => {
     try {
@@ -249,23 +252,48 @@ export default function IncentivesClient({
             </button>
           </div>
 
-          {/* Right Action Button */}
+          {/* Right Action Button & Quick Select */}
           {activeTab === 'LEDGER' && (
-            <button
-              className="btn btn-primary"
-              disabled={selectedWorkerIds.length === 0}
-              onClick={() => setShowConfirmModal(true)}
-              style={{
-                fontSize: '13px',
-                gap: '8px',
-                padding: '10px 18px',
-                boxShadow: selectedWorkerIds.length > 0 ? '0 0 16px rgba(15, 118, 110, 0.5)' : 'none',
-              }}
-            >
-              <ArrowUpRight size={16} />
-              Disburse Batch via PFMS ({selectedWorkerIds.length})
-              {selectedWorkerIds.length > 0 && ` · ₹${selectedTotalAmount.toLocaleString('en-IN')}`}
-            </button>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <button
+                className="btn btn-secondary"
+                onClick={handleSelectAll}
+                style={{ fontSize: '12.5px', padding: '9px 14px', fontWeight: 600 }}
+              >
+                {selectedWorkerIds.length === approvedWorkers.length && approvedWorkers.length > 0
+                  ? 'Deselect All'
+                  : `Select All (${approvedWorkers.length})`}
+              </button>
+
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  if (selectedWorkerIds.length === 0) {
+                    const allUnpaid = unpaidWorkerBalances.map((wb) => wb.worker.id);
+                    if (allUnpaid.length === 0) {
+                      showToast('All Disbursed', 'All worker balances have already been cleared.', 'success');
+                      return;
+                    }
+                    setSelectedWorkerIds(allUnpaid);
+                  }
+                  setShowConfirmModal(true);
+                }}
+                disabled={unpaidWorkerBalances.length === 0}
+                style={{
+                  fontSize: '13px',
+                  gap: '8px',
+                  padding: '9px 18px',
+                  background: '#0D9488',
+                  borderColor: '#0D9488',
+                  boxShadow: '0 4px 14px rgba(13, 148, 136, 0.3)',
+                }}
+              >
+                <ArrowUpRight size={16} />
+                {selectedWorkerIds.length === 0
+                  ? `Disburse All Eligible (${unpaidWorkerBalances.length} · ₹${totalUnpaidAmount.toLocaleString('en-IN')})`
+                  : `Disburse Selected (${selectedWorkerIds.length} · ₹${selectedTotalAmount.toLocaleString('en-IN')})`}
+              </button>
+            </div>
           )}
         </div>
 
@@ -317,7 +345,7 @@ export default function IncentivesClient({
                   <th>Verified Visits</th>
                   <th>Eligible Balance</th>
                   <th>Disbursement Status</th>
-                  <th>Government Slip</th>
+                  <th>Actions & Voucher</th>
                 </tr>
               </thead>
               <tbody>
@@ -377,21 +405,43 @@ export default function IncentivesClient({
                           )}
                         </td>
                         <td>
-                          <button
-                            className="btn btn-secondary"
-                            onClick={() =>
-                              setSelectedVoucher({
-                                worker,
-                                balance,
-                                verifiedCount,
-                                txRef: lastPayment?.transactionReference || `PFMS-MH-${Date.now().toString().slice(-6)}-${worker.workerId}`,
-                                date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
-                              })
-                            }
-                            style={{ padding: '5px 10px', fontSize: '11.5px', gap: '5px' }}
-                          >
-                            <FileText size={13} /> View Slip
-                          </button>
+                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                            {!isPaid && (
+                              <button
+                                className="btn btn-primary"
+                                onClick={() => {
+                                  setSelectedWorkerIds([worker.id]);
+                                  setShowConfirmModal(true);
+                                }}
+                                style={{
+                                  padding: '5px 12px',
+                                  fontSize: '11.5px',
+                                  gap: '4px',
+                                  background: '#0D9488',
+                                  borderColor: '#0D9488',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                <ArrowUpRight size={12} /> Disburse ₹{balance}
+                              </button>
+                            )}
+
+                            <button
+                              className="btn btn-secondary"
+                              onClick={() =>
+                                setSelectedVoucher({
+                                  worker,
+                                  balance,
+                                  verifiedCount,
+                                  txRef: lastPayment?.transactionReference || `PFMS-MH-${Date.now().toString().slice(-6)}-${worker.workerId}`,
+                                  date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+                                })
+                              }
+                              style={{ padding: '5px 10px', fontSize: '11.5px', gap: '5px' }}
+                            >
+                              <FileText size={13} /> View Slip
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
