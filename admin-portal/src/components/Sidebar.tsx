@@ -15,6 +15,7 @@ import {
   LogOut,
   X,
   Activity,
+  FileText,
 } from 'lucide-react';
 import { useMobileNav } from '@/components/AdminLayoutShell';
 
@@ -31,6 +32,7 @@ const CITIZEN_NAV_ITEMS: NavItem[] = [
   { href: '/citizens', label: 'Citizens & Family Roster', icon: Home },
   { href: '/requests', label: 'Doorstep Visit Requests', icon: CalendarCheck2 },
   { href: '/vaccines', label: 'Immunization & Vaccines', icon: Syringe },
+  { href: '/prescriptions', label: 'Doctor Prescription OCR', icon: FileText, badge: 'AI' },
 ];
 
 const WORKER_NAV_ITEMS: NavItem[] = [

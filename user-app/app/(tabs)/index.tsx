@@ -609,6 +609,36 @@ export default function HomeScreen() {
               </View>
             </TouchableOpacity>
           </View>
+
+          {/* 5. Doctor Prescription Scanner Banner */}
+          <TouchableOpacity
+            style={styles.prescriptionBannerCard}
+            activeOpacity={0.85}
+            onPress={() => router.push('/prescription-scanner' as any)}
+          >
+            <LinearGradient
+              colors={['#0F766E', '#0D9488']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.prescriptionBannerGradient}
+            >
+              <View style={styles.prescriptionIconCircle}>
+                <Ionicons name="scan" size={22} color="#FFFFFF" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.prescriptionBannerTitle}>Scan Doctor Prescription</Text>
+                  <View style={styles.aiBadgePill}>
+                    <Text style={styles.aiBadgeText}>AI OCR</Text>
+                  </View>
+                </View>
+                <Text style={styles.prescriptionBannerSub}>
+                  Upload doctor's parchi → Auto-detect medicines & set daily alarms
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#CCFBF1" />
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
 
         {/* Family Members Health Overview */}
@@ -2173,5 +2203,49 @@ const styles = StyleSheet.create({
     color: '#0F766E',
     fontSize: 12,
     fontWeight: '800',
+  },
+
+  /* Prescription Scanner Banner Styles */
+  prescriptionBannerCard: {
+    marginTop: 12,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
+  prescriptionBannerGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    gap: 12,
+  },
+  prescriptionIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  prescriptionBannerTitle: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
+  prescriptionBannerSub: {
+    color: '#CCFBF1',
+    fontSize: 11.5,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  aiBadgePill: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: radius.pill,
+  },
+  aiBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#B45309',
   },
 });

@@ -488,3 +488,109 @@ export async function fetchSymptomsCatalogFromMl(): Promise<SymptomItem[]> {
   ];
 }
 
+/* ---------------- Prescription OCR & Medicine Alarms ---------------- */
+
+export interface ExtractedMedicine {
+  id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  timingText: string;
+  foodRelation: 'After Food' | 'Before Food' | 'With Food' | 'Anytime';
+  durationDays: number;
+  scheduledTimes: string[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  notes?: string;
+  isActive?: boolean;
+}
+
+export interface PrescriptionScanResponse {
+  success: boolean;
+  s3Url: string;
+  doctorName?: string;
+  clinicOrHospital?: string;
+  prescriptionDate?: string;
+  diagnosis?: string;
+  medicines: ExtractedMedicine[];
+  generalAdvice?: string;
+  requiresHumanVerification: boolean;
+  modelUsed?: string;
+}
+
+export async function scanPrescriptionApi(
+  base64Image: string,
+  patientName?: string
+): Promise<PrescriptionScanResponse> {
+  const url = `${API_BASE_URL}/api/prescription/scan`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      base64: base64Image,
+      patientName: patientName || 'Citizen',
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Server returned ${response.status}: ${errorText}`);
+  }
+
+  return response.json();
+}
+
+const REMINDERS_KEY = '@swasthyasetu_medicine_reminders';
+
+export async function getSavedMedicineReminders(): Promise<ExtractedMedicine[]> {
+  try {
+    const raw = await AsyncStorage.getItem(REMINDERS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveMedicineReminders(
+  newReminders: ExtractedMedicine[]
+): Promise<boolean> {
+  try {
+    const existing = await getSavedMedicineReminders();
+    const updated = [...newReminders.map(m => ({ ...m, isActive: true })), ...existing];
+    const seen = new Set();
+    const unique = updated.filter(item => {
+      const k = item.name.toLowerCase().trim();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(unique));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteMedicineReminder(id: string): Promise<boolean> {
+  try {
+    const existing = await getSavedMedicineReminders();
+    const updated = existing.filter(item => item.id !== id);
+    await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(updated));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function toggleMedicineReminder(id: string): Promise<boolean> {
+  try {
+    const existing = await getSavedMedicineReminders();
+    const updated = existing.map(item =>
+      item.id === id ? { ...item, isActive: !item.isActive } : item
+    );
+    await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(updated));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
