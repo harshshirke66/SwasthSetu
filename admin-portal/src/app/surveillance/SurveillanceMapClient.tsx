@@ -78,13 +78,21 @@ export default function SurveillanceMapClient({
 
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      // CartoDB Dark Matter Tile Layer for Sleek GIS Command Center Look
+      // ESRI ArcGIS World Dark Gray Base (Free, No API Key Required, Pristine Command-Center Look)
       L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
         {
-          attribution: '&copy; <a href="https://carto.com/">CARTO</a> &bull; SwasthyaSetu GIS',
-          subdomains: 'abcd',
-          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.esri.com/">Esri</a> &bull; SwasthyaSetu GIS',
+          maxZoom: 16,
+        }
+      ).addTo(map);
+
+      // ESRI World Dark Gray Reference (Towns, Roads, & Boundary Labels)
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 16,
+          opacity: 0.9,
         }
       ).addTo(map);
 
