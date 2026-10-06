@@ -662,76 +662,103 @@ export async function getSurveillanceCases(): Promise<SurveillancePoint[]> {
         worker: true,
       },
       orderBy: { createdAt: 'desc' },
-      take: 40,
+      take: 100,
     });
 
     const points: SurveillancePoint[] = [];
 
-    // Base district anchor: Palghar & Vasai-Virar district
-    const defaultCoords = [
-      { lat: 19.4520, lng: 72.8120, ward: 'Ward 2 - Virar Rural & Dongarpada' },
-      { lat: 19.4210, lng: 72.8020, ward: 'Ward 1 - Nallasopara West' },
-      { lat: 19.3450, lng: 72.8180, ward: 'Ward 4 - Vasai Gaon' },
-      { lat: 19.4680, lng: 72.8250, ward: 'Ward 2 - Virar East Phoolpada' },
-      { lat: 19.4120, lng: 72.8340, ward: 'Ward 1 - Nallasopara East' },
-      { lat: 19.3560, lng: 72.8390, ward: 'Ward 4 - Vasai East Navghar' },
-      { lat: 19.4790, lng: 72.8010, ward: 'Ward 3 - Bolinj Community Ward' },
-    ];
+    visits.forEach((v) => {
+      // Prioritize real GPS check-in coordinates, or user profile coordinates
+      const lat = v.checkInLatitude ?? v.familyMember?.user?.latitude ?? null;
+      const lng = v.checkInLongitude ?? v.familyMember?.user?.longitude ?? null;
 
-    visits.forEach((v, index) => {
+      // Only plot points that have real GPS coordinates
+      if (lat === null || lng === null) {
+        return;
+      }
+
       const notes = v.notes || '';
       const s3Match = notes.match(/\[Neon S3 Photo:\s*([^\]]+)\]/);
       const watermarkMatch = notes.match(/\[Live Photo Proof:\s*([^\]]+)\]/);
       const abhaMatch = notes.match(/\[ABDM Verified ID:\s*([^\]]+)\]/);
 
-      // Determine Lat / Lng: prioritize real checkIn coordinates or default anchor with micro-offset
-      const fallback = defaultCoords[index % defaultCoords.length];
-      const lat = v.checkInLatitude ?? (fallback.lat + ((index % 5) - 2) * 0.0035);
-      const lng = v.checkInLongitude ?? (fallback.lng + ((index % 4) - 1.5) * 0.0035);
-
-      // Determine Risk Level & Disease Label
+      // Determine Risk Level & Disease Label from real vitals & symptoms
       let riskLevel: 'CRITICAL' | 'MODERATE' | 'NORMAL' = 'NORMAL';
       let diseaseLabel = 'Routine Household Health Surveillance (Stable)';
 
       const tempVal = parseFloat(v.temperature || '0');
-      const isHighTemp = tempVal >= 101;
+      const isHighTemp = tempVal >= 100.4;
       const symptomsLower = (v.symptoms || '').toLowerCase();
+      const spo2Val = parseFloat(v.spo2 || '100');
+      const isLowSpo2 = spo2Val > 0 && spo2Val < 92;
+      const bpVal = parseInt(v.bp || '0', 10);
+      const isHighBp = bpVal >= 140;
 
       if (
         v.highRisk ||
         isHighTemp ||
+        isLowSpo2 ||
+        isHighBp ||
         symptomsLower.includes('dengue') ||
-        symptomsLower.includes('fever') ||
         symptomsLower.includes('malaria') ||
+        symptomsLower.includes('severe') ||
         symptomsLower.includes('chest')
       ) {
         riskLevel = 'CRITICAL';
-        if (symptomsLower.includes('dengue') || isHighTemp) {
-          diseaseLabel = 'Acute Febrile & Suspected Dengue Cluster';
+        if (symptomsLower.includes('dengue')) {
+          diseaseLabel = 'Suspected Vector-Borne Dengue Infection';
+        } else if (symptomsLower.includes('malaria')) {
+          diseaseLabel = 'Suspected Malaria / High Febrile Alert';
+        } else if (isLowSpo2) {
+          diseaseLabel = `Severe Hypoxemia (SpO2 ${v.spo2}%) - Respiratory Alert`;
+        } else if (isHighBp) {
+          diseaseLabel = `Stage 2 Hypertension Alert (BP ${v.bp} mmHg)`;
+        } else if (isHighTemp) {
+          diseaseLabel = `Acute Febrile High Fever (${v.temperature}°F)`;
         } else if (v.pregnant) {
-          diseaseLabel = 'High-Risk Maternal Hypertension / Preeclampsia';
+          diseaseLabel = 'High-Risk Maternal Pregnancy Case';
         } else {
-          diseaseLabel = 'Severe Clinical Symptom Cluster (Critical)';
+          diseaseLabel = 'High-Risk Clinical Anomaly';
         }
-      } else if (v.pregnant || v.vaccinationDue || v.malnutritionRisk) {
+      } else if (
+        v.pregnant ||
+        v.vaccinationDue ||
+        v.malnutritionRisk ||
+        symptomsLower.includes('fever') ||
+        symptomsLower.includes('cough') ||
+        symptomsLower.includes('cold') ||
+        (bpVal >= 130 && bpVal < 140)
+      ) {
         riskLevel = 'MODERATE';
         if (v.pregnant) {
           diseaseLabel = 'ANC Maternal Monitoring & Nutrition Due';
         } else if (v.vaccinationDue) {
           diseaseLabel = 'Pediatric Immunization Missed / Due';
-        } else {
+        } else if (v.malnutritionRisk) {
           diseaseLabel = 'Moderate Child Malnutrition Screening';
+        } else if (symptomsLower.includes('fever') || symptomsLower.includes('cough')) {
+          diseaseLabel = `Symptomatic Febrile / Viral (${v.symptoms})`;
+        } else if (bpVal >= 130) {
+          diseaseLabel = `Pre-Hypertension Monitoring (BP ${v.bp} mmHg)`;
+        } else {
+          diseaseLabel = 'Targeted Follow-up Due';
         }
       }
 
+      const locality =
+        v.familyMember?.user?.village ||
+        v.familyMember?.user?.serviceArea ||
+        v.familyMember?.user?.address ||
+        'Community Ward';
+
       points.push({
         id: v.id,
-        patientName: v.familyMember.fullName,
-        age: v.familyMember.age,
-        gender: v.familyMember.gender,
-        locality: v.familyMember.user?.serviceArea || fallback.ward,
-        workerName: v.worker.fullName,
-        workerId: v.worker.workerId,
+        patientName: v.familyMember?.fullName || 'Citizen Patient',
+        age: v.familyMember?.age || 'N/A',
+        gender: v.familyMember?.gender || 'N/A',
+        locality,
+        workerName: v.worker?.fullName || 'ASHA Worker',
+        workerId: v.worker?.workerId || 'N/A',
         latitude: lat,
         longitude: lng,
         riskLevel,
@@ -750,145 +777,10 @@ export async function getSurveillanceCases(): Promise<SurveillancePoint[]> {
         time: v.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         photoUrl: s3Match ? s3Match[1] : undefined,
         photoWatermark: watermarkMatch ? watermarkMatch[1] : undefined,
-        verifiedAbhaId: abhaMatch ? abhaMatch[1] : (v.familyMember.healthId || undefined),
-        distanceMeters: Math.round(v.distanceFromHousehold ?? 35),
+        verifiedAbhaId: abhaMatch ? abhaMatch[1] : (v.familyMember?.healthId || undefined),
+        distanceMeters: v.distanceFromHousehold ? Math.round(v.distanceFromHousehold) : undefined,
       });
     });
-
-    // If database has fewer than 8 visits recorded, supplement with high-fidelity demo cluster data
-    // so the District Surveillance Map always looks like a true Chief Medical Officer Command Center
-    if (points.length < 8) {
-      const demoClusters: SurveillancePoint[] = [
-        {
-          id: 'demo-pt-101',
-          patientName: 'Kavita Rajesh Patil',
-          age: '26',
-          gender: 'Female',
-          locality: 'Ward 2 - Virar Rural & Dongarpada',
-          workerName: 'Sunita Deshmukh',
-          workerId: 'ASHA-MH-102',
-          latitude: 19.4582,
-          longitude: 72.8115,
-          riskLevel: 'CRITICAL',
-          diseaseLabel: 'Acute Febrile & Suspected Dengue Cluster',
-          vitals: { bp: '138/88', spo2: '94%', temperature: '102.4°F', pulse: '104' },
-          pregnant: false,
-          highRisk: true,
-          symptoms: 'High fever, severe headache, joint pain, nausea for 3 days',
-          date: new Date().toISOString().split('T')[0],
-          time: '10:30 AM',
-          verifiedAbhaId: '91-8472-9102-4821',
-          distanceMeters: 28,
-        },
-        {
-          id: 'demo-pt-102',
-          patientName: 'Roshni Mohan Jadhav',
-          age: '24',
-          gender: 'Female',
-          locality: 'Ward 2 - Virar Rural & Dongarpada',
-          workerName: 'Sunita Deshmukh',
-          workerId: 'ASHA-MH-102',
-          latitude: 19.4595,
-          longitude: 72.8130,
-          riskLevel: 'CRITICAL',
-          diseaseLabel: 'Acute Febrile & Suspected Dengue Cluster',
-          vitals: { bp: '110/72', spo2: '96%', temperature: '101.8°F', pulse: '98' },
-          pregnant: false,
-          highRisk: true,
-          symptoms: 'High grade fever with chills, body ache',
-          date: new Date().toISOString().split('T')[0],
-          time: '11:15 AM',
-          verifiedAbhaId: '91-3829-1920-5541',
-          distanceMeters: 42,
-        },
-        {
-          id: 'demo-pt-103',
-          patientName: 'Anjali Ramesh More',
-          age: '29',
-          gender: 'Female',
-          locality: 'Ward 1 - Nallasopara West',
-          workerName: 'Rekha Kamble',
-          workerId: 'ASHA-MH-104',
-          latitude: 19.4215,
-          longitude: 72.8025,
-          riskLevel: 'CRITICAL',
-          diseaseLabel: 'High-Risk Maternal Hypertension / Preeclampsia',
-          vitals: { bp: '152/96', spo2: '97%', temperature: '98.6°F', weight: '68 kg' },
-          pregnant: true,
-          highRisk: true,
-          symptoms: 'Pedal edema, severe persistent headache, dizziness in 3rd trimester',
-          date: new Date().toISOString().split('T')[0],
-          time: '09:45 AM',
-          verifiedAbhaId: '91-9921-4820-1102',
-          distanceMeters: 18,
-        },
-        {
-          id: 'demo-pt-104',
-          patientName: 'Aarav Sachin Shinde',
-          age: '3',
-          gender: 'Male',
-          locality: 'Ward 4 - Vasai Gaon',
-          workerName: 'Priya Sawant',
-          workerId: 'ANM-MH-201',
-          latitude: 19.3460,
-          longitude: 72.8175,
-          riskLevel: 'MODERATE',
-          diseaseLabel: 'Pediatric Immunization Missed / Due (MR-1)',
-          vitals: { weight: '11.2 kg', temperature: '98.4°F' },
-          pregnant: false,
-          highRisk: false,
-          symptoms: 'Measles-Rubella dose 1 delayed by 45 days',
-          date: new Date().toISOString().split('T')[0],
-          time: '12:00 PM',
-          verifiedAbhaId: '91-1029-4482-9912',
-          distanceMeters: 55,
-        },
-        {
-          id: 'demo-pt-105',
-          patientName: 'Meena Tukaram Gawade',
-          age: '22',
-          gender: 'Female',
-          locality: 'Ward 1 - Nallasopara West',
-          workerName: 'Rekha Kamble',
-          workerId: 'ASHA-MH-104',
-          latitude: 19.4230,
-          longitude: 72.8040,
-          riskLevel: 'MODERATE',
-          diseaseLabel: 'ANC Maternal Monitoring & Nutrition Due',
-          vitals: { bp: '118/76', weight: '51 kg', spo2: '99%' },
-          pregnant: true,
-          highRisk: false,
-          symptoms: '2nd trimester routine ANC checkup, IFA tablets distributed',
-          date: new Date().toISOString().split('T')[0],
-          time: '01:20 PM',
-          verifiedAbhaId: '91-5582-9102-3341',
-          distanceMeters: 22,
-        },
-        {
-          id: 'demo-pt-106',
-          patientName: 'Vishnu Bhalchandra Naik',
-          age: '62',
-          gender: 'Male',
-          locality: 'Ward 4 - Vasai Gaon',
-          workerName: 'Priya Sawant',
-          workerId: 'ANM-MH-201',
-          latitude: 19.3440,
-          longitude: 72.8190,
-          riskLevel: 'NORMAL',
-          diseaseLabel: 'Routine Household Health Surveillance (Stable)',
-          vitals: { bp: '124/82', pulse: '74', spo2: '98%', temperature: '98.2°F' },
-          pregnant: false,
-          highRisk: false,
-          symptoms: 'None, geriatric routine vitals stable',
-          date: new Date().toISOString().split('T')[0],
-          time: '02:40 PM',
-          verifiedAbhaId: '91-7712-8823-9901',
-          distanceMeters: 30,
-        },
-      ];
-
-      return [...points, ...demoClusters];
-    }
 
     return points;
   } catch (error) {

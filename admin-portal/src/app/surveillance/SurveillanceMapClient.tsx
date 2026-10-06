@@ -29,6 +29,7 @@ export default function SurveillanceMapClient({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const leafletMapRef = useRef<any>(null);
   const markersRef = useRef<{ [id: string]: any }>({});
+  const circlesRef = useRef<any[]>([]);
 
   const [points] = useState<SurveillancePoint[]>(initialPoints);
   const [riskFilter, setRiskFilter] = useState<'ALL' | 'CRITICAL' | 'MODERATE' | 'NORMAL'>('ALL');
@@ -81,16 +82,19 @@ export default function SurveillanceMapClient({
 
       const L = (await import('leaflet')).default;
 
-      // Center around Virar / Nallasopara district
+      // Center based on real points or fallback default
+      const defaultCenter: [number, number] =
+        points.length > 0 ? [points[0].latitude, points[0].longitude] : [19.3504, 72.9170];
+
       const map = L.map(mapContainerRef.current, {
-        center: [19.45, 72.815],
-        zoom: 12,
+        center: defaultCenter,
+        zoom: points.length > 0 ? 14 : 12,
         zoomControl: false,
       });
 
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      // ESRI ArcGIS World Dark Gray Base (Free, No API Key Required, Pristine Command-Center Look)
+      // ESRI ArcGIS World Dark Gray Base (Free, No API Key Required)
       L.tileLayer(
         'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
         {
@@ -108,22 +112,11 @@ export default function SurveillanceMapClient({
         }
       ).addTo(map);
 
-      // Add high-risk cluster outbreak circle overlays
-      const outbreakHotspots = [
-        { lat: 19.4588, lng: 72.8122, radius: 600, label: 'Dengue Outbreak Zone (Ward 2)' },
-        { lat: 19.4215, lng: 72.8030, radius: 450, label: 'High Maternal Risk Cluster (Ward 1)' },
-      ];
-
-      outbreakHotspots.forEach((spot) => {
-        L.circle([spot.lat, spot.lng], {
-          radius: spot.radius,
-          color: '#EF4444',
-          fillColor: '#EF4444',
-          fillOpacity: 0.15,
-          weight: 1.5,
-          dashArray: '4, 6',
-        }).addTo(map);
-      });
+      // Automatically fit bounds if multiple points exist
+      if (points.length > 1) {
+        const bounds = L.latLngBounds(points.map((p) => [p.latitude, p.longitude]));
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+      }
 
       if (isMounted) {
         leafletMapRef.current = map;
@@ -156,6 +149,30 @@ export default function SurveillanceMapClient({
     // Clear existing markers
     Object.values(markersRef.current).forEach((marker: any) => map.removeLayer(marker));
     markersRef.current = {};
+
+    // Clear existing dynamic circles
+    circlesRef.current.forEach((circle: any) => map.removeLayer(circle));
+    circlesRef.current = [];
+
+    // Dynamically render geo-perimeter circles ONLY for real critical points
+    const criticalList = currentPoints.filter((p) => p.riskLevel === 'CRITICAL');
+    criticalList.forEach((spot) => {
+      const circle = L.circle([spot.latitude, spot.longitude], {
+        radius: 350,
+        color: '#EF4444',
+        fillColor: '#EF4444',
+        fillOpacity: 0.14,
+        weight: 1.5,
+        dashArray: '4, 6',
+      }).addTo(map);
+
+      circle.bindTooltip(`Outbreak Alert: ${spot.diseaseLabel} (${spot.patientName})`, {
+        direction: 'top',
+        offset: [0, -10],
+      });
+
+      circlesRef.current.push(circle);
+    });
 
     currentPoints.forEach((point) => {
       const pinClass =
@@ -194,7 +211,7 @@ export default function SurveillanceMapClient({
 
       marker.on('click', () => {
         setSelectedPoint(point);
-        map.flyTo([point.latitude, point.longitude], 14, { duration: 0.8 });
+        map.flyTo([point.latitude, point.longitude], 15, { duration: 0.8 });
       });
 
       markersRef.current[point.id] = marker;
@@ -260,8 +277,8 @@ export default function SurveillanceMapClient({
         </div>
       </div>
 
-      {/* Outbreak Alert Banner */}
-      {criticalCount > 0 && (
+      {/* Dynamic Outbreak Alert Banner */}
+      {criticalCount > 0 ? (
         <div
           style={{
             background: 'linear-gradient(90deg, rgba(239, 68, 68, 0.15) 0%, rgba(15, 23, 42, 0.4) 100%)',
@@ -287,16 +304,28 @@ export default function SurveillanceMapClient({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
               <AlertTriangle size={18} />
             </div>
             <div>
               <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#FCA5A5' }}>
-                EPIDEMIC CLUSTER DETECTED: 2 Acute Febrile & Suspected Dengue Cases in Ward 2 (Virar Rural)
+                CRITICAL CLINICAL ALERT: {criticalCount} Case{criticalCount > 1 ? 's' : ''} in{' '}
+                {Array.from(new Set(points.filter((p) => p.riskLevel === 'CRITICAL').map((c) => c.locality))).join(', ')}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Coordinates clustered within 350 meters. ASHA Worker <strong>Sunita Deshmukh</strong> alerted for rapid anti-larval spray.
+                Identified:{' '}
+                {points
+                  .filter((p) => p.riskLevel === 'CRITICAL')
+                  .map((c) => `${c.patientName} (${c.diseaseLabel})`)
+                  .slice(0, 2)
+                  .join(' · ')}
+                {criticalCount > 2 ? ` and ${criticalCount - 2} more` : ''}. Assigned ASHA:{' '}
+                <strong>
+                  {Array.from(new Set(points.filter((p) => p.riskLevel === 'CRITICAL').map((c) => c.workerName))).join(', ')}
+                </strong>
+                .
               </div>
             </div>
           </div>
@@ -312,13 +341,88 @@ export default function SurveillanceMapClient({
             }}
             onClick={() => {
               setRiskFilter('CRITICAL');
-              if (leafletMapRef.current) {
-                leafletMapRef.current.flyTo([19.4588, 72.8122], 14, { duration: 1 });
+              const firstCrit = points.find((p) => p.riskLevel === 'CRITICAL');
+              if (leafletMapRef.current && firstCrit) {
+                leafletMapRef.current.flyTo([firstCrit.latitude, firstCrit.longitude], 15, { duration: 1 });
               }
             }}
           >
-            Focus Outbreak Zone
+            Focus Critical Case
           </button>
+        </div>
+      ) : points.length > 0 ? (
+        <div
+          style={{
+            background: 'linear-gradient(90deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)',
+            border: '1px solid rgba(16, 185, 129, 0.3)',
+            borderRadius: '12px',
+            padding: '12px 18px',
+            marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              background: '#10B981',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <CheckCircle2 size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#A7F3D0' }}>
+              COMMUNITY RADAR NORMAL: Zero Critical Disease Outbreaks
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              All {points.length} field visit records are clinically stable. Surveillance geo-tracking active.
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            background: 'linear-gradient(90deg, rgba(59, 130, 246, 0.12) 0%, rgba(15, 23, 42, 0.4) 100%)',
+            border: '1px solid rgba(59, 130, 246, 0.3)',
+            borderRadius: '12px',
+            padding: '12px 18px',
+            marginBottom: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+          }}
+        >
+          <div
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '8px',
+              background: '#3B82F6',
+              color: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Radio size={18} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '13.5px', color: '#93C5FD' }}>
+              GIS RADAR READY: Awaiting Field Visit Submissions
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Live visits logged by ASHA workers with GPS coordinates will appear here automatically.
+            </div>
+          </div>
         </div>
       )}
 
@@ -409,6 +513,32 @@ export default function SurveillanceMapClient({
       {/* Main Map Viewport Container */}
       <div className="gis-radar-container">
         <div ref={mapContainerRef} className="gis-map-viewport" />
+
+        {points.length === 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              zIndex: 10,
+              background: 'rgba(11, 19, 41, 0.92)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              borderRadius: '14px',
+              padding: '24px 32px',
+              textAlign: 'center',
+              maxWidth: '420px',
+              boxShadow: '0 16px 40px rgba(0, 0, 0, 0.5)',
+            }}
+          >
+            <Radio size={32} style={{ color: '#2DD4BF', margin: '0 auto 12px', display: 'block' }} />
+            <h4 style={{ color: '#FFFFFF', fontWeight: 800, marginBottom: '6px' }}>No Field Visits Yet</h4>
+            <p style={{ color: 'var(--text-muted)', fontSize: '12.5px', margin: 0, lineHeight: 1.5 }}>
+              All GIS data is bound directly to the live database. As soon as ASHA workers record household visits, pins and vitals telemetry will plot here.
+            </p>
+          </div>
+        )}
 
         {/* Floating Map Legend Overlay */}
         <div
