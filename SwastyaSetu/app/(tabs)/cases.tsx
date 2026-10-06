@@ -438,6 +438,7 @@ export default function CasesScreen() {
         location: patient.village || patient.address || appointment.householdAddress || "",
         shortCode: appointment.id ? '#' + String(appointment.id).slice(-4).toUpperCase() : undefined,
         appointmentId: String(appointment.id),
+        healthId: patient.healthId || undefined,
         lat: (patient.latitude ?? appointment.householdLatitude) != null ? String(patient.latitude ?? appointment.householdLatitude) : undefined,
         lng: (patient.longitude ?? appointment.householdLongitude) != null ? String(patient.longitude ?? appointment.householdLongitude) : undefined,
       },

@@ -110,6 +110,20 @@ export async function POST(request: Request) {
     }
     const incentiveAmt = isVerified ? calculatedIncentive : 0.0;
 
+    let auditNotes = notes || '';
+    if (body.verifiedAbhaId || body.abhaVerified) {
+      const abhaTag = `[ABDM Verified ID: ${body.verifiedAbhaId || 'Confirmed'}]`;
+      auditNotes = auditNotes ? `${auditNotes}\n${abhaTag}` : abhaTag;
+    }
+    if (body.abhaBypassReason) {
+      const bypassTag = `[ABHA Bypass Reason: ${body.abhaBypassReason}]`;
+      auditNotes = auditNotes ? `${auditNotes}\n${bypassTag}` : bypassTag;
+    }
+    if (body.photoWatermark) {
+      const photoTag = `[Live Photo Proof: ${body.photoWatermark}]`;
+      auditNotes = auditNotes ? `${auditNotes}\n${photoTag}` : photoTag;
+    }
+
     const visit = await prisma.visit.create({
       data: {
         familyMemberId: familyMember.id,
@@ -125,7 +139,7 @@ export async function POST(request: Request) {
         malnutritionRisk: Boolean(malnutritionRisk),
         highRisk: Boolean(highRisk),
         symptoms: symptoms || null,
-        notes: notes || null,
+        notes: auditNotes || null,
         checkInTime: checkInTime ? new Date(checkInTime) : new Date(),
         checkOutTime: checkOutTime ? new Date(checkOutTime) : new Date(),
         checkInLatitude: checkInLatitude ? Number(checkInLatitude) : null,

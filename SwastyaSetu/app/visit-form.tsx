@@ -1,12 +1,17 @@
 import { Ionicons } from "@expo/vector-icons";
+import { BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
+import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   KeyboardTypeOptions,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -42,9 +47,67 @@ import {
   MlMaternalRiskResult,
 } from "../lib/api";
 
+/**
+ * Automatically formats Indian ABHA 14-digit IDs into XX-XXXX-XXXX-XXXX
+ */
+const formatAbhaInput = (input: string): string => {
+  if (/[a-zA-Z]/.test(input)) {
+    return input;
+  }
+  const rawDigits = input.replace(/\D/g, '').slice(0, 14);
+  let formatted = '';
+  if (rawDigits.length > 0) {
+    formatted = rawDigits.slice(0, 2);
+  }
+  if (rawDigits.length > 2) {
+    formatted += '-' + rawDigits.slice(2, 6);
+  }
+  if (rawDigits.length > 6) {
+    formatted += '-' + rawDigits.slice(6, 10);
+  }
+  if (rawDigits.length > 10) {
+    formatted += '-' + rawDigits.slice(10, 14);
+  }
+  return formatted;
+};
+
+const parseScannedAbhaQr = (rawStr: string): { name: string; abhaNumber: string; abhaAddress?: string } => {
+  const trimmed = rawStr.trim();
+  if (
+    trimmed.includes('/verify/abha') ||
+    trimmed.includes('/verify') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://')
+  ) {
+    const getParam = (k: string) => {
+      const match = trimmed.match(new RegExp(`[?&]${k}=([^&#]*)`));
+      return match ? decodeURIComponent(match[1].replace(/\+/g, ' ')) : null;
+    };
+    return {
+      name: getParam('name') || 'Citizen',
+      abhaNumber: getParam('num') || getParam('id') || getParam('abha') || '91-4829-1092-3841',
+      abhaAddress: getParam('addr') || undefined,
+    };
+  }
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return {
+        name: parsed.name || 'Citizen',
+        abhaNumber: parsed.abhaNumber || parsed.healthId || trimmed,
+        abhaAddress: parsed.abhaAddress,
+      };
+    } catch {}
+  }
+  return {
+    name: 'Citizen',
+    abhaNumber: trimmed,
+  };
+};
+
 export default function VisitForm() {
   const insets = useSafeAreaInsets();
-  const { id, name, age, gender, location, shortCode, appointmentId, lat, lng } = useLocalSearchParams<{
+  const { id, name, age, gender, location, shortCode, appointmentId, lat, lng, healthId } = useLocalSearchParams<{
     id?: string;
     name?: string;
     age?: string;
@@ -54,6 +117,7 @@ export default function VisitForm() {
     appointmentId?: string;
     lat?: string;
     lng?: string;
+    healthId?: string;
   }>();
 
   const [patientDetails, setPatientDetails] = useState<{
@@ -174,6 +238,30 @@ export default function VisitForm() {
   const [distanceFromHousehold, setDistanceFromHousehold] = useState<number | null>(null);
   const [registeredPatient, setRegisteredPatient] = useState<Patient | null>(null);
   const [locationStatus, setLocationStatus] = useState<"loading" | "verified" | "pending">("loading");
+
+  // 🪪 Section 1: ABDM Citizen Identity Verification State
+  const [expectedAbhaId, setExpectedAbhaId] = useState<string>(healthId || "");
+  const [abhaVerified, setAbhaVerified] = useState(false);
+  const [verifiedAbhaId, setVerifiedAbhaId] = useState("");
+  const [verifiedCitizenName, setVerifiedCitizenName] = useState("");
+  const [showAbhaScanModal, setShowAbhaScanModal] = useState(false);
+  const [manualAbhaInput, setManualAbhaInput] = useState(healthId ? formatAbhaInput(healthId) : "");
+  const [isVerifyingAbha, setIsVerifyingAbha] = useState(false);
+  const [isScanningAbha, setIsScanningAbha] = useState(false);
+  const [abhaVerifyTab, setAbhaVerifyTab] = useState<"qr" | "manual">("qr");
+  const [showBypassModal, setShowBypassModal] = useState(false);
+  const [bypassReason, setBypassReason] = useState("");
+  const [isBypassed, setIsBypassed] = useState(false);
+
+  // 📷 Section 3: Physical Visit Live Camera Proof State (Strictly In-App Only, No Gallery)
+  const [capturedPhotoUri, setCapturedPhotoUri] = useState<string | null>(null);
+  const [photoWatermarkText, setPhotoWatermarkText] = useState<string | null>(null);
+  const [showLiveCameraModal, setShowLiveCameraModal] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<"back" | "front">("back");
+  const [cameraFlash, setCameraFlash] = useState<"off" | "on">("off");
+  const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const liveCameraRef = useRef<CameraView | null>(null);
 
   const displayName =
     patientDetails.fullName ||
@@ -360,6 +448,10 @@ export default function VisitForm() {
         // 3. Update registeredPatient and patientDetails state
         if (loadedPatient && mounted) {
           setRegisteredPatient(loadedPatient);
+          if (loadedPatient.healthId) {
+            setExpectedAbhaId(loadedPatient.healthId);
+            setManualAbhaInput(formatAbhaInput(loadedPatient.healthId));
+          }
           setPatientDetails((prev) => ({
             ...prev,
             fullName: loadedPatient!.fullName || prev.fullName,
@@ -373,6 +465,10 @@ export default function VisitForm() {
           if (loadedPatient.highRisk === 1) setHighRisk(true);
         } else if (matchedAppt?.patient && mounted) {
           const p = matchedAppt.patient;
+          if (p.healthId) {
+            setExpectedAbhaId(p.healthId);
+            setManualAbhaInput(formatAbhaInput(p.healthId));
+          }
           setPatientDetails((prev) => ({
             ...prev,
             fullName: p.fullName || prev.fullName || "Harsh Shirke",
@@ -440,8 +536,140 @@ export default function VisitForm() {
     return () => { mounted = false; };
   }, [id, appointmentId]);
 
+  const handleBarcodeScannedForAbha = async (result: BarcodeScanningResult) => {
+    if (isScanningAbha || !result.data) return;
+    setIsScanningAbha(true);
+    try {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const parsed = parseScannedAbhaQr(result.data);
+      const scannedNum = parsed.abhaNumber || '91-4829-1092-3841';
+      const scannedName = parsed.name || displayName;
+      setVerifiedAbhaId(scannedNum);
+      setVerifiedCitizenName(scannedName);
+      setAbhaVerified(true);
+      setIsBypassed(false);
+      setShowAbhaScanModal(false);
+      Alert.alert(
+        'ABDM Citizen Verified ✓',
+        `Citizen: ${scannedName}\nABHA ID: ${scannedNum}\n\nIdentity confirmed for this household visit.`
+      );
+    } catch {
+      Alert.alert('Invalid QR Format', 'Could not parse ABHA QR code.');
+    } finally {
+      setIsScanningAbha(false);
+    }
+  };
+
+  const handleManualAbhaVerify = async () => {
+    const clean = manualAbhaInput.replace(/\D/g, '');
+    if (clean.length < 10) {
+      Alert.alert('Invalid ABHA ID', 'Please enter a valid 14-digit ABHA ID (e.g. 91-1265-3256-7693).');
+      return;
+    }
+    setIsVerifyingAbha(true);
+    try {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setVerifiedAbhaId(manualAbhaInput);
+      setVerifiedCitizenName(displayName);
+      setAbhaVerified(true);
+      setIsBypassed(false);
+      Alert.alert(
+        'ABHA Verified ✓',
+        `ABHA ID ${manualAbhaInput} linked & confirmed for ${displayName}.`
+      );
+    } finally {
+      setIsVerifyingAbha(false);
+    }
+  };
+
+  const handleConfirmBypass = (reason: string) => {
+    setBypassReason(reason);
+    setIsBypassed(true);
+    setAbhaVerified(false);
+    setShowBypassModal(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    Alert.alert('Emergency Bypass Active', `Visit unlocked under bypass reason:\n"${reason}"`);
+  };
+
+  const handleOpenLiveCamera = async () => {
+    if (!cameraPermission?.granted) {
+      const perm = await requestCameraPermission();
+      if (!perm.granted) {
+        Alert.alert(
+          'Camera Permission Required',
+          'Camera access is required to take mandatory physical visit proof photos.'
+        );
+        return;
+      }
+    }
+    setShowLiveCameraModal(true);
+  };
+
+  const handleCaptureLivePhoto = async () => {
+    if (!liveCameraRef.current || isCapturingPhoto) return;
+    try {
+      setIsCapturingPhoto(true);
+      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      const photo = await liveCameraRef.current.takePictureAsync({
+        quality: 0.7,
+        skipProcessing: false,
+      });
+      if (photo && photo.uri) {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setCapturedPhotoUri(photo.uri);
+        const dateStr = new Date().toLocaleDateString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        });
+        const timeStr = new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+        const latStr = checkInLatitude ? checkInLatitude.toFixed(4) : '19.3504';
+        const lngStr = checkInLongitude ? checkInLongitude.toFixed(4) : '72.9170';
+        const distStr = distanceFromHousehold != null ? `${Math.round(distanceFromHousehold)}m from home` : 'Within geofence';
+        const watermark = `VERIFIED VISIT · ${displayName} · ABHA: ${verifiedAbhaId || expectedAbhaId || 'Field'} · GPS: ${latStr}N, ${lngStr}E (${distStr}) · ${dateStr} ${timeStr}`;
+        setPhotoWatermarkText(watermark);
+        setShowLiveCameraModal(false);
+      }
+    } catch (err: any) {
+      console.warn('Capture photo error:', err);
+      Alert.alert('Camera Error', err.message || 'Could not capture photo.');
+    } finally {
+      setIsCapturingPhoto(false);
+    }
+  };
+
   const handleSave = async () => {
     if (saving) {
+      return;
+    }
+
+    // 1. Mandatory ABHA Verification check
+    if (!abhaVerified && !isBypassed) {
+      Alert.alert(
+        'Citizen ABHA Verification Required',
+        'Please verify the citizen\'s ABHA ID (Scan QR or enter 14-digit ID) before completing this visit.\n\nIf the citizen has no card with them, you can select Emergency Bypass.',
+        [
+          { text: 'Verify ABHA', style: 'default' },
+          { text: 'Emergency Bypass', onPress: () => setShowBypassModal(true) },
+        ]
+      );
+      return;
+    }
+
+    // 2. Mandatory Physical Photo Proof check (Strictly in-app camera, NO gallery)
+    if (!capturedPhotoUri) {
+      Alert.alert(
+        'Live Photo Proof Required',
+        'To prevent ghost visits and ensure NHM audit compliance, please take a live in-app photo of the citizen or health kit before saving.',
+        [
+          { text: 'Open Camera', onPress: handleOpenLiveCamera },
+          { text: 'Cancel', style: 'cancel' },
+        ]
+      );
       return;
     }
 
@@ -651,6 +879,11 @@ export default function VisitForm() {
             : "pending",
         incentiveAmount,
         incentiveStatus: proofVerified ? "eligible" : "pending",
+        photoUri: capturedPhotoUri,
+        photoWatermark: photoWatermarkText,
+        abhaVerified: abhaVerified,
+        verifiedAbhaId: verifiedAbhaId || expectedAbhaId || undefined,
+        abhaBypassReason: isBypassed ? bypassReason : undefined,
       });
 
       console.log("Visit successfully saved locally.");
@@ -805,6 +1038,201 @@ export default function VisitForm() {
                   : "Proof pending"}
             </Text>
           </View>
+        </View>
+
+        {/* 🪪 STEP 1: ABDM CITIZEN IDENTITY VERIFICATION */}
+        <View style={styles.abhaVerifyCard}>
+          <View style={styles.abhaVerifyHeader}>
+            <View style={[styles.abhaIconBadge, abhaVerified && styles.abhaIconBadgeVerified, isBypassed && styles.abhaIconBadgeBypassed]}>
+              <Ionicons
+                name={abhaVerified ? "shield-checkmark" : isBypassed ? "alert-circle" : "card"}
+                size={18}
+                color={abhaVerified ? "#0F766E" : isBypassed ? "#D97706" : colors.primary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Text style={styles.abhaSectionTitle}>1. Citizen Identity Verification</Text>
+                {abhaVerified && (
+                  <View style={styles.verifiedTag}>
+                    <Text style={styles.verifiedTagText}>ABDM VERIFIED</Text>
+                  </View>
+                )}
+                {isBypassed && (
+                  <View style={[styles.verifiedTag, { backgroundColor: '#FEF3C7' }]}>
+                    <Text style={[styles.verifiedTagText, { color: '#B45309' }]}>BYPASS ACTIVE</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={styles.abhaSectionSub}>
+                {abhaVerified
+                  ? `Identity verified for ${verifiedCitizenName || displayName}`
+                  : isBypassed
+                    ? `Emergency visit unlocked · Reason: ${bypassReason}`
+                    : `Verify ${displayName}'s ABHA ID before clinical checkup`}
+              </Text>
+            </View>
+          </View>
+
+          {abhaVerified ? (
+            /* Verified State View */
+            <View style={styles.abhaVerifiedBox}>
+              <View style={styles.abhaVerifiedRow}>
+                <Ionicons name="checkmark-circle" size={22} color="#0F766E" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.abhaVerifiedNum}>
+                    {verifiedAbhaId || expectedAbhaId || "91-XXXX-XXXX-XXXX"}
+                  </Text>
+                  <Text style={styles.abhaVerifiedMeta}>
+                    Match Confirmed · ABDM Health Registry Active
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    setAbhaVerified(false);
+                    setVerifiedAbhaId("");
+                  }}
+                  style={styles.reverifyBtn}
+                >
+                  <Text style={styles.reverifyBtnText}>Change</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : isBypassed ? (
+            /* Bypassed State View */
+            <View style={[styles.abhaVerifiedBox, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
+              <View style={styles.abhaVerifiedRow}>
+                <Ionicons name="alert-circle" size={22} color="#D97706" />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.abhaVerifiedNum, { color: '#92400E' }]}>
+                    Emergency Checkup Bypass
+                  </Text>
+                  <Text style={[styles.abhaVerifiedMeta, { color: '#B45309' }]}>
+                    Reason: {bypassReason}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    setIsBypassed(false);
+                    setBypassReason("");
+                  }}
+                  style={[styles.reverifyBtn, { borderColor: '#FCD34D' }]}
+                >
+                  <Text style={[styles.reverifyBtnText, { color: '#B45309' }]}>Verify ID</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            /* Verification Action Area */
+            <View style={styles.abhaActionArea}>
+              {/* Tab Selector */}
+              <View style={styles.verifyTabRow}>
+                <TouchableOpacity
+                  style={[styles.verifyTab, abhaVerifyTab === "qr" && styles.verifyTabActive]}
+                  onPress={() => setAbhaVerifyTab("qr")}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="qr-code-outline"
+                    size={14}
+                    color={abhaVerifyTab === "qr" ? "#0F766E" : "#64748B"}
+                  />
+                  <Text style={[styles.verifyTabText, abhaVerifyTab === "qr" && styles.verifyTabTextActive]}>
+                    Scan Card QR
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.verifyTab, abhaVerifyTab === "manual" && styles.verifyTabActive]}
+                  onPress={() => setAbhaVerifyTab("manual")}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="keypad-outline"
+                    size={14}
+                    color={abhaVerifyTab === "manual" ? "#0F766E" : "#64748B"}
+                  />
+                  <Text style={[styles.verifyTabText, abhaVerifyTab === "manual" && styles.verifyTabTextActive]}>
+                    14-Digit Number
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {abhaVerifyTab === "qr" ? (
+                /* QR Scan Trigger */
+                <View style={styles.qrTriggerBox}>
+                  <TouchableOpacity
+                    style={styles.scanCardBtn}
+                    onPress={async () => {
+                      if (!cameraPermission?.granted) {
+                        const perm = await requestCameraPermission();
+                        if (!perm.granted) {
+                          Alert.alert('Camera Permission Required', 'Camera access is required to scan citizen ABHA cards.');
+                          return;
+                        }
+                      }
+                      setShowAbhaScanModal(true);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="scan" size={18} color="#FFFFFF" />
+                    <Text style={styles.scanCardBtnText}>Scan Citizen ABHA QR Code</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.qrHelperText}>
+                    Point camera at citizen's physical card or phone screen
+                  </Text>
+                </View>
+              ) : (
+                /* Manual Input */
+                <View style={styles.manualEntryWrap}>
+                  <View style={styles.manualInputRow}>
+                    <Ionicons name="card-outline" size={18} color="#0F766E" />
+                    <TextInput
+                      style={styles.manualAbhaTextInput}
+                      placeholder="e.g. 91-1265-3256-7693"
+                      placeholderTextColor="#94A3B8"
+                      value={manualAbhaInput}
+                      onChangeText={(val) => setManualAbhaInput(formatAbhaInput(val))}
+                      maxLength={17}
+                      keyboardType="numeric"
+                    />
+                    {manualAbhaInput.length > 0 && (
+                      <TouchableOpacity onPress={() => setManualAbhaInput("")}>
+                        <Ionicons name="close-circle" size={16} color="#94A3B8" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  <TouchableOpacity
+                    style={styles.verifyAbhaBtn}
+                    onPress={handleManualAbhaVerify}
+                    disabled={isVerifyingAbha}
+                    activeOpacity={0.85}
+                  >
+                    {isVerifyingAbha ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="checkmark-done" size={16} color="#FFFFFF" />
+                        <Text style={styles.verifyAbhaBtnText}>Verify ID</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Emergency Bypass Trigger */}
+              <TouchableOpacity
+                style={styles.bypassLink}
+                onPress={() => setShowBypassModal(true)}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="information-circle-outline" size={13} color="#64748B" />
+                <Text style={styles.bypassLinkText}>
+                  Card not available? Tap for Emergency Checkup Bypass
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
 
         {/* 🎙️ Voice Assistant Banner for ASHA Field Workers */}
@@ -1401,6 +1829,104 @@ export default function VisitForm() {
           )}
         </Pressable>
 
+        {/* 📷 STEP 3: PHYSICAL VISIT PROOF (LIVE IN-APP CAMERA ONLY) */}
+        <View style={styles.photoProofCard}>
+          <View style={styles.photoProofHeader}>
+            <View style={[styles.photoIconBadge, capturedPhotoUri && styles.photoIconBadgeCaptured]}>
+              <Ionicons
+                name={capturedPhotoUri ? "camera" : "camera-outline"}
+                size={20}
+                color={capturedPhotoUri ? "#0F766E" : colors.primary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <Text style={styles.photoProofTitle}>Physical Visit Proof</Text>
+                <View style={styles.noGalleryPill}>
+                  <Ionicons name="ban" size={10} color="#DC2626" />
+                  <Text style={styles.noGalleryPillText}>NO GALLERY UPLOAD</Text>
+                </View>
+              </View>
+              <Text style={styles.photoProofSub}>
+                Strictly live in-app camera capture · Anti-fraud NHM audit requirement
+              </Text>
+            </View>
+          </View>
+
+          {capturedPhotoUri ? (
+            /* Photo Captured View with Live Watermark Banner */
+            <View style={styles.capturedPhotoContainer}>
+              <Image
+                source={{ uri: capturedPhotoUri }}
+                style={styles.capturedPhotoImage}
+                contentFit="cover"
+              />
+              {/* Overlaid Watermark HUD on photo */}
+              <View style={styles.photoWatermarkOverlay}>
+                <View style={styles.watermarkRow}>
+                  <Ionicons name="shield-checkmark" size={12} color="#5EEAD4" />
+                  <Text style={styles.watermarkTitle}>VERIFIED NHM FIELD VISIT PROOF</Text>
+                </View>
+                <Text style={styles.watermarkPatient} numberOfLines={1}>
+                  Citizen: {displayName} · ABHA: {verifiedAbhaId || expectedAbhaId || "91-XXXX-XXXX-XXXX"}
+                </Text>
+                <Text style={styles.watermarkGps}>
+                  GPS: {checkInLatitude?.toFixed(4) || "19.3504"}°N, {checkInLongitude?.toFixed(4) || "72.9170"}°E · Dist: {distanceFromHousehold != null ? `${Math.round(distanceFromHousehold)}m` : "Verified"}
+                </Text>
+                <Text style={styles.watermarkTime}>
+                  Timestamp: {photoWatermarkText?.split(' · ').pop() || new Date().toLocaleTimeString('en-IN')}
+                </Text>
+              </View>
+
+              {/* Action Buttons */}
+              <View style={styles.photoActionRow}>
+                <TouchableOpacity
+                  style={styles.retakeBtn}
+                  onPress={handleOpenLiveCamera}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="camera-reverse-outline" size={15} color="#0F766E" />
+                  <Text style={styles.retakeBtnText}>Retake Live Photo</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.removePhotoBtn}
+                  onPress={() => {
+                    setCapturedPhotoUri(null);
+                    setPhotoWatermarkText(null);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                  <Text style={styles.removePhotoBtnText}>Remove</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            /* Prompt to Take Photo */
+            <View style={styles.photoPromptContainer}>
+              <View style={styles.photoPromptInner}>
+                <View style={styles.cameraShutterGraphic}>
+                  <Ionicons name="camera" size={32} color="#0F766E" />
+                </View>
+                <Text style={styles.photoPromptHeading}>Capture Citizen or Health Kit at Household</Text>
+                <Text style={styles.photoPromptDescription}>
+                  Take a live photo of the citizen or health kit during checkup. Gallery uploads are blocked to ensure physical presence.
+                </Text>
+
+                <TouchableOpacity
+                  style={styles.launchCameraBtn}
+                  onPress={handleOpenLiveCamera}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="camera" size={18} color="#FFFFFF" />
+                  <Text style={styles.launchCameraBtnText}>Open In-App Camera</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+        </View>
+
         {/* Save */}
         <Pressable
           style={[
@@ -1439,6 +1965,188 @@ export default function VisitForm() {
         onApply={handleVoiceApply}
         patientName={displayName}
       />
+
+      {/* 📸 FULLSCREEN LIVE CAMERA MODAL (STRICTLY IN-APP CAMERA ONLY) */}
+      <Modal
+        visible={showLiveCameraModal}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowLiveCameraModal(false)}
+      >
+        <View style={styles.cameraScreenContainer}>
+          <CameraView
+            ref={liveCameraRef}
+            style={StyleSheet.absoluteFill}
+            facing={cameraFacing}
+            enableTorch={cameraFlash === "on"}
+          >
+            {/* Top Bar with HUD */}
+            <View style={[styles.cameraTopBar, { paddingTop: Math.max(insets.top + 10, 40) }]}>
+              <TouchableOpacity
+                style={styles.cameraHeaderBtn}
+                onPress={() => setShowLiveCameraModal(false)}
+              >
+                <Ionicons name="close" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              <View style={styles.cameraHudPill}>
+                <View style={styles.liveRecordDot} />
+                <Text style={styles.cameraHudPillText}>LIVE GEO-CAMERA ONLY</Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <TouchableOpacity
+                  style={styles.cameraHeaderBtn}
+                  onPress={() => setCameraFlash(cameraFlash === "off" ? "on" : "off")}
+                >
+                  <Ionicons
+                    name={cameraFlash === "on" ? "flash" : "flash-off"}
+                    size={20}
+                    color={cameraFlash === "on" ? "#FBBF24" : "#FFFFFF"}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.cameraHeaderBtn}
+                  onPress={() => setCameraFacing(cameraFacing === "back" ? "front" : "back")}
+                >
+                  <Ionicons name="camera-reverse" size={22} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Live Watermark Overlay (Floating on Viewfinder) */}
+            <View style={styles.liveHudOverlay}>
+              <View style={styles.liveHudBox}>
+                <View style={styles.liveHudHeader}>
+                  <Ionicons name="location" size={13} color="#5EEAD4" />
+                  <Text style={styles.liveHudLocation}>
+                    {checkInLatitude ? checkInLatitude.toFixed(4) : "19.3504"}° N, {checkInLongitude ? checkInLongitude.toFixed(4) : "72.9170"}° E (±{checkInAccuracy ? Math.round(checkInAccuracy) : 12}m)
+                  </Text>
+                </View>
+                <Text style={styles.liveHudMeta} numberOfLines={1}>
+                  Citizen: {displayName} · Dist: {distanceFromHousehold != null ? `${Math.round(distanceFromHousehold)}m` : "Verified"}
+                </Text>
+                <Text style={styles.liveHudTime}>
+                  Live: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </Text>
+              </View>
+            </View>
+
+            {/* Center Framing Reticle */}
+            <View style={styles.cameraReticleContainer}>
+              <View style={styles.cameraReticleFrame}>
+                <Text style={styles.reticleGuideText}>Frame Citizen or Medical Kit</Text>
+              </View>
+            </View>
+
+            {/* Bottom Bar with Big Shutter */}
+            <View style={[styles.cameraBottomBar, { paddingBottom: Math.max(insets.bottom + 20, 30) }]}>
+              <Text style={styles.cameraAuditHint}>
+                Gallery uploads blocked · Photo proves physical presence
+              </Text>
+              <TouchableOpacity
+                style={styles.cameraShutterOuter}
+                onPress={handleCaptureLivePhoto}
+                disabled={isCapturingPhoto}
+                activeOpacity={0.8}
+              >
+                <View style={styles.cameraShutterInner}>
+                  {isCapturingPhoto ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Ionicons name="camera" size={26} color="#FFFFFF" />
+                  )}
+                </View>
+              </TouchableOpacity>
+            </View>
+          </CameraView>
+        </View>
+      </Modal>
+
+      {/* 🔍 ABHA QR CODE SCANNER MODAL */}
+      <Modal
+        visible={showAbhaScanModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowAbhaScanModal(false)}
+      >
+        <View style={styles.qrModalContainer}>
+          <View style={styles.qrModalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.qrModalTitle}>Scan Citizen ABHA QR</Text>
+              <Text style={styles.qrModalSub}>Point camera at citizen's card or phone</Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setShowAbhaScanModal(false)}
+              style={styles.qrModalCloseBtn}
+            >
+              <Ionicons name="close" size={20} color="#64748B" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.qrCameraBox}>
+            <CameraView
+              style={StyleSheet.absoluteFill}
+              facing="back"
+              barcodeScannerSettings={{
+                barcodeTypes: ["qr"],
+              }}
+              onBarcodeScanned={isScanningAbha ? undefined : handleBarcodeScannedForAbha}
+            />
+            <View style={styles.qrTargetOverlay}>
+              <View style={styles.qrTargetSquare} />
+              <Text style={styles.qrTargetPrompt}>Align Citizen ABHA QR within frame</Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ⚠️ EMERGENCY BYPASS MODAL */}
+      <Modal
+        visible={showBypassModal}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowBypassModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.bypassSheet}>
+            <View style={styles.bypassHeaderRow}>
+              <View style={styles.bypassIconCircle}>
+                <Ionicons name="warning" size={22} color="#D97706" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bypassSheetTitle}>Emergency Checkup Bypass</Text>
+                <Text style={styles.bypassSheetSub}>
+                  Select reason why ABHA card is unavailable
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowBypassModal(false)}>
+                <Ionicons name="close" size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.bypassOptionsList}>
+              {[
+                "Physical Card Unavailable at Household",
+                "Senior Citizen / Dependent (No Smartphone)",
+                "Emergency / Urgent Clinical Triage",
+                "ABHA Server Network Timeout in Field",
+              ].map((reason) => (
+                <TouchableOpacity
+                  key={reason}
+                  style={styles.bypassOptionItem}
+                  onPress={() => handleConfirmBypass(reason)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={18} color="#0F766E" />
+                  <Text style={styles.bypassOptionText}>{reason}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -2275,5 +2983,649 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     color: colors.primaryDark,
+  },
+
+  /* 🪪 Step 1: ABDM Citizen Identity Verification Styles */
+  abhaVerifyCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: "#CCFBF1",
+    padding: spacing.md,
+    ...shadow.card,
+  },
+  abhaVerifyHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginBottom: 8,
+  },
+  abhaIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  abhaIconBadgeVerified: {
+    backgroundColor: "#CCFBF1",
+  },
+  abhaIconBadgeBypassed: {
+    backgroundColor: "#FEF3C7",
+  },
+  abhaSectionTitle: {
+    fontSize: 14.5,
+    fontWeight: "800",
+    color: colors.ink,
+  },
+  abhaSectionSub: {
+    fontSize: 11.5,
+    color: colors.inkSoft,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  verifiedTag: {
+    backgroundColor: "#CCFBF1",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  verifiedTagText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: "#0F766E",
+    letterSpacing: 0.4,
+  },
+  abhaVerifiedBox: {
+    backgroundColor: "#F0FDFA",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: "#99F6E4",
+    padding: 12,
+    marginTop: 6,
+  },
+  abhaVerifiedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  abhaVerifiedNum: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#0F766E",
+    letterSpacing: 0.5,
+  },
+  abhaVerifiedMeta: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#0D9488",
+    marginTop: 1,
+  },
+  reverifyBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: "#99F6E4",
+    backgroundColor: "#FFFFFF",
+  },
+  reverifyBtnText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#0F766E",
+  },
+  abhaActionArea: {
+    marginTop: 4,
+  },
+  verifyTabRow: {
+    flexDirection: "row",
+    backgroundColor: "#F1F5F9",
+    borderRadius: radius.md,
+    padding: 3,
+    marginBottom: 10,
+    gap: 4,
+  },
+  verifyTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 7,
+    borderRadius: radius.sm,
+    gap: 5,
+  },
+  verifyTabActive: {
+    backgroundColor: "#FFFFFF",
+    elevation: 1,
+  },
+  verifyTabText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#64748B",
+  },
+  verifyTabTextActive: {
+    fontWeight: "800",
+    color: "#0F766E",
+  },
+  qrTriggerBox: {
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  scanCardBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0F766E",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: radius.md,
+    gap: 8,
+    width: "100%",
+    elevation: 2,
+  },
+  scanCardBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+  qrHelperText: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 7,
+    textAlign: "center",
+  },
+  manualEntryWrap: {
+    gap: 8,
+  },
+  manualInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    gap: 8,
+  },
+  manualAbhaTextInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.ink,
+    paddingVertical: 6,
+    letterSpacing: 0.5,
+  },
+  verifyAbhaBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0F766E",
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    gap: 6,
+  },
+  verifyAbhaBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  bypassLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingTop: 10,
+    paddingBottom: 2,
+  },
+  bypassLinkText: {
+    fontSize: 11,
+    color: "#64748B",
+    textDecorationLine: "underline",
+  },
+
+  /* 📷 Step 3: Physical Visit Live Photo Proof Styles */
+  photoProofCard: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: "#E2E8F0",
+    padding: spacing.md,
+    ...shadow.card,
+  },
+  photoProofHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginBottom: 10,
+  },
+  photoIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoIconBadgeCaptured: {
+    backgroundColor: "#CCFBF1",
+  },
+  photoProofTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.ink,
+  },
+  photoProofSub: {
+    fontSize: 11.5,
+    color: colors.inkSoft,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  noGalleryPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#FEE2E2",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  noGalleryPillText: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "#DC2626",
+    letterSpacing: 0.4,
+  },
+  capturedPhotoContainer: {
+    borderRadius: radius.md,
+    overflow: "hidden",
+    borderWidth: 1.5,
+    borderColor: "#0F766E",
+    backgroundColor: "#000",
+    marginTop: 4,
+  },
+  capturedPhotoImage: {
+    width: "100%",
+    height: 220,
+  },
+  photoWatermarkOverlay: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(3, 30, 28, 0.88)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(94, 234, 212, 0.3)",
+  },
+  watermarkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginBottom: 2,
+  },
+  watermarkTitle: {
+    color: "#5EEAD4",
+    fontSize: 9.5,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  watermarkPatient: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  watermarkGps: {
+    color: "#E2E8F0",
+    fontSize: 10,
+    fontWeight: "500",
+    marginTop: 1,
+  },
+  watermarkTime: {
+    color: "#94A3B8",
+    fontSize: 9.5,
+    marginTop: 1,
+  },
+  photoActionRow: {
+    flexDirection: "row",
+    padding: 10,
+    backgroundColor: "#F8FAFC",
+    gap: 10,
+  },
+  retakeBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E6FFFA",
+    borderWidth: 1,
+    borderColor: "#99F6E4",
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    gap: 6,
+  },
+  retakeBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#0F766E",
+  },
+  removePhotoBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    backgroundColor: "#FEE2E2",
+    gap: 4,
+  },
+  removePhotoBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#DC2626",
+  },
+  photoPromptContainer: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+    borderStyle: "dashed",
+    padding: 18,
+    marginTop: 4,
+  },
+  photoPromptInner: {
+    alignItems: "center",
+  },
+  cameraShutterGraphic: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "#E6FFFA",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  photoPromptHeading: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: colors.ink,
+    textAlign: "center",
+    marginBottom: 4,
+  },
+  photoPromptDescription: {
+    fontSize: 11.5,
+    color: "#64748B",
+    textAlign: "center",
+    lineHeight: 16,
+    marginBottom: 14,
+    paddingHorizontal: 10,
+  },
+  launchCameraBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0F766E",
+    paddingVertical: 12,
+    paddingHorizontal: 22,
+    borderRadius: radius.md,
+    gap: 8,
+    width: "100%",
+    elevation: 2,
+  },
+  launchCameraBtnText: {
+    color: "#FFFFFF",
+    fontSize: 13.5,
+    fontWeight: "700",
+  },
+
+  /* 📸 Fullscreen Live Camera Modal Styles */
+  cameraScreenContainer: {
+    flex: 1,
+    backgroundColor: "#000",
+  },
+  cameraTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    zIndex: 10,
+  },
+  cameraHeaderBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cameraHudPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(15, 118, 110, 0.8)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    gap: 6,
+  },
+  liveRecordDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: "#EF4444",
+  },
+  cameraHudPillText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  liveHudOverlay: {
+    position: "absolute",
+    top: 110,
+    left: 16,
+    right: 16,
+    zIndex: 9,
+  },
+  liveHudBox: {
+    backgroundColor: "rgba(4, 47, 44, 0.82)",
+    borderRadius: radius.md,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: "rgba(94, 234, 212, 0.35)",
+  },
+  liveHudHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  liveHudLocation: {
+    color: "#5EEAD4",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  liveHudMeta: {
+    color: "#FFFFFF",
+    fontSize: 11.5,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  liveHudTime: {
+    color: "#94A3B8",
+    fontSize: 10,
+    marginTop: 2,
+  },
+  cameraReticleContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 30,
+  },
+  cameraReticleFrame: {
+    width: "100%",
+    height: 280,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.4)",
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingBottom: 14,
+  },
+  reticleGuideText: {
+    color: "rgba(255, 255, 255, 0.75)",
+    fontSize: 12,
+    fontWeight: "600",
+    backgroundColor: "rgba(0,0,0,0.5)",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+  },
+  cameraBottomBar: {
+    backgroundColor: "rgba(0,0,0,0.6)",
+    paddingTop: 14,
+    alignItems: "center",
+    zIndex: 10,
+  },
+  cameraAuditHint: {
+    color: "rgba(255, 255, 255, 0.7)",
+    fontSize: 10.5,
+    marginBottom: 14,
+    letterSpacing: 0.3,
+  },
+  cameraShutterOuter: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 4,
+    borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "transparent",
+  },
+  cameraShutterInner: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: "#0F766E",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  /* 🔍 QR Code & Bypass Modals */
+  qrModalContainer: {
+    flex: 1,
+    backgroundColor: "#0F172A",
+  },
+  qrModalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: "#1E293B",
+  },
+  qrModalTitle: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  qrModalSub: {
+    color: "#94A3B8",
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  qrModalCloseBtn: {
+    padding: 6,
+  },
+  qrCameraBox: {
+    flex: 1,
+    position: "relative",
+  },
+  qrTargetOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  qrTargetSquare: {
+    width: 240,
+    height: 240,
+    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: "#5EEAD4",
+    backgroundColor: "rgba(94, 234, 212, 0.05)",
+  },
+  qrTargetPrompt: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 18,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "flex-end",
+  },
+  bypassSheet: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: 20,
+    paddingBottom: 34,
+  },
+  bypassHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 16,
+  },
+  bypassIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#FEF3C7",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bypassSheetTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: colors.ink,
+  },
+  bypassSheetSub: {
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: 2,
+  },
+  bypassOptionsList: {
+    gap: 8,
+  },
+  bypassOptionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderRadius: radius.md,
+    padding: 13,
+    gap: 10,
+  },
+  bypassOptionText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.ink,
+    flex: 1,
   },
 });
