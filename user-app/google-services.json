@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "916485216888",
+    "project_id": "swasthyasetu-d99da",
+    "storage_bucket": "swasthyasetu-d99da.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:916485216888:android:b88cdcd6d762a749f9eb8d",
+        "android_client_info": {
+          "package_name": "com.swasthyasetu.user"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYnYatYtN_TcaBVzYz9nUcKNN88b3gFJo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:916485216888:android:64aff9e2f5cbff0ef9eb8d",
+        "android_client_info": {
+          "package_name": "com.swasthyasetu.worker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYnYatYtN_TcaBVzYz9nUcKNN88b3gFJo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
