@@ -102,6 +102,7 @@ export type Visit = {
   abhaVerified?: number | boolean;
   verifiedAbhaId?: string | null;
   abhaBypassReason?: string | null;
+  photoBase64?: string | null;
 };
 
 let db: SQLite.SQLiteDatabase | null = null;
@@ -209,6 +210,7 @@ export async function getDatabase() {
     ["abhaVerified", "INTEGER DEFAULT 0"],
     ["verifiedAbhaId", "TEXT DEFAULT ''"],
     ["abhaBypassReason", "TEXT DEFAULT ''"],
+    ["photoBase64", "TEXT DEFAULT ''"],
   ] as const;
 
   for (const [name, definition] of visitMigrations) {
@@ -363,6 +365,7 @@ export async function addVisit(visit: {
   incentiveStatus: "eligible" | "pending";
   photoUri?: string | null;
   photoWatermark?: string | null;
+  photoBase64?: string | null;
   abhaVerified?: boolean;
   verifiedAbhaId?: string | null;
   abhaBypassReason?: string | null;
@@ -384,7 +387,7 @@ export async function addVisit(visit: {
         checkOutLatitude, checkOutLongitude,
         checkInAccuracy, checkOutAccuracy, distanceFromHousehold,
         proofStatus, incentiveAmount, incentiveStatus,
-        photoUri, photoWatermark, abhaVerified, verifiedAbhaId, abhaBypassReason
+        photoUri, photoWatermark, abhaVerified, verifiedAbhaId, abhaBypassReason, photoBase64
       ) VALUES (
         $patientId, $appointmentId, $temperature, $bp, $pulse, $spo2, $weight,
         $pregnant, $vaccinationDue, $malnutritionRisk, $highRisk,
@@ -394,7 +397,7 @@ export async function addVisit(visit: {
         $checkOutLatitude, $checkOutLongitude,
         $checkInAccuracy, $checkOutAccuracy, $distanceFromHousehold,
         $proofStatus, $incentiveAmount, $incentiveStatus,
-        $photoUri, $photoWatermark, $abhaVerified, $verifiedAbhaId, $abhaBypassReason
+        $photoUri, $photoWatermark, $abhaVerified, $verifiedAbhaId, $abhaBypassReason, $photoBase64
       )`,
       {
         $patientId: patientId,
@@ -426,6 +429,7 @@ export async function addVisit(visit: {
         $incentiveStatus: String(visit.incentiveStatus || "pending"),
         $photoUri: String(visit.photoUri ?? ""),
         $photoWatermark: String(visit.photoWatermark ?? ""),
+        $photoBase64: String(visit.photoBase64 ?? ""),
         $abhaVerified: visit.abhaVerified ? 1 : 0,
         $verifiedAbhaId: String(visit.verifiedAbhaId ?? ""),
         $abhaBypassReason: String(visit.abhaBypassReason ?? ""),
@@ -762,6 +766,7 @@ export async function syncVisitToBackend(visitId: number): Promise<boolean> {
       distanceFromHousehold: visit.distanceFromHousehold,
       proofStatus: visit.proofStatus,
       photoUri: visit.photoUri,
+      photoBase64: visit.photoBase64 || (visit.photoUri?.startsWith('data:image') ? visit.photoUri : undefined),
       photoWatermark: visit.photoWatermark,
       abhaVerified: visit.abhaVerified === 1,
       verifiedAbhaId: visit.verifiedAbhaId,

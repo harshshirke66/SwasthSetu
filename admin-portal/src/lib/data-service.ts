@@ -58,6 +58,13 @@ export type VisitProofData = {
     temperature?: string;
     weight?: string;
   };
+  verifiedAbhaId?: string;
+  abhaBypassReason?: string;
+  photoUrl?: string;
+  photoWatermark?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  notes?: string | null;
 };
 
 export type FamilyMemberItem = {
@@ -352,27 +359,42 @@ export async function getVisitProofs(): Promise<VisitProofData[]> {
       orderBy: { createdAt: 'desc' },
     });
 
-    return dbVisits.map((v) => ({
-      id: v.id,
-      patientName: v.familyMember.fullName,
-      workerName: v.worker.fullName,
-      workerId: v.worker.workerId,
-      serviceArea: v.worker.serviceArea,
-      serviceType: 'Field Household Visit',
-      date: v.createdAt.toISOString().split('T')[0],
-      time: v.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      distanceMeters: Math.round(v.distanceFromHousehold ?? 0),
-      proofStatus: v.proofStatus as VisitProofData['proofStatus'],
-      incentiveAmount: v.incentiveAmount,
-      incentiveStatus: v.incentiveStatus as VisitProofData['incentiveStatus'],
-      vitals: {
-        bp: v.bp ?? undefined,
-        pulse: v.pulse ?? undefined,
-        spo2: v.spo2 ?? undefined,
-        temperature: v.temperature ?? undefined,
-        weight: v.weight ?? undefined,
-      },
-    }));
+    return dbVisits.map((v) => {
+      const notes = v.notes || '';
+      const abhaMatch = notes.match(/\[ABDM Verified ID:\s*([^\]]+)\]/);
+      const bypassMatch = notes.match(/\[ABHA Bypass Reason:\s*([^\]]+)\]/);
+      const s3Match = notes.match(/\[Neon S3 Photo:\s*([^\]]+)\]/);
+      const watermarkMatch = notes.match(/\[Live Photo Proof:\s*([^\]]+)\]/);
+
+      return {
+        id: v.id,
+        patientName: v.familyMember.fullName,
+        workerName: v.worker.fullName,
+        workerId: v.worker.workerId,
+        serviceArea: v.worker.serviceArea,
+        serviceType: 'Field Household Visit',
+        date: v.createdAt.toISOString().split('T')[0],
+        time: v.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+        distanceMeters: Math.round(v.distanceFromHousehold ?? 0),
+        proofStatus: v.proofStatus as VisitProofData['proofStatus'],
+        incentiveAmount: v.incentiveAmount,
+        incentiveStatus: v.incentiveStatus as VisitProofData['incentiveStatus'],
+        vitals: {
+          bp: v.bp ?? undefined,
+          pulse: v.pulse ?? undefined,
+          spo2: v.spo2 ?? undefined,
+          temperature: v.temperature ?? undefined,
+          weight: v.weight ?? undefined,
+        },
+        verifiedAbhaId: abhaMatch ? abhaMatch[1] : (v.familyMember.healthId || undefined),
+        abhaBypassReason: bypassMatch ? bypassMatch[1] : undefined,
+        photoUrl: s3Match ? s3Match[1] : undefined,
+        photoWatermark: watermarkMatch ? watermarkMatch[1] : undefined,
+        latitude: v.checkInLatitude,
+        longitude: v.checkInLongitude,
+        notes: v.notes,
+      };
+    });
   } catch (error) {
     console.error('getVisitProofs DB error:', error);
     return [];

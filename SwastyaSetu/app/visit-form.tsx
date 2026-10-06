@@ -255,6 +255,7 @@ export default function VisitForm() {
 
   // 📷 Section 3: Physical Visit Live Camera Proof State (Strictly In-App Only, No Gallery)
   const [capturedPhotoUri, setCapturedPhotoUri] = useState<string | null>(null);
+  const [capturedPhotoBase64, setCapturedPhotoBase64] = useState<string | null>(null);
   const [photoWatermarkText, setPhotoWatermarkText] = useState<string | null>(null);
   const [showLiveCameraModal, setShowLiveCameraModal] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<"back" | "front">("back");
@@ -611,12 +612,16 @@ export default function VisitForm() {
       setIsCapturingPhoto(true);
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       const photo = await liveCameraRef.current.takePictureAsync({
-        quality: 0.7,
+        quality: 0.5,
+        base64: true,
         skipProcessing: false,
       });
       if (photo && photo.uri) {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setCapturedPhotoUri(photo.uri);
+        if (photo.base64) {
+          setCapturedPhotoBase64(`data:image/jpeg;base64,${photo.base64}`);
+        }
         const dateStr = new Date().toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',
@@ -880,6 +885,7 @@ export default function VisitForm() {
         incentiveAmount,
         incentiveStatus: proofVerified ? "eligible" : "pending",
         photoUri: capturedPhotoUri,
+        photoBase64: capturedPhotoBase64,
         photoWatermark: photoWatermarkText,
         abhaVerified: abhaVerified,
         verifiedAbhaId: verifiedAbhaId || expectedAbhaId || undefined,
