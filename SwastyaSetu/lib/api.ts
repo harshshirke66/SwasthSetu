@@ -341,3 +341,56 @@ export async function predictDiseaseFromMl(
     return null;
   }
 }
+
+/* ---------------- Prescription OCR & Medicine Alarms ---------------- */
+
+export interface ExtractedMedicine {
+  id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  timingText: string;
+  foodRelation: 'After Food' | 'Before Food' | 'With Food' | 'Anytime';
+  durationDays: number;
+  scheduledTimes: string[];
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+  notes?: string;
+  isActive?: boolean;
+}
+
+export interface PrescriptionScanResponse {
+  success: boolean;
+  prescriptionId?: string;
+  s3Url: string;
+  doctorName?: string;
+  clinicOrHospital?: string;
+  prescriptionDate?: string;
+  diagnosis?: string;
+  medicines: ExtractedMedicine[];
+  generalAdvice?: string;
+  requiresHumanVerification: boolean;
+  modelUsed?: string;
+}
+
+export async function scanPrescriptionApi(
+  base64Image: string,
+  patientName?: string
+): Promise<PrescriptionScanResponse> {
+  const url = `${API_BASE_URL}/api/prescription/scan`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      base64: base64Image,
+      patientName: patientName || 'Field Patient',
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Server returned ${response.status}: ${errorText}`);
+  }
+
+  return response.json();
+}
+

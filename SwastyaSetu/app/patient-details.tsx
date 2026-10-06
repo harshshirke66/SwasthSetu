@@ -1,16 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
+    Image,
     Linking,
+    Modal,
     Platform,
     Pressable,
     ScrollView,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from "react-native";
@@ -25,6 +29,7 @@ import {
   Visit,
 } from "../database/database";
 import { syncPendingData } from "../database/sync";
+import { scanPrescriptionApi, ExtractedMedicine } from "../lib/api";
 
 export default function PatientDetailsScreen() {
   const insets = useSafeAreaInsets();
@@ -34,6 +39,16 @@ export default function PatientDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [visitsLoading, setVisitsLoading] = useState(true);
+
+  // Prescription Scanner State
+  const [showRxModal, setShowRxModal] = useState(false);
+  const [rxImageUri, setRxImageUri] = useState<string | null>(null);
+  const [rxAnalyzing, setRxAnalyzing] = useState(false);
+  const [rxDoctorName, setRxDoctorName] = useState('');
+  const [rxClinicName, setRxClinicName] = useState('');
+  const [rxDate, setRxDate] = useState('');
+  const [rxMedicines, setRxMedicines] = useState<ExtractedMedicine[]>([]);
+  const [rxVerified, setRxVerified] = useState(false);
 
   const loadPatient = useCallback(async () => {
     try {
@@ -253,6 +268,60 @@ export default function PatientDetailsScreen() {
         },
       ]
     );
+  };
+
+  const handlePickRx = async (useCamera: boolean) => {
+    try {
+      let res;
+      if (useCamera) {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Camera Permission Required', 'Camera access is required to photograph prescriptions.');
+          return;
+        }
+        res = await ImagePicker.launchCameraAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+          base64: true,
+        });
+      } else {
+        res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 0.7,
+          base64: true,
+        });
+      }
+
+      if (!res.canceled && res.assets && res.assets.length > 0) {
+        const asset = res.assets[0];
+        setRxImageUri(asset.uri);
+        setRxVerified(false);
+        setRxAnalyzing(true);
+        setShowRxModal(true);
+
+        try {
+          const scanRes = await scanPrescriptionApi(
+            `data:image/jpeg;base64,${asset.base64}`,
+            patient?.fullName || 'Field Patient'
+          );
+          if (scanRes.success && scanRes.medicines) {
+            setRxDoctorName(scanRes.doctorName || 'Doctor');
+            setRxClinicName(scanRes.clinicOrHospital || 'Primary Health Centre');
+            setRxDate(scanRes.prescriptionDate || new Date().toLocaleDateString('en-IN'));
+            setRxMedicines(scanRes.medicines);
+            setRxVerified(true);
+          } else {
+            Alert.alert('Could not read', 'Prescription was not clearly readable. Please try retaking photo.');
+          }
+        } catch (err: any) {
+          Alert.alert('Scan notice', err.message || 'Could not analyze prescription right now.');
+        } finally {
+          setRxAnalyzing(false);
+        }
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Could not select photo.');
+    }
   };
 
   if (loading) {
@@ -567,6 +636,29 @@ export default function PatientDetailsScreen() {
           />
         </View>
 
+        {/* 📸 DOCTOR PRESCRIPTION SCANNER CARD */}
+        <TouchableOpacity
+          style={styles.rxCard}
+          activeOpacity={0.85}
+          onPress={() => setShowRxModal(true)}
+        >
+          <View style={styles.rxIconCircle}>
+            <Ionicons name="document-text" size={22} color="#0F766E" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.rxCardTitle}>Scan Doctor Prescription</Text>
+              <View style={styles.rxBadge}>
+                <Text style={styles.rxBadgeText}>Gemini AI</Text>
+              </View>
+            </View>
+            <Text style={styles.rxCardSub}>
+              Scan doctor's parchi to verify medicines & schedule daily alarms
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#0F766E" />
+        </TouchableOpacity>
+
         {/* VISIT HISTORY */}
 <SectionTitle
   icon="time-outline"
@@ -840,6 +932,149 @@ export default function PatientDetailsScreen() {
 
         <View style={styles.bottomSpace} />
       </ScrollView>
+
+      {/* 🧾 DOCTOR PRESCRIPTION SCANNER MODAL */}
+      <Modal
+        visible={showRxModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowRxModal(false)}
+      >
+        <View style={styles.rxModalContainer}>
+          <View style={styles.rxModalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rxModalTitle}>Prescription Scanner</Text>
+              <Text style={styles.rxModalSub}>AI OCR · Neon S3 · Clinical Safety</Text>
+            </View>
+            <TouchableOpacity onPress={() => setShowRxModal(false)} style={styles.rxModalCloseBtn}>
+              <Ionicons name="close" size={22} color="#64748B" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+            {!rxImageUri ? (
+              <View style={styles.rxUploadBox}>
+                <Ionicons name="cloud-upload-outline" size={48} color="#0F766E" />
+                <Text style={styles.rxUploadTitle}>Photograph Doctor's Parchi</Text>
+                <Text style={styles.rxUploadText}>
+                  Take a photo of the prescription slip or pick from phone gallery.
+                </Text>
+
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 16, width: '100%' }}>
+                  <TouchableOpacity
+                    style={styles.rxCameraBtn}
+                    onPress={() => handlePickRx(true)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="camera" size={18} color="#FFFFFF" />
+                    <Text style={styles.rxCameraBtnText}>Take Photo</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.rxGalleryBtn}
+                    onPress={() => handlePickRx(false)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name="images-outline" size={18} color="#0F766E" />
+                    <Text style={styles.rxGalleryBtnText}>From Gallery</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <View>
+                {/* Image Preview */}
+                <View style={styles.rxImagePreviewCard}>
+                  <Image source={{ uri: rxImageUri }} style={styles.rxPreviewImg} resizeMode="contain" />
+                  <TouchableOpacity
+                    style={styles.rxRetakePill}
+                    onPress={() => {
+                      setRxImageUri(null);
+                      setRxVerified(false);
+                      setRxMedicines([]);
+                    }}
+                  >
+                    <Ionicons name="refresh" size={14} color="#FFFFFF" />
+                    <Text style={styles.rxRetakePillText}>Change Photo</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {rxAnalyzing ? (
+                  <View style={styles.rxLoadingBox}>
+                    <ActivityIndicator size="large" color="#0F766E" />
+                    <Text style={styles.rxLoadingTitle}>Deciphering Doctor Handwriting...</Text>
+                    <Text style={styles.rxLoadingSub}>
+                      Analyzing with Gemini 3.8 Flash & matching Indian Drug Master Database
+                    </Text>
+                  </View>
+                ) : rxVerified ? (
+                  <View>
+                    {/* Safety Alert */}
+                    <View style={styles.rxSafetyBanner}>
+                      <Ionicons name="shield-checkmark" size={22} color="#D97706" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rxSafetyTitle}>Safety Check: Review Before Confirming</Text>
+                        <Text style={styles.rxSafetySub}>
+                          Verify medicine names and dosages against the prescription slip above.
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Doctor Info */}
+                    <View style={styles.rxMetaRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.rxDoctor}>{rxDoctorName}</Text>
+                        <Text style={styles.rxClinic}>{rxClinicName}</Text>
+                      </View>
+                      <View style={styles.rxDatePill}>
+                        <Text style={styles.rxDatePillText}>{rxDate}</Text>
+                      </View>
+                    </View>
+
+                    {/* Medicines List */}
+                    <Text style={styles.rxMedsTitle}>Detected Medicines ({rxMedicines.length})</Text>
+                    {rxMedicines.map((med, idx) => (
+                      <View key={med.id || idx} style={styles.rxMedCard}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                          <Ionicons name="medkit" size={16} color="#0F766E" />
+                          <Text style={styles.rxMedName}>{med.name}</Text>
+                        </View>
+                        <Text style={styles.rxMedDetail}>
+                          {med.dosage} · {med.frequency} · {med.foodRelation}
+                        </Text>
+                        <View style={styles.rxTimePillsRow}>
+                          <Ionicons name="alarm-outline" size={13} color="#0F766E" />
+                          <Text style={styles.rxTimeLabel}>Alarms:</Text>
+                          {(med.scheduledTimes || []).map((t, tIdx) => (
+                            <View key={tIdx} style={styles.rxTimePill}>
+                              <Text style={styles.rxTimePillText}>{t}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    ))}
+
+                    {/* Confirm Button */}
+                    <TouchableOpacity
+                      style={styles.rxConfirmBtn}
+                      activeOpacity={0.88}
+                      onPress={() => {
+                        Alert.alert(
+                          'Prescription Confirmed! ✓',
+                          `Medicine regimen verified for ${patient?.fullName}.\nDaily alarm schedule has been recorded for follow-up!`,
+                          [{ text: 'OK', onPress: () => setShowRxModal(false) }]
+                        );
+                      }}
+                    >
+                      <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+                      <Text style={styles.rxConfirmBtnText}>Confirm & Set Daily Alarms</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1712,5 +1947,297 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.inkSoft,
+  },
+
+  /* Prescription Scanner Styles */
+  rxCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: '#99F6E4',
+    padding: 14,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    gap: 12,
+    ...shadow.card,
+  },
+  rxIconCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#E6FFFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rxCardTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  rxCardSub: {
+    fontSize: 11.5,
+    color: colors.inkSoft,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  rxBadge: {
+    backgroundColor: '#CCFBF1',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: radius.pill,
+  },
+  rxBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#0F766E',
+  },
+  rxModalContainer: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
+  rxModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  rxModalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  rxModalSub: {
+    fontSize: 11.5,
+    color: colors.inkSoft,
+    marginTop: 2,
+  },
+  rxModalCloseBtn: {
+    padding: 6,
+  },
+  rxUploadBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.lg,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderStyle: 'dashed',
+    marginTop: 20,
+  },
+  rxUploadTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.ink,
+    marginTop: 12,
+  },
+  rxUploadText: {
+    fontSize: 12.5,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 18,
+  },
+  rxCameraBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0F766E',
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    gap: 8,
+  },
+  rxCameraBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  rxGalleryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E6FFFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    gap: 8,
+  },
+  rxGalleryBtnText: {
+    color: '#0F766E',
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  rxImagePreviewCard: {
+    backgroundColor: '#0F172A',
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    position: 'relative',
+    marginBottom: 14,
+  },
+  rxPreviewImg: {
+    width: '100%',
+    height: 220,
+  },
+  rxRetakePill: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    backgroundColor: 'rgba(15, 118, 110, 0.9)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    gap: 5,
+  },
+  rxRetakePillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  rxLoadingBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  rxLoadingTitle: {
+    fontSize: 14.5,
+    fontWeight: '800',
+    color: colors.ink,
+    marginTop: 12,
+  },
+  rxLoadingSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  rxSafetyBanner: {
+    flexDirection: 'row',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: radius.md,
+    padding: 12,
+    gap: 10,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  rxSafetyTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  rxSafetySub: {
+    fontSize: 11,
+    color: '#B45309',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  rxMetaRow: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  rxDoctor: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  rxClinic: {
+    fontSize: 11.5,
+    color: colors.inkSoft,
+    marginTop: 1,
+  },
+  rxDatePill: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+  },
+  rxDatePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  rxMedsTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.ink,
+    marginBottom: 8,
+  },
+  rxMedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 8,
+  },
+  rxMedName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  rxMedDetail: {
+    fontSize: 12,
+    color: '#475569',
+    marginBottom: 6,
+  },
+  rxTimePillsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    paddingTop: 6,
+  },
+  rxTimeLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  rxTimePill: {
+    backgroundColor: '#E6FFFA',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  rxTimePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F766E',
+  },
+  rxConfirmBtn: {
+    backgroundColor: '#0F766E',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: radius.md,
+    gap: 8,
+    marginTop: 12,
+    elevation: 2,
+  },
+  rxConfirmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
 });

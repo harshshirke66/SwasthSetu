@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { uploadBase64ImageToS3 } from '@/lib/s3';
+import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -273,8 +274,30 @@ export async function POST(request: Request) {
       })
     );
 
+    // Save to Neon PostgreSQL for audit history
+    let prescriptionId = '';
+    try {
+      const record = await prisma.prescription.create({
+        data: {
+          patientName: patientName || 'Citizen',
+          doctorName: parsedResult.doctorName || 'Doctor',
+          clinicName: parsedResult.clinicOrHospital || null,
+          prescriptionDate: parsedResult.prescriptionDate || null,
+          diagnosis: parsedResult.diagnosis || null,
+          s3ImageUrl: s3Url || null,
+          medicines: sanitizedMedicines as any,
+          verified: false,
+          notes: parsedResult.generalAdvice || null,
+        },
+      });
+      prescriptionId = record.id;
+    } catch (dbErr) {
+      console.warn('Prescription database save notice:', dbErr);
+    }
+
     return NextResponse.json({
       success: true,
+      prescriptionId,
       s3Url,
       doctorName: parsedResult.doctorName || 'Doctor',
       clinicOrHospital: parsedResult.clinicOrHospital,
@@ -294,3 +317,44 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export async function GET() {
+  try {
+    const list = await prisma.prescription.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 30,
+    });
+    return NextResponse.json({ success: true, prescriptions: list });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error.message || 'Could not fetch prescriptions.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, verified, medicines } = body;
+    if (!id) {
+      return NextResponse.json({ success: false, error: 'ID is required.' }, { status: 400 });
+    }
+
+    const updated = await prisma.prescription.update({
+      where: { id },
+      data: {
+        verified: verified ?? true,
+        ...(medicines ? { medicines } : {}),
+      },
+    });
+
+    return NextResponse.json({ success: true, prescription: updated });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error.message || 'Failed to update prescription.' },
+      { status: 500 }
+    );
+  }
+}
+

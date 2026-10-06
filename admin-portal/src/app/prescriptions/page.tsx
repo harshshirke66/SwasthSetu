@@ -94,6 +94,7 @@ export default function PrescriptionScannerPage() {
       const data = await res.json();
       if (data.success) {
         setS3Url(data.s3Url);
+        if (data.prescriptionId) setPrescriptionId(data.prescriptionId);
         setDoctorName(data.doctorName || 'Dr. V. Sharma');
         setClinicName(data.clinicOrHospital || 'Primary Health Centre (PHC)');
         setRxDate(data.prescriptionDate || new Date().toLocaleDateString('en-IN'));
@@ -122,6 +123,8 @@ export default function PrescriptionScannerPage() {
     setMedicines(medicines.filter((_, i) => i !== index));
   };
 
+  const [prescriptionId, setPrescriptionId] = useState<string>('');
+
   const addMedicine = () => {
     const newMed: MedicineItem = {
       id: `manual-${Date.now()}`,
@@ -138,11 +141,22 @@ export default function PrescriptionScannerPage() {
     setMedicines([...medicines, newMed]);
   };
 
-  const handleConfirmAlarms = () => {
+  const handleConfirmAlarms = async () => {
     const valid = medicines.filter((m) => m.name.trim().length > 0);
     if (valid.length === 0) {
       alert('Please have at least one valid medicine.');
       return;
+    }
+    if (prescriptionId) {
+      try {
+        await fetch('/api/prescription/scan', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: prescriptionId, verified: true, medicines: valid }),
+        });
+      } catch (e) {
+        console.warn('Could not update prescription verified status:', e);
+      }
     }
     setConfirmed(true);
   };
