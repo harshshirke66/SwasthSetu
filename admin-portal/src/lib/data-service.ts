@@ -70,11 +70,13 @@ export type VisitProofData = {
 export type SurveillancePoint = {
   id: string;
   patientName: string;
+  patientPhone?: string;
   age: string;
   gender: string;
   locality: string;
   workerName: string;
   workerId: string;
+  workerPhone?: string;
   latitude: number;
   longitude: number;
   riskLevel: 'CRITICAL' | 'MODERATE' | 'NORMAL';
@@ -754,11 +756,13 @@ export async function getSurveillanceCases(): Promise<SurveillancePoint[]> {
       points.push({
         id: v.id,
         patientName: v.familyMember?.fullName || 'Citizen Patient',
+        patientPhone: v.familyMember?.phone || v.familyMember?.user?.phone || undefined,
         age: v.familyMember?.age || 'N/A',
         gender: v.familyMember?.gender || 'N/A',
         locality,
         workerName: v.worker?.fullName || 'ASHA Worker',
         workerId: v.worker?.workerId || 'N/A',
+        workerPhone: v.worker?.phone || undefined,
         latitude: lat,
         longitude: lng,
         riskLevel,

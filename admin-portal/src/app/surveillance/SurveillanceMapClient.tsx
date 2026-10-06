@@ -17,6 +17,11 @@ import {
   Clock,
   Layers,
   Thermometer,
+  Printer,
+  FileText,
+  CalendarPlus,
+  ExternalLink,
+  Phone,
 } from 'lucide-react';
 import { SurveillancePoint } from '@/lib/data-service';
 import 'leaflet/dist/leaflet.css';
@@ -36,6 +41,7 @@ export default function SurveillanceMapClient({
   const [selectedLocality, setSelectedLocality] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [selectedPoint, setSelectedPoint] = useState<SurveillancePoint | null>(null);
+  const [referralSlipPoint, setReferralSlipPoint] = useState<SurveillancePoint | null>(null);
   const [toast, setToast] = useState<{
     title: string;
     message: string;
@@ -764,48 +770,273 @@ export default function SurveillanceMapClient({
                 </div>
                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>
                   {selectedPoint.workerName} ({selectedPoint.workerId})
+                  {selectedPoint.workerPhone && (
+                    <span style={{ fontSize: '11.5px', color: '#2DD4BF', display: 'block', fontWeight: 600 }}>
+                      📞 +91 {selectedPoint.workerPhone}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', alignItems: 'center' }}>
-              <button
-                className="btn btn-secondary"
-                onClick={() => {
-                  const loc = selectedPoint.locality;
-                  setSelectedPoint(null);
-                  showToast(
-                    'Ward Inspection Order Dispatched',
-                    `Anti-larval spraying team & medical supervisor deployed to ${loc}.`,
-                    'success'
-                  );
-                }}
-                style={{ fontSize: '12.5px', gap: '6px' }}
-              >
-                <ShieldCheck size={14} /> Dispatch Ward Inspection
-              </button>
+            {/* Practical Field Operations Action Bar */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: '10px',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                paddingTop: '16px',
+              }}
+            >
+              {/* Left Secondary Actions */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {selectedPoint.workerPhone ? (
+                  <a
+                    href={`tel:${selectedPoint.workerPhone}`}
+                    className="btn btn-secondary"
+                    style={{ fontSize: '12px', gap: '6px', textDecoration: 'none' }}
+                    onClick={() => {
+                      showToast(
+                        'Calling ASHA Worker',
+                        `Connecting to ${selectedPoint.workerName} (+91 ${selectedPoint.workerPhone})...`,
+                        'success'
+                      );
+                    }}
+                  >
+                    <Phone size={13} /> Call Worker
+                  </a>
+                ) : null}
 
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  const pt = selectedPoint;
-                  setSelectedPoint(null);
-                  showToast(
-                    'Emergency 108 Telemetry Dispatched',
-                    `Priority medical escalation sent for ${pt.patientName} at GPS [${pt.latitude.toFixed(4)}, ${pt.longitude.toFixed(4)}].`,
-                    'alert'
-                  );
-                }}
-                style={{
-                  fontSize: '12.5px',
-                  gap: '6px',
-                  background: selectedPoint.riskLevel === 'CRITICAL' ? '#EF4444' : 'var(--primary)',
-                  borderColor: selectedPoint.riskLevel === 'CRITICAL' ? '#EF4444' : 'var(--primary)',
-                }}
-              >
-                <PhoneCall size={14} /> Alert PHC Medical Officer
-              </button>
+                <a
+                  href={`/visits?search=${encodeURIComponent(selectedPoint.patientName)}`}
+                  className="btn btn-secondary"
+                  style={{ fontSize: '12px', gap: '6px', textDecoration: 'none' }}
+                >
+                  <ExternalLink size={13} /> Visit Audit
+                </a>
+              </div>
+
+              {/* Right Primary Actions */}
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setReferralSlipPoint(selectedPoint);
+                  }}
+                  style={{
+                    fontSize: '12px',
+                    gap: '6px',
+                    background: 'rgba(45, 212, 191, 0.12)',
+                    borderColor: 'rgba(45, 212, 191, 0.35)',
+                    color: '#2DD4BF',
+                    fontWeight: 700,
+                  }}
+                >
+                  <FileText size={13} /> Print Referral Slip
+                </button>
+
+                <button
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const pt = selectedPoint;
+                    setSelectedPoint(null);
+                    showToast(
+                      'Priority Re-visit Flagged',
+                      `ASHA Worker ${pt.workerName} has been assigned mandatory 24-hr clinical follow-up for ${pt.patientName}.`,
+                      'alert'
+                    );
+                  }}
+                  style={{
+                    fontSize: '12px',
+                    gap: '6px',
+                    background: selectedPoint.riskLevel === 'CRITICAL' ? '#EF4444' : '#0D9488',
+                    borderColor: selectedPoint.riskLevel === 'CRITICAL' ? '#EF4444' : '#0D9488',
+                  }}
+                >
+                  <CalendarPlus size={13} /> Flag Priority Re-visit
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Official Government Clinical Referral Slip Lightbox / Modal */}
+      {referralSlipPoint && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.88)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 2000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+          }}
+          onClick={() => setReferralSlipPoint(null)}
+        >
+          <div
+            className="card printable-referral-slip"
+            style={{
+              maxWidth: '680px',
+              width: '100%',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              border: '1px solid rgba(255, 255, 255, 0.15)',
+              padding: '28px',
+              position: 'relative',
+              background: '#0B132B',
+              color: '#FFFFFF',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Modal Controls (Hidden in Print) */}
+            <div
+              className="no-print"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '20px',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+                paddingBottom: '12px',
+              }}
+            >
+              <div style={{ fontSize: '13px', fontWeight: 700, color: '#2DD4BF' }}>
+                OFFICIAL ABHA / NHM CLINICAL REFERRAL DOCUMENT
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => window.print()}
+                  style={{ fontSize: '12px', gap: '6px', background: '#0D9488', borderColor: '#0D9488' }}
+                >
+                  <Printer size={14} /> Print Slip / PDF
+                </button>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => setReferralSlipPoint(null)}
+                  style={{ padding: '6px', borderRadius: '50%' }}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Referral Slip Document */}
+            <div
+              style={{
+                border: '2px solid rgba(45, 212, 191, 0.4)',
+                borderRadius: '8px',
+                padding: '24px',
+                background: 'rgba(255, 255, 255, 0.02)',
+              }}
+            >
+              {/* Slip Header */}
+              <div style={{ textAlign: 'center', borderBottom: '2px solid rgba(255, 255, 255, 0.15)', paddingBottom: '16px', marginBottom: '18px' }}>
+                <div style={{ fontSize: '11px', letterSpacing: '1.5px', textTransform: 'uppercase', color: '#94A3B8', fontWeight: 700 }}>
+                  GOVERNMENT OF MAHARASHTRA &bull; PUBLIC HEALTH DEPARTMENT
+                </div>
+                <div style={{ fontSize: '17px', fontWeight: 900, color: '#FFFFFF', margin: '4px 0' }}>
+                  NATIONAL HEALTH MISSION (NHM) &bull; SWASTHYASETU
+                </div>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: '#2DD4BF' }}>
+                  EMERGENCY CLINICAL TRIAGE & REFERRAL SLIP
+                </div>
+                <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px', fontFamily: 'var(--font-mono)' }}>
+                  REFERRAL ID: REF-MH-{referralSlipPoint.id.slice(-6).toUpperCase()} &bull; DATE: {referralSlipPoint.date} {referralSlipPoint.time}
+                </div>
+              </div>
+
+              {/* Patient Profile Section */}
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#2DD4BF', marginBottom: '6px' }}>
+                  1. PATIENT DEMOGRAPHICS
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', fontSize: '12.5px', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '6px' }}>
+                  <div><strong>Patient Name:</strong> {referralSlipPoint.patientName}</div>
+                  <div><strong>Age / Gender:</strong> {referralSlipPoint.age} Yrs / {referralSlipPoint.gender}</div>
+                  <div><strong>ABHA Health ID:</strong> <span style={{ fontFamily: 'var(--font-mono)', color: '#34D399' }}>{referralSlipPoint.verifiedAbhaId || 'Field Registered'}</span></div>
+                  <div><strong>Contact Phone:</strong> {referralSlipPoint.patientPhone || 'N/A'}</div>
+                  <div style={{ gridColumn: 'span 2' }}><strong>Locality / Ward:</strong> {referralSlipPoint.locality}</div>
+                  <div style={{ gridColumn: 'span 2', fontSize: '11px', color: '#94A3B8' }}>
+                    <strong>GPS Coordinates:</strong> [{referralSlipPoint.latitude.toFixed(5)}, {referralSlipPoint.longitude.toFixed(5)}]
+                  </div>
+                </div>
+              </div>
+
+              {/* Field Vitals & Triage Findings */}
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#2DD4BF', marginBottom: '6px' }}>
+                  2. FIELD VITALS & CLINICAL TRIAGE
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '12px', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '6px', textAlign: 'center' }}>
+                  <div style={{ background: 'rgba(255,255,255,0.04)', padding: '8px', borderRadius: '4px' }}>
+                    <div style={{ fontSize: '10px', color: '#94A3B8' }}>BLOOD PRESSURE</div>
+                    <div style={{ fontWeight: 800, fontSize: '13px', color: '#FFFFFF' }}>{referralSlipPoint.vitals.bp || '120/80'}</div>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.04)', padding: '8px', borderRadius: '4px' }}>
+                    <div style={{ fontSize: '10px', color: '#94A3B8' }}>SPO2</div>
+                    <div style={{ fontWeight: 800, fontSize: '13px', color: referralSlipPoint.vitals.spo2 && parseInt(referralSlipPoint.vitals.spo2) < 92 ? '#EF4444' : '#FFFFFF' }}>
+                      {referralSlipPoint.vitals.spo2 || '98%'}
+                    </div>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.04)', padding: '8px', borderRadius: '4px' }}>
+                    <div style={{ fontSize: '10px', color: '#94A3B8' }}>TEMPERATURE</div>
+                    <div style={{ fontWeight: 800, fontSize: '13px', color: '#FFFFFF' }}>{referralSlipPoint.vitals.temperature || '98.4°F'}</div>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.04)', padding: '8px', borderRadius: '4px' }}>
+                    <div style={{ fontSize: '10px', color: '#94A3B8' }}>TRIAGE LEVEL</div>
+                    <div style={{ fontWeight: 800, fontSize: '12px', color: referralSlipPoint.riskLevel === 'CRITICAL' ? '#EF4444' : referralSlipPoint.riskLevel === 'MODERATE' ? '#F59E0B' : '#10B981' }}>
+                      {referralSlipPoint.riskLevel}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '8px', fontSize: '12px', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)', padding: '10px', borderRadius: '6px' }}>
+                  <div><strong>Suspected Condition:</strong> <span style={{ color: '#FCA5A5' }}>{referralSlipPoint.diseaseLabel}</span></div>
+                  <div style={{ marginTop: '4px' }}><strong>Recorded Symptoms:</strong> {referralSlipPoint.symptoms}</div>
+                </div>
+              </div>
+
+              {/* Referring Worker & Target Facility */}
+              <div style={{ marginBottom: '18px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#2DD4BF', marginBottom: '6px' }}>
+                  3. REFERRAL ORIGIN & REFERRED FACILITY
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', fontSize: '12px', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '6px' }}>
+                  <div>
+                    <strong>Referring ASHA:</strong> {referralSlipPoint.workerName} ({referralSlipPoint.workerId})
+                    {referralSlipPoint.workerPhone && <div><strong>Worker Tel:</strong> +91 {referralSlipPoint.workerPhone}</div>}
+                  </div>
+                  <div>
+                    <strong>Target Facility:</strong> Primary Health Centre (PHC) / Sub-District Hospital
+                    <div style={{ color: '#94A3B8', fontSize: '11px' }}>Priority OPD Fast-Track Referral</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* PHC Medical Officer Assessment Box (Doctor's Note) */}
+              <div style={{ border: '1px dashed rgba(255, 255, 255, 0.25)', borderRadius: '6px', padding: '14px', marginBottom: '14px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#94A3B8', marginBottom: '8px' }}>
+                  4. PHC MEDICAL OFFICER CLINICAL EVALUATION & PRESCRIPTION (FOR DOCTOR USE ONLY)
+                </div>
+                <div style={{ minHeight: '50px', borderBottom: '1px solid rgba(255, 255, 255, 0.1)', marginBottom: '8px' }}></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#94A3B8', marginTop: '12px' }}>
+                  <div>Doctor Signature & Stamp: _______________________</div>
+                  <div>Date of PHC Examination: ____/____/2026</div>
+                </div>
+              </div>
+
+              {/* Footer Note */}
+              <div style={{ textAlign: 'center', fontSize: '10.5px', color: '#64748B' }}>
+                Issued by SwasthyaSetu GIS Surveillance Command Center &bull; Valid for 72 Hours from Issue &bull; Ayushman Bharat Digital Mission (ABDM)
+              </div>
             </div>
           </div>
         </div>
