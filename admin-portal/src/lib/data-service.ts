@@ -97,6 +97,17 @@ export type SurveillancePoint = {
   distanceMeters?: number;
 };
 
+export type WorkerPaymentData = {
+  id: string;
+  workerId: string;
+  workerName: string;
+  amount: number;
+  status: string;
+  transactionReference: string | null;
+  paidAt: string | null;
+  createdAt: string;
+};
+
 export type FamilyMemberItem = {
   id: string;
   fullName: string;
@@ -882,6 +893,29 @@ export async function getSurveillanceCases(): Promise<SurveillancePoint[]> {
     return points;
   } catch (error) {
     console.error('getSurveillanceCases DB error:', error);
+    return [];
+  }
+}
+
+export async function getWorkerPayments(): Promise<WorkerPaymentData[]> {
+  try {
+    const payments = await prisma.workerPayment.findMany({
+      include: { worker: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return payments.map((p) => ({
+      id: p.id,
+      workerId: p.worker.workerId,
+      workerName: p.worker.fullName,
+      amount: p.amount,
+      status: p.status,
+      transactionReference: p.transactionReference,
+      paidAt: p.paidAt ? p.paidAt.toISOString() : null,
+      createdAt: p.createdAt.toISOString(),
+    }));
+  } catch (error) {
+    console.error('getWorkerPayments DB error:', error);
     return [];
   }
 }

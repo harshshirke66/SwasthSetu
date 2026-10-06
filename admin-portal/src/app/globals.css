@@ -1559,4 +1559,24 @@ html, body {
   color: #2DD4BF !important;
 }
 
+@media print {
+  .no-print,
+  .sidebar,
+  .header,
+  .admin-layout-header,
+  nav,
+  aside,
+  button {
+    display: none !important;
+  }
+  body,
+  html,
+  .main-content {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
 
