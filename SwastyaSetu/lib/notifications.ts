@@ -94,7 +94,7 @@ export async function triggerHighRiskAlertNotification(
     await requestWorkerNotificationPermissions();
     return await Notifications.scheduleNotificationAsync({
       content: {
-        title: '🚨 उच्च जोखिम मरीज चेतावनी (High Risk Alert)',
+        title: 'उच्च जोखिम मरीज चेतावनी (High Risk Alert)',
         body: `मरीज ${patientName}: ${reason}। कृपया तुरंत PHC चिकित्सा अधिकारी को सूचित करें।`,
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.MAX,
@@ -127,7 +127,7 @@ export async function scheduleDailySyncReminder(
     return await Notifications.scheduleNotificationAsync({
       identifier: 'daily_worker_sync_reminder',
       content: {
-        title: '📋 दैनिक डेटा सिंक रिमाइंडर',
+        title: 'दैनिक डेटा सिंक रिमाइंडर',
         body: 'आज के स्वास्थ्य सर्वेक्षण और विजिट रिकॉर्ड को पोर्टल पर अपलोड करना न भूलें।',
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.HIGH,
@@ -156,7 +156,7 @@ export async function testWorkerNotification(): Promise<boolean> {
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: '🔔 SwasthyaSetu कार्यकर्ता अलर्ट सक्रिय!',
+        title: 'SwasthyaSetu कार्यकर्ता अलर्ट सक्रिय',
         body: 'उच्च जोखिम मरीज सूचनाएं और आपातकालीन अलर्ट आपके फोन पर चालू हैं।',
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.MAX,

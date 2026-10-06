@@ -243,7 +243,7 @@ export default function DashboardScreen() {
     const ok = await testWorkerNotification();
     if (ok) {
       Alert.alert(
-        'Worker Alert Dispatched 🔔',
+        'Worker Alert Dispatched',
         'High-priority push alert will ring with sound & vibration on your phone in 2 seconds!'
       );
     } else {
@@ -698,7 +698,7 @@ export default function DashboardScreen() {
               onPress={handleTestNotification}
             >
               <Ionicons name="notifications-outline" size={16} color="#0D9488" />
-              <Text style={styles.btnTestNotifText}>Test Push Alerts 🔔</Text>
+              <Text style={styles.btnTestNotifText}>Test Push Alerts</Text>
             </TouchableOpacity>
 
             <TouchableOpacity

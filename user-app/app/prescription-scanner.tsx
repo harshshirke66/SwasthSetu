@@ -173,7 +173,7 @@ export default function PrescriptionScannerScreen() {
       await saveMedicineReminders(valid);
       await loadAlarms();
       Alert.alert(
-        'Alarms Scheduled! 🔔',
+        'Alarms Scheduled',
         `Successfully verified ${valid.length} medicines.\nDaily reminder notifications have been set!`,
         [
           {
@@ -215,7 +215,7 @@ export default function PrescriptionScannerScreen() {
     const ok = await testPushNotification();
     if (ok) {
       Alert.alert(
-        'Notification Dispatched 🔔',
+        'Notification Dispatched',
         'A test medicine alarm notification will ring on your phone in 2 seconds!'
       );
     } else {
@@ -475,7 +475,7 @@ export default function PrescriptionScannerScreen() {
                   activeOpacity={0.88}
                 >
                   <Ionicons name="notifications-circle" size={24} color="#FFFFFF" />
-                  <Text style={styles.btnConfirmAlarmsText}>🔔 Confirm & Set Daily Alarms</Text>
+                  <Text style={styles.btnConfirmAlarmsText}>Confirm & Set Daily Alarms</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -499,7 +499,7 @@ export default function PrescriptionScannerScreen() {
                   <Ionicons name="notifications" size={18} color="#0D9488" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.notificationBannerTitle}>🔔 Push Alarms Active</Text>
+                  <Text style={styles.notificationBannerTitle}>Push Alarms Active</Text>
                   <Text style={styles.notificationBannerSub}>
                     Daily repeating reminders with sound & vibration
                   </Text>

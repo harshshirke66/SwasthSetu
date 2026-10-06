@@ -578,7 +578,7 @@ export async function saveMedicineReminders(
     if (newReminders.length > 0) {
       const names = newReminders.slice(0, 2).map(m => m.name).join(', ');
       await triggerInstantNotification(
-        '🔔 दवाई अलार्म सक्रिय!',
+        'दवाई अलार्म सक्रिय',
         `${names}${newReminders.length > 2 ? ` +${newReminders.length - 2} अन्य` : ''} के लिए दैनिक रिमाइंडर सेट कर दिए गए हैं।`,
         { type: 'medicines_scheduled', count: newReminders.length }
       );
@@ -625,14 +625,14 @@ export async function toggleMedicineReminder(id: string): Promise<boolean> {
       if (targetMed.isActive) {
         await scheduleMedicineReminders(targetMed);
         await triggerInstantNotification(
-          '🔔 अलार्म चालू किया गया',
+          'दवाई अलार्म चालू किया गया',
           `${targetMed.name} के लिए दैनिक दवाई अलर्ट सक्रिय हैं।`,
           { type: 'medicine_enabled', medicineId: targetMed.id }
         );
       } else {
         await cancelMedicineReminders(targetMed.id);
         await triggerInstantNotification(
-          '🔕 अलार्म बंद किया गया',
+          'दवाई अलार्म बंद किया गया',
           `${targetMed.name} के रिमाइंडर को बंद कर दिया गया है।`,
           { type: 'medicine_disabled', medicineId: targetMed.id }
         );

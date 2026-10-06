@@ -134,7 +134,7 @@ export async function scheduleMedicineReminders(medicine: {
       const id = await Notifications.scheduleNotificationAsync({
         identifier,
         content: {
-          title: `💊 दवाई का समय: ${medicine.name}`,
+          title: `दवाई का समय: ${medicine.name}`,
           body: `खुराक: ${medicine.dosage || '1 खुराक'}${medicine.instructions ? ` · ${medicine.instructions}` : ''}। कृपया समय पर लें।`,
           sound: 'default',
           priority: Notifications.AndroidNotificationPriority.HIGH,
@@ -220,7 +220,7 @@ export async function testPushNotification(): Promise<boolean> {
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: '🔔 SwasthyaSetu नोटिफिकेशन सक्रिय!',
+        title: 'SwasthyaSetu नोटिफिकेशन सक्रिय',
         body: 'दवाई अलार्म और स्वास्थ्य अलर्ट चालू हैं। आपकी सूचनाएं समय पर प्राप्त होंगी।',
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.HIGH,
