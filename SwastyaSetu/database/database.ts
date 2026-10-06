@@ -337,6 +337,19 @@ export async function updatePatientHighRisk(
   });
 }
 
+export async function updatePatientPhone(
+  patientId: number,
+  phone: string
+): Promise<boolean> {
+  return withDb(async (database) => {
+    await database.runAsync(
+      `UPDATE patients SET phone = ?, synced = 0 WHERE id = ?`,
+      [phone, patientId]
+    );
+    return true;
+  });
+}
+
 export async function addVisit(visit: {
   patientId: number;
   temperature: string;

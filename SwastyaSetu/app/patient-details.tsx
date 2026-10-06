@@ -227,6 +227,7 @@ export default function PatientDetailsScreen() {
         appointmentId: appointmentId ? String(appointmentId) : undefined,
         lat: patient.latitude != null ? String(patient.latitude) : undefined,
         lng: patient.longitude != null ? String(patient.longitude) : undefined,
+        phone: patient.phone || undefined,
       },
     });
   };

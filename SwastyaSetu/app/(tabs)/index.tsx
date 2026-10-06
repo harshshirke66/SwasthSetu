@@ -52,6 +52,7 @@ type CaseItem = {
   gender?: string;
   latitude?: number | null;
   longitude?: number | null;
+  phone?: string;
 };
 
 export default function DashboardScreen() {
@@ -148,6 +149,7 @@ export default function DashboardScreen() {
             gender: patGender,
             latitude: patLat,
             longitude: patLng,
+            phone: matchedPatient?.phone || appt.patient?.phone || undefined,
           });
         }
       } else if (localPatients && localPatients.length > 0) {
@@ -168,6 +170,7 @@ export default function DashboardScreen() {
             gender: p.gender || 'Male',
             latitude: p.latitude ?? null,
             longitude: p.longitude ?? null,
+            phone: p.phone || undefined,
           });
         }
       }
@@ -531,6 +534,7 @@ export default function DashboardScreen() {
                           appointmentId: c.appointmentId || undefined,
                           lat: c.latitude != null ? String(c.latitude) : undefined,
                           lng: c.longitude != null ? String(c.longitude) : undefined,
+                          phone: (c as any).phone || undefined,
                         },
                       });
                     }}

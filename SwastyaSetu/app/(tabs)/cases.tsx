@@ -441,6 +441,7 @@ export default function CasesScreen() {
         healthId: patient.healthId || undefined,
         lat: (patient.latitude ?? appointment.householdLatitude) != null ? String(patient.latitude ?? appointment.householdLatitude) : undefined,
         lng: (patient.longitude ?? appointment.householdLongitude) != null ? String(patient.longitude ?? appointment.householdLongitude) : undefined,
+        phone: patient.phone || appointment.patient?.phone || undefined,
       },
     });
   };

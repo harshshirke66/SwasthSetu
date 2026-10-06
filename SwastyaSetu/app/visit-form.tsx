@@ -26,6 +26,7 @@ import {
 import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import VoiceAssistantModal from "../components/VoiceAssistantModal";
 import { colors, radius, shadow, spacing } from "../constants/theme";
 import {
@@ -36,6 +37,7 @@ import {
   getPatients,
   Patient,
   updatePatientHighRisk,
+  updatePatientPhone,
 } from "../database/database";
 import { syncPendingData } from "../database/sync";
 import { predictHealthRisk } from "../ml/healthRiskModel";
@@ -105,9 +107,72 @@ const parseScannedAbhaQr = (rawStr: string): { name: string; abhaNumber: string;
   };
 };
 
+/**
+ * Generates an official, polite Hindi SMS Health Advisory Receipt for the citizen
+ */
+export const buildHealthReceiptText = (options: {
+  citizenName: string;
+  workerName: string;
+  bp?: string;
+  spo2?: string;
+  pulse?: string;
+  temperature?: string;
+  weight?: string;
+  symptoms?: string;
+  followUpDays?: number;
+}): string => {
+  const { citizenName, workerName, bp, spo2, pulse, temperature, weight, symptoms, followUpDays } = options;
+
+  let text = `नमस्ते ${citizenName || "नागरिक"} जी,\nSwasthyaSetu ASHA कार्यकर्ता ${workerName || ""} द्वारा आपका स्वास्थ्य परीक्षण पूरा हुआ।\n\n📋 स्वास्थ्य जाँच विवरण (Vitals):`;
+
+  if (bp) {
+    const bpParts = bp.split("/").map((x) => parseInt(x.trim(), 10));
+    let bpStatus = "";
+    if (bpParts.length === 2 && !isNaN(bpParts[0]) && !isNaN(bpParts[1])) {
+      if (bpParts[0] >= 140 || bpParts[1] >= 90) {
+        bpStatus = " (High/उच्च)";
+      } else if (bpParts[0] < 90 || bpParts[1] < 60) {
+        bpStatus = " (Low/कम)";
+      } else {
+        bpStatus = " (Normal/सामान्य)";
+      }
+    }
+    text += `\n• BP: ${bp} mmHg${bpStatus}`;
+  }
+
+  if (spo2) {
+    const numSpo2 = parseInt(spo2.trim(), 10);
+    const spo2Status = !isNaN(numSpo2) && numSpo2 < 95 ? " (Low/सावधानी)" : " (Normal/सामान्य)";
+    text += `\n• SpO2: ${spo2}%${spo2Status}`;
+  }
+
+  if (pulse) {
+    text += `\n• Pulse: ${pulse} bpm`;
+  }
+
+  if (temperature) {
+    text += `\n• Temp: ${temperature}°F`;
+  }
+
+  if (weight) {
+    text += `\n• Weight: ${weight} kg`;
+  }
+
+  if (symptoms) {
+    text += `\n• लक्षण: ${symptoms}`;
+  }
+
+  if (followUpDays) {
+    text += `\n\n📅 अगली जाँच: ${followUpDays} दिन बाद।`;
+  }
+
+  text += `\n\nस्वस्थ रहें, सुरक्षित रहें।\n- राष्ट्रीय स्वास्थ्य मिशन (NHM) · SwasthyaSetu`;
+  return text;
+};
+
 export default function VisitForm() {
   const insets = useSafeAreaInsets();
-  const { id, name, age, gender, location, shortCode, appointmentId, lat, lng, healthId } = useLocalSearchParams<{
+  const { id, name, age, gender, location, shortCode, appointmentId, lat, lng, healthId, phone } = useLocalSearchParams<{
     id?: string;
     name?: string;
     age?: string;
@@ -118,7 +183,13 @@ export default function VisitForm() {
     lat?: string;
     lng?: string;
     healthId?: string;
+    phone?: string;
   }>();
+
+  const [citizenPhone, setCitizenPhone] = useState<string>(phone || "");
+  const [workerName, setWorkerName] = useState<string>("ASHA Worker");
+  const [showReceiptModal, setShowReceiptModal] = useState<boolean>(false);
+  const [receiptMessage, setReceiptMessage] = useState<string>("");
 
   const [patientDetails, setPatientDetails] = useState<{
     fullName: string;
@@ -423,6 +494,17 @@ export default function VisitForm() {
       setCheckInTime(startedAt);
 
       try {
+        // Load logged-in ASHA worker details for receipt personalization
+        try {
+          const rawWorker = await AsyncStorage.getItem("current_worker");
+          if (rawWorker) {
+            const parsedWorker = JSON.parse(rawWorker);
+            if (parsedWorker?.fullName) {
+              setWorkerName(parsedWorker.fullName);
+            }
+          }
+        } catch {}
+
         let loadedPatient: Patient | null = null;
 
         // 1. Try finding by numeric SQLite id if provided
@@ -449,6 +531,9 @@ export default function VisitForm() {
         // 3. Update registeredPatient and patientDetails state
         if (loadedPatient && mounted) {
           setRegisteredPatient(loadedPatient);
+          if (loadedPatient.phone) {
+            setCitizenPhone((prev) => prev || loadedPatient!.phone);
+          }
           if (loadedPatient.healthId) {
             setExpectedAbhaId(loadedPatient.healthId);
             setManualAbhaInput(formatAbhaInput(loadedPatient.healthId));
@@ -466,6 +551,9 @@ export default function VisitForm() {
           if (loadedPatient.highRisk === 1) setHighRisk(true);
         } else if (matchedAppt?.patient && mounted) {
           const p = matchedAppt.patient;
+          if (p.phone) {
+            setCitizenPhone((prev) => prev || p.phone);
+          }
           if (p.healthId) {
             setExpectedAbhaId(p.healthId);
             setManualAbhaInput(formatAbhaInput(p.healthId));
@@ -892,6 +980,11 @@ export default function VisitForm() {
         abhaBypassReason: isBypassed ? bypassReason : undefined,
       });
 
+      // Update patient phone if provided
+      if (targetPatientId && citizenPhone.trim()) {
+        updatePatientPhone(targetPatientId, citizenPhone.trim()).catch(() => null);
+      }
+
       console.log("Visit successfully saved locally.");
       console.log("Local Visit ID:", visitId, "Appointment ID:", appointmentId);
 
@@ -900,20 +993,21 @@ export default function VisitForm() {
         .then((res) => console.log("Immediate visit sync result:", res))
         .catch((err) => console.warn("Background sync warning:", err));
 
-      Alert.alert(
-        "Visit Completed",
-        `Household visit recorded successfully!${
-          proofVerified ? "\n\nGPS Proof Verified (within 100m)." : "\n\nLocation proof recorded for audit."
-        }${
-          followUpNeeded ? `\n\nNext Follow-up: in ${followUpDays} days (${getFollowUpDateFormatted(followUpDays)}).` : ""
-        }\n\nVisit logged to your NHM activity record.`,
-        [
-          {
-            text: "OK",
-            onPress: () => router.back(),
-          },
-        ]
-      );
+      // Generate localized Hindi SMS Health Advisory Receipt
+      const receipt = buildHealthReceiptText({
+        citizenName: displayName,
+        workerName: workerName || "ASHA Worker",
+        bp: bp.trim(),
+        spo2: spo2.trim(),
+        pulse: pulse.trim(),
+        temperature: temperature.trim(),
+        weight: weight.trim(),
+        symptoms: symptoms.trim(),
+        followUpDays: followUpNeeded ? followUpDays : undefined,
+      });
+
+      setReceiptMessage(receipt);
+      setShowReceiptModal(true);
     } catch (error) {
       console.error("================================");
       console.error("FAILED TO SAVE VISIT");
@@ -936,6 +1030,71 @@ export default function VisitForm() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendNativeSms = async () => {
+    const rawNumber = citizenPhone.trim();
+    if (!rawNumber) {
+      Alert.alert(
+        "Mobile Number Required",
+        "कृपया नागरिक का 10-अंकों का मोबाइल नंबर दर्ज करें ताकि रसीद भेजी जा सके।"
+      );
+      return;
+    }
+
+    const cleanDigits = rawNumber.replace(/[^0-9+]/g, "");
+    if (cleanDigits.replace(/\D/g, "").length < 10) {
+      Alert.alert("Invalid Number", "कृपया मान्य 10-अंकों का मोबाइल नंबर दर्ज करें।");
+      return;
+    }
+
+    const separator = Platform.OS === "ios" ? "&" : "?";
+    const smsUrl = `sms:${cleanDigits}${separator}body=${encodeURIComponent(receiptMessage)}`;
+
+    try {
+      const supported = await Linking.canOpenURL(smsUrl).catch(() => true);
+      if (supported) {
+        await Linking.openURL(smsUrl);
+      } else {
+        await Linking.openURL(`sms:${cleanDigits}`);
+      }
+      setShowReceiptModal(false);
+      router.back();
+    } catch (err) {
+      Alert.alert("SMS Error", "डिफ़ॉल्ट मैसेजिंग ऍप खोलने में समस्या हुई।");
+    }
+  };
+
+  const handleSendWhatsApp = async () => {
+    const rawNumber = citizenPhone.trim();
+    if (!rawNumber) {
+      Alert.alert(
+        "Mobile Number Required",
+        "कृपया नागरिक का 10-अंकों का मोबाइल नंबर दर्ज करें।"
+      );
+      return;
+    }
+
+    let cleanDigits = rawNumber.replace(/[^0-9]/g, "");
+    if (cleanDigits.length === 10) {
+      cleanDigits = "91" + cleanDigits;
+    }
+
+    const waUrl = `whatsapp://send?phone=${cleanDigits}&text=${encodeURIComponent(receiptMessage)}`;
+    try {
+      const supported = await Linking.canOpenURL(waUrl).catch(() => false);
+      if (supported) {
+        await Linking.openURL(waUrl);
+      } else {
+        await Linking.openURL(
+          `https://api.whatsapp.com/send?phone=${cleanDigits}&text=${encodeURIComponent(receiptMessage)}`
+        );
+      }
+      setShowReceiptModal(false);
+      router.back();
+    } catch (err) {
+      Alert.alert("WhatsApp Error", "WhatsApp खोलने में समस्या हुई।");
     }
   };
 
@@ -1239,6 +1398,39 @@ export default function VisitForm() {
               </TouchableOpacity>
             </View>
           )}
+
+          {/* 📱 Citizen Mobile Number for Digital SMS Advisory Receipt */}
+          <View style={styles.phoneSectionBox}>
+            <View style={styles.phoneLabelRow}>
+              <View style={styles.phoneLabelLeft}>
+                <Ionicons name="chatbubble-ellipses" size={14} color="#0F766E" />
+                <Text style={styles.phoneSectionTitle}>Citizen Mobile (SMS Receipt)</Text>
+              </View>
+              <View style={styles.freeSmsBadge}>
+                <Text style={styles.freeSmsBadgeText}>मुफ़्त रसीद</Text>
+              </View>
+            </View>
+            <View style={styles.phoneInputRow}>
+              <View style={styles.phonePrefixBadge}>
+                <Text style={styles.phonePrefixText}>🇮🇳 +91</Text>
+              </View>
+              <TextInput
+                style={styles.phoneInputControl}
+                placeholder="10-digit mobile number"
+                placeholderTextColor="#94A3B8"
+                value={citizenPhone}
+                onChangeText={setCitizenPhone}
+                keyboardType="phone-pad"
+                maxLength={12}
+              />
+              {citizenPhone.trim().replace(/\D/g, "").length >= 10 && (
+                <Ionicons name="checkmark-circle" size={18} color="#0F766E" />
+              )}
+            </View>
+            <Text style={styles.phoneHelperText}>
+              Visit save hote hi citizen ko vitals ki SMS digital receipt unke phone par bheji ja sakegi.
+            </Text>
+          </View>
         </View>
 
         {/* 🎙️ Voice Assistant Banner for ASHA Field Workers */}
@@ -2149,6 +2341,104 @@ export default function VisitForm() {
                   <Text style={styles.bypassOptionText}>{reason}</Text>
                 </TouchableOpacity>
               ))}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 🧾 CITIZEN DIGITAL HEALTH RECEIPT MODAL (NATIVE SMS RELAY) */}
+      <Modal
+        visible={showReceiptModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => {
+          setShowReceiptModal(false);
+          router.back();
+        }}
+      >
+        <View style={styles.receiptModalBackdrop}>
+          <View style={styles.receiptSheetContainer}>
+            {/* Header Badge */}
+            <View style={styles.receiptHeader}>
+              <View style={styles.receiptCheckIconWrap}>
+                <Ionicons name="checkmark-done-circle" size={32} color="#0F766E" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.receiptSheetTitle}>Visit Saved Successfully! ✓</Text>
+                <Text style={styles.receiptSheetSub}>
+                  Citizen Digital Advisory Receipt (NHM SwasthyaSetu)
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowReceiptModal(false);
+                  router.back();
+                }}
+                style={styles.receiptCloseBtn}
+              >
+                <Ionicons name="close" size={22} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Mobile Number Entry / Confirmation */}
+            <View style={styles.receiptRecipientBox}>
+              <Text style={styles.recipientLabel}>Citizen Mobile Number (SMS Recipient):</Text>
+              <View style={styles.recipientInputRow}>
+                <View style={styles.recipientPrefixWrap}>
+                  <Text style={styles.recipientPrefixText}>🇮🇳 +91</Text>
+                </View>
+                <TextInput
+                  style={styles.recipientInput}
+                  placeholder="Enter 10-digit mobile number"
+                  placeholderTextColor="#94A3B8"
+                  value={citizenPhone}
+                  onChangeText={setCitizenPhone}
+                  keyboardType="phone-pad"
+                  maxLength={12}
+                />
+              </View>
+            </View>
+
+            {/* Message Preview Box */}
+            <Text style={styles.receiptPreviewLabel}>SMS Message Preview (मुफ़्त रसीद):</Text>
+            <ScrollView style={styles.receiptPreviewScroll} showsVerticalScrollIndicator={false}>
+              <View style={styles.receiptMessageBox}>
+                <Text style={styles.receiptMessageText}>{receiptMessage}</Text>
+              </View>
+            </ScrollView>
+
+            {/* Action Buttons */}
+            <View style={styles.receiptActionsArea}>
+              <TouchableOpacity
+                style={styles.sendSmsPrimaryBtn}
+                onPress={handleSendNativeSms}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="chatbubble-ellipses" size={20} color="#FFFFFF" />
+                <Text style={styles.sendSmsPrimaryBtnText}>📱 Send SMS via Phone (मुफ़्त)</Text>
+              </TouchableOpacity>
+
+              <View style={styles.receiptSecondaryRow}>
+                <TouchableOpacity
+                  style={styles.whatsAppBtn}
+                  onPress={handleSendWhatsApp}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="logo-whatsapp" size={18} color="#16A34A" />
+                  <Text style={styles.whatsAppBtnText}>WhatsApp</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.skipFinishBtn}
+                  onPress={() => {
+                    setShowReceiptModal(false);
+                    router.back();
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.skipFinishBtnText}>Done / Skip</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </View>
@@ -3633,5 +3923,244 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.ink,
     flex: 1,
+  },
+
+  /* 📱 Phone Section & SMS Receipt Modal Styles */
+  phoneSectionBox: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: "#E2E8F0",
+  },
+  phoneLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  phoneLabelLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  phoneSectionTitle: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: colors.ink,
+  },
+  freeSmsBadge: {
+    backgroundColor: "#E6FFFA",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: "#99F6E4",
+  },
+  freeSmsBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#0F766E",
+  },
+  phoneInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+    borderRadius: radius.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  phonePrefixBadge: {
+    backgroundColor: "#EDF2F7",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
+  },
+  phonePrefixText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: colors.ink,
+  },
+  phoneInputControl: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.ink,
+    padding: 0,
+  },
+  phoneHelperText: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 5,
+  },
+
+  /* 🧾 Digital Health Receipt Modal */
+  receiptModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    justifyContent: "flex-end",
+  },
+  receiptSheetContainer: {
+    backgroundColor: "#FFFFFF",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: "90%",
+  },
+  receiptHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 16,
+  },
+  receiptCheckIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#E6FFFA",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  receiptSheetTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0F766E",
+  },
+  receiptSheetSub: {
+    fontSize: 11.5,
+    color: "#64748B",
+    marginTop: 2,
+  },
+  receiptCloseBtn: {
+    padding: 4,
+  },
+  receiptRecipientBox: {
+    backgroundColor: "#F8FAFC",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    padding: 12,
+    marginBottom: 12,
+  },
+  recipientLabel: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#475569",
+    marginBottom: 6,
+  },
+  recipientInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 6,
+  },
+  recipientPrefixWrap: {
+    backgroundColor: "#F1F5F9",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  recipientPrefixText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.ink,
+  },
+  recipientInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: "600",
+    color: colors.ink,
+    padding: 0,
+  },
+  receiptPreviewLabel: {
+    fontSize: 11.5,
+    fontWeight: "700",
+    color: "#475569",
+    marginBottom: 6,
+  },
+  receiptPreviewScroll: {
+    maxHeight: 180,
+    marginBottom: 16,
+  },
+  receiptMessageBox: {
+    backgroundColor: "#F1F5F9",
+    borderRadius: radius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    borderLeftWidth: 4,
+    borderLeftColor: "#0F766E",
+  },
+  receiptMessageText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: "#1E293B",
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+  },
+  receiptActionsArea: {
+    gap: 10,
+    paddingTop: 4,
+  },
+  sendSmsPrimaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#0F766E",
+    paddingVertical: 13,
+    borderRadius: radius.md,
+    gap: 8,
+    elevation: 3,
+    shadowColor: "#0F766E",
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  sendSmsPrimaryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  receiptSecondaryRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  whatsAppBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#DCFCE7",
+    borderWidth: 1,
+    borderColor: "#86EFAC",
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    gap: 6,
+  },
+  whatsAppBtnText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: "#15803D",
+  },
+  skipFinishBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  skipFinishBtnText: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: "#64748B",
   },
 });
