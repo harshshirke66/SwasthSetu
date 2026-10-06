@@ -25,6 +25,7 @@ import {
   Visit,
 } from '../../database/database';
 import { syncPendingData } from '../../database/sync';
+import { testWorkerNotification } from '../../lib/notifications';
 
 const HERO_GRADIENT = [colors.primaryDark, colors.primary] as const;
 
@@ -236,6 +237,18 @@ export default function DashboardScreen() {
         },
       ]
     );
+  };
+
+  const handleTestNotification = async () => {
+    const ok = await testWorkerNotification();
+    if (ok) {
+      Alert.alert(
+        'Worker Alert Dispatched 🔔',
+        'High-priority push alert will ring with sound & vibration on your phone in 2 seconds!'
+      );
+    } else {
+      Alert.alert('Permission Required', 'Please enable notifications in phone settings.');
+    }
   };
 
   // Computed metrics
@@ -679,6 +692,14 @@ export default function DashboardScreen() {
                 </View>
               </View>
             </View>
+
+            <TouchableOpacity
+              style={styles.btnTestNotif}
+              onPress={handleTestNotification}
+            >
+              <Ionicons name="notifications-outline" size={16} color="#0D9488" />
+              <Text style={styles.btnTestNotifText}>Test Push Alerts 🔔</Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.btnSyncNow}
@@ -1425,6 +1446,23 @@ const styles = StyleSheet.create({
     color: '#10B981',
     fontSize: 12,
     fontWeight: '800',
+  },
+  btnTestNotif: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#CCFBF1',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginBottom: 10,
+  },
+  btnTestNotifText: {
+    color: '#0F766E',
+    fontSize: 13,
+    fontWeight: '700',
   },
   btnSyncNow: {
     flexDirection: 'row',

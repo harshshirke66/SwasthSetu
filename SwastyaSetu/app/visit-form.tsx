@@ -48,6 +48,7 @@ import {
   MlDiseaseResult,
   MlMaternalRiskResult,
 } from "../lib/api";
+import { triggerHighRiskAlertNotification } from "../lib/notifications";
 
 /**
  * Automatically formats Indian ABHA 14-digit IDs into XX-XXXX-XXXX-XXXX
@@ -1005,6 +1006,15 @@ export default function VisitForm() {
         symptoms: symptoms.trim(),
         followUpDays: followUpNeeded ? followUpDays : undefined,
       });
+
+      // If patient is high risk, trigger an immediate high-priority push notification alert on worker's device
+      if (isHighRiskEffective) {
+        triggerHighRiskAlertNotification(
+          displayName || "नागरिक",
+          `गंभीर स्वास्थ्य स्थिति (${mlRisk.level || 'High Risk'}) · BP: ${bp || 'N/A'}, SpO2: ${spo2 || 'N/A'}%`,
+          { patientId: targetPatientId, visitId }
+        ).catch(() => null);
+      }
 
       setReceiptMessage(receipt);
       setShowReceiptModal(true);

@@ -15,7 +15,11 @@
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
-      "package": "com.swasthyasetu.user"
+      "package": "com.swasthyasetu.user",
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM"
+      ]
     },
     "androidStatusBar": {
       "barStyle": "dark-content",
@@ -41,7 +45,14 @@
       "expo-image",
       "expo-status-bar",
       "expo-web-browser",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#0D9488"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

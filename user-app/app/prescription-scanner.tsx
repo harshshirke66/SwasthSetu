@@ -28,6 +28,7 @@ import {
   scanPrescriptionApi,
   toggleMedicineReminder,
 } from '../lib/api';
+import { testPushNotification } from '../lib/notifications';
 
 export default function PrescriptionScannerScreen() {
   const insets = useSafeAreaInsets();
@@ -208,6 +209,18 @@ export default function PrescriptionScannerScreen() {
         },
       },
     ]);
+  };
+
+  const handleTestNotification = async () => {
+    const ok = await testPushNotification();
+    if (ok) {
+      Alert.alert(
+        'Notification Dispatched 🔔',
+        'A test medicine alarm notification will ring on your phone in 2 seconds!'
+      );
+    } else {
+      Alert.alert('Permission Required', 'Please enable notifications in your device settings.');
+    }
   };
 
   return (
@@ -479,6 +492,29 @@ export default function PrescriptionScannerScreen() {
         {/* TAB 2: ACTIVE MEDICINE ALARMS */}
         {activeTab === 'active' && (
           <View>
+            {/* Notification Status Banner */}
+            <View style={styles.notificationBanner}>
+              <View style={styles.notificationBannerLeft}>
+                <View style={styles.notificationIconWrap}>
+                  <Ionicons name="notifications" size={18} color="#0D9488" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.notificationBannerTitle}>🔔 Push Alarms Active</Text>
+                  <Text style={styles.notificationBannerSub}>
+                    Daily repeating reminders with sound & vibration
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity
+                style={styles.notificationTestBtn}
+                onPress={handleTestNotification}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="play" size={13} color="#FFFFFF" />
+                <Text style={styles.notificationTestBtnText}>Test Alarm</Text>
+              </TouchableOpacity>
+            </View>
+
             {loadingAlarms ? (
               <ActivityIndicator size="large" color="#0F766E" style={{ marginTop: 40 }} />
             ) : savedAlarms.length === 0 ? (
@@ -1043,5 +1079,54 @@ const styles = StyleSheet.create({
   deleteAlarmBtn: {
     marginLeft: 'auto',
     padding: 4,
+  },
+  notificationBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: radius.md,
+    padding: 12,
+    marginBottom: 14,
+  },
+  notificationBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
+  notificationIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notificationBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F766E',
+  },
+  notificationBannerSub: {
+    fontSize: 11,
+    color: '#115E59',
+    marginTop: 1,
+  },
+  notificationTestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#0D9488',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: radius.sm,
+  },
+  notificationTestBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

@@ -1,6 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import {
+  scheduleMedicineReminders,
+  cancelMedicineReminders,
+  triggerInstantNotification,
+} from './notifications';
 
 export function getApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
@@ -564,8 +569,24 @@ export async function saveMedicineReminders(
       return true;
     });
     await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(unique));
+
+    // Schedule exact daily repeating push alarms for each active medicine
+    for (const med of newReminders) {
+      await scheduleMedicineReminders(med);
+    }
+
+    if (newReminders.length > 0) {
+      const names = newReminders.slice(0, 2).map(m => m.name).join(', ');
+      await triggerInstantNotification(
+        '🔔 दवाई अलार्म सक्रिय!',
+        `${names}${newReminders.length > 2 ? ` +${newReminders.length - 2} अन्य` : ''} के लिए दैनिक रिमाइंडर सेट कर दिए गए हैं।`,
+        { type: 'medicines_scheduled', count: newReminders.length }
+      );
+    }
+
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('Error saving reminders with notifications:', err);
     return false;
   }
 }
@@ -575,8 +596,13 @@ export async function deleteMedicineReminder(id: string): Promise<boolean> {
     const existing = await getSavedMedicineReminders();
     const updated = existing.filter(item => item.id !== id);
     await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(updated));
+
+    // Cancel all scheduled alarms for this medicine
+    await cancelMedicineReminders(id);
+
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('Error deleting reminder:', err);
     return false;
   }
 }
@@ -584,12 +610,38 @@ export async function deleteMedicineReminder(id: string): Promise<boolean> {
 export async function toggleMedicineReminder(id: string): Promise<boolean> {
   try {
     const existing = await getSavedMedicineReminders();
-    const updated = existing.map(item =>
-      item.id === id ? { ...item, isActive: !item.isActive } : item
-    );
+    let targetMed: ExtractedMedicine | undefined;
+    const updated = existing.map(item => {
+      if (item.id === id) {
+        const nextState = !item.isActive;
+        targetMed = { ...item, isActive: nextState };
+        return targetMed;
+      }
+      return item;
+    });
     await AsyncStorage.setItem(REMINDERS_KEY, JSON.stringify(updated));
+
+    if (targetMed) {
+      if (targetMed.isActive) {
+        await scheduleMedicineReminders(targetMed);
+        await triggerInstantNotification(
+          '🔔 अलार्म चालू किया गया',
+          `${targetMed.name} के लिए दैनिक दवाई अलर्ट सक्रिय हैं।`,
+          { type: 'medicine_enabled', medicineId: targetMed.id }
+        );
+      } else {
+        await cancelMedicineReminders(targetMed.id);
+        await triggerInstantNotification(
+          '🔕 अलार्म बंद किया गया',
+          `${targetMed.name} के रिमाइंडर को बंद कर दिया गया है।`,
+          { type: 'medicine_disabled', medicineId: targetMed.id }
+        );
+      }
+    }
+
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('Error toggling reminder:', err);
     return false;
   }
 }
