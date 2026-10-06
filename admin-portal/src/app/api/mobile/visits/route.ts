@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { uploadBase64ImageToS3 } from '@/lib/s3';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -122,6 +123,21 @@ export async function POST(request: Request) {
     if (body.photoWatermark) {
       const photoTag = `[Live Photo Proof: ${body.photoWatermark}]`;
       auditNotes = auditNotes ? `${auditNotes}\n${photoTag}` : photoTag;
+    }
+
+    // Upload live visit proof photo to Neon S3 if base64/data URI is sent
+    let s3PhotoUrl = '';
+    if (body.photoBase64 || (body.photoUri && body.photoUri.startsWith('data:image'))) {
+      try {
+        const rawPhoto = body.photoBase64 || body.photoUri;
+        const uploadRes = await uploadBase64ImageToS3(rawPhoto, 'visits');
+        if (uploadRes.success && uploadRes.url) {
+          s3PhotoUrl = uploadRes.url;
+          auditNotes = auditNotes ? `${auditNotes}\n[Neon S3 Photo: ${s3PhotoUrl}]` : `[Neon S3 Photo: ${s3PhotoUrl}]`;
+        }
+      } catch (uploadErr) {
+        console.warn('S3 visit photo upload notice:', uploadErr);
+      }
     }
 
     const visit = await prisma.visit.create({

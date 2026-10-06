@@ -1,0 +1,130 @@
+import {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+const endpoint =
+  process.env.AWS_ENDPOINT_URL_S3 ||
+  'https://br-misty-brook-a5m9mi7v.storage.c-1.us-east-2.aws.neon.tech';
+const accessKeyId =
+  process.env.AWS_ACCESS_KEY_ID || 'nak_live_cc3441a6a8d54be5adae42a5fa59c5ee';
+const secretAccessKey =
+  process.env.AWS_SECRET_ACCESS_KEY ||
+  'nsk_live_571f325f44a7db6f5e00ef3fd0a72dca99af6940bfd275fbb9a81cb07aade9f1';
+const region = process.env.AWS_REGION || 'us-east-2';
+
+export const BUCKET_NAME =
+  process.env.S3_BUCKET_NAME || 'swasthyasetu-uploads';
+
+// Initialize S3 Client configured for Neon S3-compatible object storage
+export const s3Client = new S3Client({
+  endpoint,
+  region,
+  credentials: {
+    accessKeyId,
+    secretAccessKey,
+  },
+  forcePathStyle: true,
+});
+
+/**
+ * Uploads a raw buffer to S3 storage
+ */
+export async function uploadBufferToS3(
+  buffer: Buffer,
+  key: string,
+  contentType = 'image/jpeg'
+): Promise<{ success: boolean; key: string; url: string }> {
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+    })
+  );
+
+  const url = `${endpoint.replace(/\/+$/, '')}/${BUCKET_NAME}/${key}`;
+  return { success: true, key, url };
+}
+
+/**
+ * Uploads base64 encoded image or data URL to S3
+ */
+export async function uploadBase64ImageToS3(
+  base64Data: string,
+  folder = 'visits',
+  customFilename?: string
+): Promise<{ success: boolean; key: string; url: string; signedUrl?: string }> {
+  // Strip data:image/...;base64, prefix if present
+  let cleanBase64 = base64Data;
+  let mimeType = 'image/jpeg';
+
+  const matches = base64Data.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+  if (matches && matches.length === 3) {
+    mimeType = matches[1];
+    cleanBase64 = matches[2];
+  }
+
+  const ext = mimeType.includes('png') ? 'png' : 'jpg';
+  const filename = customFilename || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const key = `${folder}/${filename}`;
+
+  const buffer = Buffer.from(cleanBase64, 'base64');
+  const result = await uploadBufferToS3(buffer, key, mimeType);
+
+  // Generate 7-day presigned URL for secure access
+  let signedUrl = result.url;
+  try {
+    signedUrl = await getSignedUrl(
+      s3Client,
+      new GetObjectCommand({
+        Bucket: BUCKET_NAME,
+        Key: key,
+      }),
+      { expiresIn: 60 * 60 * 24 * 7 }
+    );
+  } catch (signErr) {
+    console.warn('Presigned URL generation notice:', signErr);
+  }
+
+  return {
+    ...result,
+    signedUrl,
+  };
+}
+
+/**
+ * Generates a presigned URL for viewing a private S3 object
+ */
+export async function getFileViewUrl(
+  key: string,
+  expiresInSeconds = 60 * 60 * 24
+): Promise<string> {
+  const command = new GetObjectCommand({
+    Bucket: BUCKET_NAME,
+    Key: key,
+  });
+  return await getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
+}
+
+/**
+ * Deletes an object from S3 storage
+ */
+export async function deleteFileFromS3(key: string): Promise<boolean> {
+  try {
+    await s3Client.send(
+      new DeleteObjectCommand({
+        Bucket: BUCKET_NAME,
+        Key: key,
+      })
+    );
+    return true;
+  } catch (err) {
+    console.error('Delete S3 object error:', err);
+    return false;
+  }
+}
