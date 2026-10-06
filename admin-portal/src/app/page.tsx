@@ -51,6 +51,65 @@ export default async function DashboardPage() {
       />
 
       <main className="main-content">
+        {/* Outbreak GIS Radar Live Access Banner */}
+        <div
+          style={{
+            background: 'linear-gradient(135deg, #072E2D 0%, #0F172A 100%)',
+            border: '1px solid rgba(45, 212, 191, 0.25)',
+            borderRadius: '16px',
+            padding: '18px 24px',
+            marginBottom: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '16px',
+            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.25)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '12px',
+                background: 'rgba(20, 184, 166, 0.15)',
+                border: '1px solid rgba(20, 184, 166, 0.35)',
+                color: '#2DD4BF',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Activity size={24} />
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
+                  Disease Outbreak & GIS Epidemic Radar
+                </h3>
+                <span
+                  className="badge badge-success"
+                  style={{ fontSize: '10px', padding: '2px 8px', letterSpacing: '0.4px' }}
+                >
+                  LIVE SURVEILLANCE
+                </span>
+              </div>
+              <p style={{ fontSize: '12.5px', color: '#99F6E4', margin: '4px 0 0 0' }}>
+                Real-time geo-spatial tracking of household vitals, febrile clusters, high-risk maternal hotspots & ASHA field radar.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/surveillance"
+            className="btn btn-primary"
+            style={{ fontSize: '13px', padding: '10px 20px', gap: '8px' }}
+          >
+            Launch GIS Outbreak Radar →
+          </Link>
+        </div>
+
         {/* Metric Section 1: Citizen Health Surveillance */}
         <div style={{ marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>

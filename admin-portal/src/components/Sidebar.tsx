@@ -14,6 +14,7 @@ import {
   UserCheck,
   LogOut,
   X,
+  Activity,
 } from 'lucide-react';
 import { useMobileNav } from '@/components/AdminLayoutShell';
 
@@ -26,6 +27,7 @@ type NavItem = {
 
 const CITIZEN_NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Executive Command Center', icon: LayoutDashboard },
+  { href: '/surveillance', label: 'Disease Outbreak GIS Map', icon: Activity, badge: 'LIVE' },
   { href: '/citizens', label: 'Citizens & Family Roster', icon: Home },
   { href: '/requests', label: 'Doorstep Visit Requests', icon: CalendarCheck2 },
   { href: '/vaccines', label: 'Immunization & Vaccines', icon: Syringe },
