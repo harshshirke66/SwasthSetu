@@ -41,6 +41,18 @@ export default function IncentivesClient({
     txRef: string;
     date: string;
   } | null>(null);
+  const [toast, setToast] = useState<{
+    title: string;
+    message: string;
+    type: 'success' | 'alert';
+  } | null>(null);
+
+  const showToast = (title: string, message: string, type: 'success' | 'alert' = 'success') => {
+    setToast({ title, message, type });
+    setTimeout(() => {
+      setToast(null);
+    }, 4500);
+  };
 
   const approvedWorkers = workers.filter((w) => w.status === 'APPROVED');
 
@@ -137,12 +149,16 @@ export default function IncentivesClient({
           }
         }
 
-        alert(`✅ PFMS-DBT Payout Successful!\n\nDisbursed ₹${data.totalAmount.toLocaleString('en-IN')} to ${data.disbursements.length} field workers.\nBatch Reference: ${data.batchReference}`);
+        showToast(
+          'PFMS-DBT Payout Authorized',
+          `Disbursed ₹${data.totalAmount.toLocaleString('en-IN')} to ${data.disbursements.length} field workers (Batch: ${data.batchReference}).`,
+          'success'
+        );
       } else {
-        alert(data.error || 'Failed to disburse payments.');
+        showToast('Payment Processing Notice', data.error || 'Failed to disburse payments.', 'alert');
       }
     } catch (err: any) {
-      alert('Error during disbursement: ' + err.message);
+      showToast('Payment Gateway Error', err.message || 'Error processing disbursement.', 'alert');
     } finally {
       setIsDisbursing(false);
     }
@@ -752,6 +768,67 @@ export default function IncentivesClient({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Floating Modern In-App Toast Notification */}
+      {toast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '28px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 3000,
+            background: '#0B132B',
+            border: `1.5px solid ${toast.type === 'alert' ? '#EF4444' : '#0D9488'}`,
+            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.65)',
+            borderRadius: '14px',
+            padding: '12px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '14px',
+            color: '#FFFFFF',
+            maxWidth: '560px',
+            width: 'calc(100% - 40px)',
+          }}
+        >
+          <div
+            style={{
+              width: '34px',
+              height: '34px',
+              borderRadius: '9px',
+              background: toast.type === 'alert' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(13, 148, 136, 0.2)',
+              color: toast.type === 'alert' ? '#F87171' : '#2DD4BF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            {toast.type === 'alert' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: '13px', color: toast.type === 'alert' ? '#FCA5A5' : '#5EEAD4' }}>
+              {toast.title}
+            </div>
+            <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '2px', wordBreak: 'break-word' }}>
+              {toast.message}
+            </div>
+          </div>
+          <button
+            onClick={() => setToast(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#94A3B8',
+              cursor: 'pointer',
+              padding: '4px',
+              marginLeft: '4px',
+            }}
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
     </>
