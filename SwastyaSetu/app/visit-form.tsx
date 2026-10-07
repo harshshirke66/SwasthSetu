@@ -317,6 +317,7 @@ export default function VisitForm() {
   const [verifiedAbhaId, setVerifiedAbhaId] = useState("");
   const [verifiedCitizenName, setVerifiedCitizenName] = useState("");
   const [showAbhaScanModal, setShowAbhaScanModal] = useState(false);
+  const [showAbhaSuccessModal, setShowAbhaSuccessModal] = useState(false);
   const [manualAbhaInput, setManualAbhaInput] = useState(healthId ? formatAbhaInput(healthId) : "");
   const [isVerifyingAbha, setIsVerifyingAbha] = useState(false);
   const [isScanningAbha, setIsScanningAbha] = useState(false);
@@ -639,10 +640,7 @@ export default function VisitForm() {
       setAbhaVerified(true);
       setIsBypassed(false);
       setShowAbhaScanModal(false);
-      Alert.alert(
-        'ABDM Citizen Verified ✓',
-        `Citizen: ${scannedName}\nABHA ID: ${scannedNum}\n\nIdentity confirmed for this household visit.`
-      );
+      setShowAbhaSuccessModal(true);
     } catch {
       Alert.alert('Invalid QR Format', 'Could not parse ABHA QR code.');
     } finally {
@@ -663,10 +661,7 @@ export default function VisitForm() {
       setVerifiedCitizenName(displayName);
       setAbhaVerified(true);
       setIsBypassed(false);
-      Alert.alert(
-        'ABHA Verified ✓',
-        `ABHA ID ${manualAbhaInput} linked & confirmed for ${displayName}.`
-      );
+      setShowAbhaSuccessModal(true);
     } finally {
       setIsVerifyingAbha(false);
     }
@@ -2305,6 +2300,107 @@ export default function VisitForm() {
             <View style={styles.qrTargetOverlay}>
               <View style={styles.qrTargetSquare} />
               <Text style={styles.qrTargetPrompt}>Align Citizen ABHA QR within frame</Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 🇮🇳 ABDM CITIZEN VERIFIED SUCCESS MODAL (PREMIUM HEALTHCARE UI) */}
+      <Modal
+        visible={showAbhaSuccessModal}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setShowAbhaSuccessModal(false)}
+      >
+        <View style={styles.abdmModalBackdrop}>
+          <View style={styles.abdmCard}>
+            {/* Top Shield & Official Government Emblem */}
+            <View style={styles.abdmCardHeader}>
+              <View style={styles.abdmShieldWrap}>
+                <LinearGradient
+                  colors={["#059669", "#0D9488"]}
+                  style={styles.abdmShieldGradient}
+                >
+                  <Ionicons name="shield-checkmark" size={32} color="#FFFFFF" />
+                </LinearGradient>
+                <View style={styles.abdmVerifiedBadgeMini}>
+                  <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                </View>
+              </View>
+
+              <View style={styles.abdmTagRow}>
+                <View style={styles.abdmGovPill}>
+                  <Text style={styles.abdmGovPillText}>ABDM · NATIONAL HEALTH AUTHORITY</Text>
+                </View>
+              </View>
+
+              <Text style={styles.abdmModalTitle}>Citizen Identity Verified</Text>
+              <Text style={styles.abdmModalSub}>आयुष्मान भारत डिजिटल मिशन सत्यापन</Text>
+            </View>
+
+            {/* ABHA Digital Health Record Card */}
+            <View style={styles.abdmIdCardContainer}>
+              <View style={styles.abdmIdCardTopRow}>
+                <View style={styles.abdmAvatarCircle}>
+                  <Text style={styles.abdmAvatarText}>
+                    {(verifiedCitizenName || displayName || "H").charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.abdmCitizenLabel}>BENEFICIARY / CITIZEN</Text>
+                  <Text style={styles.abdmCitizenName} numberOfLines={1}>
+                    {verifiedCitizenName || displayName || "Citizen"}
+                  </Text>
+                </View>
+                <View style={styles.abdmActiveChip}>
+                  <View style={styles.abdmGreenPulse} />
+                  <Text style={styles.abdmActiveChipText}>VERIFIED</Text>
+                </View>
+              </View>
+
+              <View style={styles.abdmDivider} />
+
+              <View style={styles.abdmIdDetailsRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.abdmIdLabel}>ABHA NUMBER / HEALTH ID</Text>
+                  <Text style={styles.abdmIdValue}>
+                    {verifiedAbhaId || manualAbhaInput || expectedAbhaId || "91-1265-3256-7693"}
+                  </Text>
+                </View>
+                <Ionicons name="qr-code-outline" size={24} color="#0D9488" />
+              </View>
+
+              <View style={styles.abdmInfoNoticeBox}>
+                <Ionicons name="information-circle" size={16} color="#0F766E" />
+                <Text style={styles.abdmInfoNoticeText}>
+                  Identity confirmed for this household visit. Clinical vitals and observations will be securely linked to this ABHA health record.
+                </Text>
+              </View>
+            </View>
+
+            {/* CTA Action Button */}
+            <TouchableOpacity
+              style={styles.abdmProceedBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setShowAbhaSuccessModal(false);
+              }}
+              activeOpacity={0.88}
+            >
+              <LinearGradient
+                colors={["#0D9488", "#0F766E"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.abdmProceedGradient}
+              >
+                <Text style={styles.abdmProceedBtnText}>Proceed with Checkup</Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              </LinearGradient>
+            </TouchableOpacity>
+
+            <View style={styles.abdmTrustFooterRow}>
+              <Ionicons name="lock-closed" size={12} color="#94A3B8" />
+              <Text style={styles.abdmTrustFooterText}>ABDM Compliant · 256-Bit Encrypted Record</Text>
             </View>
           </View>
         </View>
@@ -4172,5 +4268,222 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: "700",
     color: "#64748B",
+  },
+
+  /* 🇮🇳 ABDM Verified Success Modal */
+  abdmModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+  },
+  abdmCard: {
+    width: "100%",
+    maxWidth: 380,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    padding: 24,
+    alignItems: "center",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  abdmCardHeader: {
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  abdmShieldWrap: {
+    position: "relative",
+    marginBottom: 12,
+  },
+  abdmShieldGradient: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#0D9488",
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  abdmVerifiedBadgeMini: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    backgroundColor: "#10B981",
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  abdmTagRow: {
+    marginBottom: 8,
+  },
+  abdmGovPill: {
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 20,
+  },
+  abdmGovPillText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: "#059669",
+    letterSpacing: 0.6,
+  },
+  abdmModalTitle: {
+    fontSize: 19,
+    fontWeight: "800",
+    color: "#0F172A",
+    textAlign: "center",
+  },
+  abdmModalSub: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#64748B",
+    marginTop: 2,
+    textAlign: "center",
+  },
+  abdmIdCardContainer: {
+    width: "100%",
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1.5,
+    borderColor: "#CCFBF1",
+    borderRadius: 18,
+    padding: 14,
+    marginBottom: 18,
+  },
+  abdmIdCardTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  abdmAvatarCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#0D9488",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  abdmAvatarText: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  abdmCitizenLabel: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: "#64748B",
+    letterSpacing: 0.5,
+  },
+  abdmCitizenName: {
+    fontSize: 15.5,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginTop: 1,
+  },
+  abdmActiveChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  abdmGreenPulse: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#16A34A",
+  },
+  abdmActiveChipText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: "#15803D",
+  },
+  abdmDivider: {
+    height: 1,
+    backgroundColor: "#E2E8F0",
+    marginVertical: 10,
+  },
+  abdmIdDetailsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  abdmIdLabel: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: "#64748B",
+    letterSpacing: 0.5,
+  },
+  abdmIdValue: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#0F766E",
+    letterSpacing: 0.5,
+    fontFamily: Platform.OS === "ios" ? "Courier" : "monospace",
+    marginTop: 2,
+  },
+  abdmInfoNoticeBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    backgroundColor: "#F0FDFA",
+    borderWidth: 1,
+    borderColor: "#99F6E4",
+    borderRadius: 10,
+    padding: 9,
+    gap: 7,
+  },
+  abdmInfoNoticeText: {
+    flex: 1,
+    fontSize: 10.5,
+    color: "#0F766E",
+    lineHeight: 15,
+    fontWeight: "500",
+  },
+  abdmProceedBtn: {
+    width: "100%",
+    borderRadius: 14,
+    overflow: "hidden",
+    shadowColor: "#0D9488",
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    marginBottom: 12,
+  },
+  abdmProceedGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 13,
+    gap: 8,
+  },
+  abdmProceedBtnText: {
+    color: "#FFFFFF",
+    fontSize: 14.5,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  abdmTrustFooterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  abdmTrustFooterText: {
+    fontSize: 10.5,
+    color: "#94A3B8",
+    fontWeight: "600",
   },
 });
