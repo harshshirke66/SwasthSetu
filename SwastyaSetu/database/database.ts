@@ -261,14 +261,16 @@ export async function addPatient(patient: {
   latitude?: number | null;
   longitude?: number | null;
   locationAccuracy?: number | null;
+  synced?: number;
+  supabaseId?: string | null;
 }) {
   return withDb(async (database) => {
     const result = await database.runAsync(
       `INSERT INTO patients (
         fullName, age, gender, phone, address, village, healthId,
         pregnant, highRisk, notes, createdAt, synced,
-        latitude, longitude, locationAccuracy
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        latitude, longitude, locationAccuracy, supabaseId
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         String(patient.fullName || ''),
         String(patient.age || '30'),
@@ -281,10 +283,11 @@ export async function addPatient(patient: {
         patient.highRisk ? 1 : 0,
         String(patient.notes || ''),
         new Date().toISOString(),
-        0,
+        patient.synced !== undefined ? patient.synced : 0,
         typeof patient.latitude === 'number' ? patient.latitude : null,
         typeof patient.longitude === 'number' ? patient.longitude : null,
         typeof patient.locationAccuracy === 'number' ? patient.locationAccuracy : null,
+        patient.supabaseId ? String(patient.supabaseId) : null,
       ]
     );
     return result.lastInsertRowId;
@@ -533,7 +536,55 @@ export async function getAssignedAppointments(): Promise<AppointmentRequest[]> {
         }
       });
 
-      return remoteCases.map((item: any, idx: number) => ({
+      // Query local SQLite visits table to find any appointments that were completed on this device
+      const localCompletedApptIds = new Set<string>();
+      await withDb(async (database) => {
+        try {
+          const rows = await database.getAllAsync<{ appointmentId: string }>(
+            `SELECT appointmentId FROM visits WHERE appointmentId IS NOT NULL AND appointmentId != ''`
+          );
+          for (const r of rows) {
+            if (r.appointmentId) localCompletedApptIds.add(String(r.appointmentId));
+          }
+        } catch {
+          // Ignore
+        }
+      });
+
+      // Deduplicate cases by patient / appointment ID to guarantee no duplicate cards
+      const uniqueCasesMap = new Map<string, any>();
+
+      for (const item of remoteCases) {
+        const key = String(
+          item.patientId ||
+          item.patient?.id ||
+          item.patient?.fullName?.trim().toLowerCase() ||
+          item.id
+        );
+
+        // If local visit exists for this appointment or it was marked completed, ensure status is COMPLETED
+        const isLocallyCompleted =
+          localCompletedApptIds.has(String(item.id)) ||
+          item.status === 'COMPLETED';
+
+        if (isLocallyCompleted) {
+          item.status = 'COMPLETED';
+        }
+
+        const existing = uniqueCasesMap.get(key);
+        if (!existing) {
+          uniqueCasesMap.set(key, item);
+        } else {
+          // Keep completed record over non-completed record so completed status shows reliably
+          if (item.status === 'COMPLETED' && existing.status !== 'COMPLETED') {
+            uniqueCasesMap.set(key, item);
+          }
+        }
+      }
+
+      const deduplicatedCases = Array.from(uniqueCasesMap.values());
+
+      return deduplicatedCases.map((item: any, idx: number) => ({
         id: item.id || idx + 1,
         patientId: item.patientId || (item.patient?.id) || idx + 1,
         patient: item.patient,
@@ -701,6 +752,7 @@ export async function syncPatientToBackend(patientId: number): Promise<boolean> 
       locationAccuracy: patient.locationAccuracy,
       serviceArea: currentWorker?.serviceArea || patient.village,
       workerId: currentWorker?.workerId || currentWorker?.id,
+      skipAppointment: true,
     });
 
     if (res.success) {

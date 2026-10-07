@@ -69,6 +69,7 @@ export default function CasesScreen() {
       const appointments = await getAssignedAppointments().catch(() => [] as AppointmentRequest[]);
 
       const assignedCases: AssignedCase[] = [];
+      const seenPatientMap = new Map<string, number>();
 
       for (const appointment of appointments) {
         // 1. Try to find patient from local SQLite database
@@ -109,10 +110,25 @@ export default function CasesScreen() {
         }
 
         if (patient) {
-          assignedCases.push({
-            patient,
-            appointment,
-          });
+          const patientKey = String(
+            patient.supabaseId ||
+            appointment.patientId ||
+            patient.fullName.trim().toLowerCase()
+          );
+
+          if (seenPatientMap.has(patientKey)) {
+            // If already present, prefer the COMPLETED one so completed status shows cleanly
+            const existingIdx = seenPatientMap.get(patientKey)!;
+            if (appointment.status === 'COMPLETED' && assignedCases[existingIdx].appointment.status !== 'COMPLETED') {
+              assignedCases[existingIdx] = { patient, appointment };
+            }
+          } else {
+            seenPatientMap.set(patientKey, assignedCases.length);
+            assignedCases.push({
+              patient,
+              appointment,
+            });
+          }
         }
       }
 

@@ -184,8 +184,39 @@ export async function POST(request: Request) {
     // If appointment ID was associated, mark appointment as COMPLETED
     if (appointmentId) {
       try {
-        await prisma.appointmentRequest.update({
+        const updatedAppt = await prisma.appointmentRequest.update({
           where: { id: appointmentId },
+          data: {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+          },
+        });
+
+        // Close any lingering active duplicate appointments for this patient
+        if (updatedAppt.familyMemberId) {
+          await prisma.appointmentRequest.updateMany({
+            where: {
+              familyMemberId: updatedAppt.familyMemberId,
+              id: { not: updatedAppt.id },
+              status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
+            },
+            data: {
+              status: 'COMPLETED',
+              completedAt: new Date(),
+            },
+          });
+        }
+      } catch {
+        // Safe ignore
+      }
+    } else if (familyMember?.id) {
+      // If no appointmentId was explicitly sent, mark any active requests for this family member completed
+      try {
+        await prisma.appointmentRequest.updateMany({
+          where: {
+            familyMemberId: familyMember.id,
+            status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
+          },
           data: {
             status: 'COMPLETED',
             completedAt: new Date(),

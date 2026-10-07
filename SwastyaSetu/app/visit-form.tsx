@@ -48,6 +48,7 @@ import {
   predictMaternalRiskFromMl,
   MlDiseaseResult,
   MlMaternalRiskResult,
+  updateAppointmentStatusOnBackend,
 } from "../lib/api";
 import { triggerHighRiskAlertNotification } from "../lib/notifications";
 
@@ -785,26 +786,35 @@ export default function VisitForm() {
       try {
         const allPatients = await getPatients().catch(() => [] as Patient[]);
         const existing = allPatients.find(
-          (p) => p.fullName.trim().toLowerCase() === displayName.trim().toLowerCase()
+          (p) =>
+            (p.supabaseId && appointmentId && String(p.supabaseId) === String(appointmentId)) ||
+            (p.supabaseId && id && String(p.supabaseId) === String(id)) ||
+            (p.fullName && displayName && p.fullName.trim().toLowerCase() === displayName.trim().toLowerCase())
         );
 
         if (existing) {
           targetPatientId = existing.id;
           setRegisteredPatient(existing);
         } else {
+          // If this visit was started for an assigned case, mark synced = 1 and set supabaseId so background sync doesn't duplicate it!
+          const isAssignedCase = Boolean(appointmentId || (id && isNaN(Number(id))));
+          const resolvedSupabaseId = isAssignedCase ? String(id || appointmentId) : undefined;
+
           targetPatientId = await addPatient({
             fullName: displayName,
             age: String(displayAge),
             gender: displayGender,
-            phone: "",
+            phone: citizenPhone.trim(),
             address: displayLocation,
             village: displayLocation,
-            healthId: "",
+            healthId: expectedAbhaId || "",
             pregnant,
             highRisk,
             notes: notes.trim(),
             latitude: patientDetails.latitude,
             longitude: patientDetails.longitude,
+            synced: isAssignedCase ? 1 : 0,
+            supabaseId: resolvedSupabaseId,
           });
         }
       } catch (e) {
@@ -996,6 +1006,13 @@ export default function VisitForm() {
 
       console.log("Visit successfully saved locally.");
       console.log("Local Visit ID:", visitId, "Appointment ID:", appointmentId);
+
+      // Immediately notify backend to set appointment status to COMPLETED
+      if (appointmentId) {
+        updateAppointmentStatusOnBackend(appointmentId, "COMPLETED").catch((err) =>
+          console.warn("Direct appointment completion warning:", err)
+        );
+      }
 
       // Trigger immediate background sync to push completed appointment and GPS proof to server
       syncPendingData()

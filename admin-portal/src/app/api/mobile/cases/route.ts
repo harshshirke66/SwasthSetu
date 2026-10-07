@@ -74,7 +74,26 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' },
     });
 
-    const cases = appointments.map((app) => {
+    // Deduplicate appointments by familyMemberId (or citizen name) to prevent duplicate cards
+    const deduplicatedMap = new Map<string, (typeof appointments)[0]>();
+
+    for (const app of appointments) {
+      const key = app.familyMemberId || app.familyMember?.fullName?.trim().toLowerCase() || app.id;
+      const existing = deduplicatedMap.get(key);
+
+      if (!existing) {
+        deduplicatedMap.set(key, app);
+      } else {
+        // Prefer COMPLETED over ASSIGNED/REQUESTED so completed visits are accurately shown
+        if (app.status === 'COMPLETED' && existing.status !== 'COMPLETED') {
+          deduplicatedMap.set(key, app);
+        }
+      }
+    }
+
+    const deduplicatedAppointments = Array.from(deduplicatedMap.values());
+
+    const cases = deduplicatedAppointments.map((app) => {
       const userLat = typeof app.user.latitude === 'number' ? app.user.latitude : null;
       const userLng = typeof app.user.longitude === 'number' ? app.user.longitude : null;
       const fallback = (!userLat || !userLng)
@@ -103,6 +122,7 @@ export async function GET(request: Request) {
         status: app.status,
         priority: app.priority,
         workerConfirmedAt: app.workerConfirmedAt?.toISOString() ?? null,
+        completedAt: app.completedAt?.toISOString() ?? null,
         createdAt: app.createdAt.toISOString(),
         patient: {
           id: app.familyMember.id,
@@ -152,6 +172,7 @@ export async function POST(request: Request) {
       serviceArea,
       workerId,
       requestedServices,
+      skipAppointment,
     } = body;
 
     if (!fullName || !village) {
@@ -184,20 +205,60 @@ export async function POST(request: Request) {
       });
     }
 
-    // Create FamilyMember
-    const familyMember = await prisma.familyMember.create({
-      data: {
+    // Check if FamilyMember already exists
+    let familyMember = await prisma.familyMember.findFirst({
+      where: {
         userId: user.id,
-        fullName: fullName.trim(),
-        age: String(age || '30'),
-        gender: gender || 'Female',
-        relationship: 'Self',
-        healthId: healthId || null,
-        pregnant: Boolean(pregnant),
-        highRisk: Boolean(highRisk),
-        notes: notes || null,
+        fullName: { equals: fullName.trim(), mode: 'insensitive' },
       },
     });
+
+    if (!familyMember) {
+      familyMember = await prisma.familyMember.create({
+        data: {
+          userId: user.id,
+          fullName: fullName.trim(),
+          age: String(age || '30'),
+          gender: gender || 'Female',
+          relationship: 'Self',
+          healthId: healthId || null,
+          pregnant: Boolean(pregnant),
+          highRisk: Boolean(highRisk),
+          notes: notes || null,
+        },
+      });
+    }
+
+    // If skipAppointment was requested (e.g. during patient sync from mobile SQLite),
+    // do not generate a duplicate appointment request!
+    if (skipAppointment) {
+      return NextResponse.json({
+        success: true,
+        message: 'Patient synchronized successfully in Neon database.',
+        patientId: familyMember.id,
+      });
+    }
+
+    // Check if an active appointment already exists for this patient
+    const existingActiveAppointment = await prisma.appointmentRequest.findFirst({
+      where: {
+        familyMemberId: familyMember.id,
+        status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
+      },
+      include: {
+        familyMember: true,
+        user: true,
+      },
+    });
+
+    if (existingActiveAppointment) {
+      return NextResponse.json({
+        success: true,
+        message: 'Existing active case returned.',
+        case: existingActiveAppointment,
+        patientId: familyMember.id,
+      });
+    }
 
     // Check if workerId provided
     let assignedWorkerDbId: string | null = null;
@@ -257,17 +318,34 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const isCompleted = status === 'COMPLETED';
     const updated = await prisma.appointmentRequest.update({
       where: { id: String(appointmentId) },
       data: {
         status: status || 'WORKER_CONFIRMED',
         workerConfirmedAt: status === 'WORKER_CONFIRMED' || !status ? new Date() : undefined,
+        completedAt: isCompleted ? new Date() : undefined,
       },
       include: {
         familyMember: true,
         user: true,
       },
     });
+
+    // If marked completed, ensure any duplicate open requests for the same family member are also marked completed
+    if (isCompleted && updated.familyMemberId) {
+      await prisma.appointmentRequest.updateMany({
+        where: {
+          familyMemberId: updated.familyMemberId,
+          id: { not: updated.id },
+          status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
+        },
+        data: {
+          status: 'COMPLETED',
+          completedAt: new Date(),
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,
