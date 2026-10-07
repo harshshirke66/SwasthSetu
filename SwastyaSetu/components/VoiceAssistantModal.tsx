@@ -24,6 +24,7 @@ import {
 import { colors, radius, shadow, spacing } from '../constants/theme';
 import { getApiBaseUrl } from '../lib/api';
 import {
+  AnyStepId,
   flowSummary,
   getStepsForForm,
   VoiceFormKind,
@@ -39,13 +40,14 @@ import {
   VoiceFormStepId,
 } from '../lib/voiceParser';
 
-export type { VoiceLanguage, VoiceFormKind };
+export type { VoiceLanguage, VoiceFormKind, AnyStepId };
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   /** Which form's questions to ask — each form has its own sequence */
   formKind?: VoiceFormKind;
+  initialStepId?: AnyStepId;
   patientName?: string;
   onApplyVisit?: (data: ParsedClinicalVoiceData) => void;
   onApplyPatient?: (data: ParsedPatientVoiceData) => void;
@@ -161,6 +163,7 @@ export default function VoiceAssistantModal({
   visible,
   onClose,
   formKind = 'visit',
+  initialStepId,
   patientName = 'Patient',
   onApplyVisit,
   onApplyPatient,
@@ -248,9 +251,26 @@ export default function VoiceAssistantModal({
       setLastHeard('');
       setStepDone(false);
       setBusy(false);
+    } else {
+      if (initialStepId) {
+        const targetIdx = steps.findIndex((s) => s.id === initialStepId);
+        if (targetIdx >= 0) {
+          setStepIndex(targetIdx);
+          setStarted(true);
+          setStepDone(false);
+          setStatusMsg(null);
+          setLastHeard('');
+          setTimeout(() => {
+            askCurrent(targetIdx);
+          }, 350);
+          return;
+        }
+      }
+      setStepIndex(0);
+      setStarted(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }, [visible, initialStepId]);
 
   useEffect(() => {
     if (!listening) {
@@ -282,14 +302,26 @@ export default function VoiceAssistantModal({
   };
 
   const handleStart = () => {
+    const startIdx = initialStepId ? Math.max(0, steps.findIndex((s) => s.id === initialStepId)) : 0;
     setStarted(true);
-    setStepIndex(0);
+    setStepIndex(startIdx);
     setVisitData(emptyVoiceData());
     setPatientData(emptyPatientVoiceData());
     setStepDone(false);
     setLastHeard('');
     setStatusMsg(null);
-    askCurrent(0);
+    askCurrent(startIdx);
+  };
+
+  const jumpToStep = (targetIdx: number) => {
+    if (targetIdx < 0 || targetIdx >= steps.length) return;
+    void hardStopAudio();
+    Speech.stop();
+    setStepIndex(targetIdx);
+    setStepDone(false);
+    setLastHeard('');
+    setStatusMsg(null);
+    setTimeout(() => askCurrent(targetIdx), 300);
   };
 
   const startWebSpeech = (): boolean => {
@@ -497,8 +529,10 @@ export default function VoiceAssistantModal({
             {started ? (
               <View style={styles.progressRow}>
                 {steps.map((s, i) => (
-                  <View
+                  <TouchableOpacity
                     key={s.id}
+                    onPress={() => jumpToStep(i)}
+                    hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                     style={[
                       styles.progressDot,
                       i < stepIndex && styles.progressDone,
@@ -633,13 +667,28 @@ export default function VoiceAssistantModal({
           {started ? (
             <View style={styles.footer}>
               {!stepDone ? (
-                <TouchableOpacity
-                  onPress={handleSkip}
-                  disabled={listening || busy}
-                  style={styles.skipBtn}
-                >
-                  <Text style={styles.skipText}>{ui.skip}</Text>
-                </TouchableOpacity>
+                <>
+                  <TouchableOpacity
+                    onPress={handleSkip}
+                    disabled={listening || busy}
+                    style={styles.skipBtn}
+                  >
+                    <Text style={styles.skipText}>{ui.skip}</Text>
+                  </TouchableOpacity>
+
+                  {filledCount > 0 ? (
+                    <TouchableOpacity
+                      onPress={handleApply}
+                      disabled={listening || busy}
+                      style={[styles.skipBtn, { backgroundColor: '#F0FDFA', borderColor: '#0D9488' }]}
+                    >
+                      <Ionicons name="checkmark-circle" size={15} color="#0D9488" />
+                      <Text style={[styles.skipText, { color: '#0F766E', fontWeight: '700', marginLeft: 4 }]}>
+                        {ui.done}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </>
               ) : (
                 <TouchableOpacity onPress={onClose} style={styles.skipBtn}>
                   <Text style={styles.skipText}>{ui.close}</Text>

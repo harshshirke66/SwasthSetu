@@ -15,7 +15,7 @@ import {
     View,
 } from "react-native";
 
-import VoiceAssistantModal from "../components/VoiceAssistantModal";
+import VoiceAssistantModal, { AnyStepId } from "../components/VoiceAssistantModal";
 import { colors, radius, shadow, spacing } from "../constants/theme";
 import { addPatient } from "../database/database";
 import { syncPendingData } from "../database/sync";
@@ -36,6 +36,7 @@ export default function AddPatientScreen() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [showVoiceModal, setShowVoiceModal] = useState(false);
+  const [voiceInitialStep, setVoiceInitialStep] = useState<AnyStepId | undefined>(undefined);
   const [capturingGps, setCapturingGps] = useState(false);
   const [gps, setGps] = useState<{
     latitude: number;
@@ -269,7 +270,10 @@ Accuracy: ${
         {/* Voice fill for Add Patient — different questions than Visit form */}
         <Pressable
           style={styles.voiceBannerCard}
-          onPress={() => setShowVoiceModal(true)}
+          onPress={() => {
+            setVoiceInitialStep(undefined);
+            setShowVoiceModal(true);
+          }}
         >
           <LinearGradient
             colors={[colors.primaryDark, colors.primary]}
@@ -485,7 +489,10 @@ Accuracy: ${
 
           <Pressable
             style={styles.voiceButton}
-            onPress={() => setShowVoiceModal(true)}
+            onPress={() => {
+              setVoiceInitialStep('notes');
+              setShowVoiceModal(true);
+            }}
           >
             <Ionicons
               name="mic-outline"
@@ -528,8 +535,12 @@ Accuracy: ${
 
       <VoiceAssistantModal
         visible={showVoiceModal}
-        onClose={() => setShowVoiceModal(false)}
+        onClose={() => {
+          setShowVoiceModal(false);
+          setVoiceInitialStep(undefined);
+        }}
         formKind="patient"
+        initialStepId={voiceInitialStep}
         patientName={fullName || "New Patient"}
         onApplyPatient={handleVoiceApply}
       />

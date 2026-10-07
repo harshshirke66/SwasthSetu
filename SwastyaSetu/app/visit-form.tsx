@@ -28,7 +28,7 @@ import * as Location from "expo-location";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import VoiceAssistantModal from "../components/VoiceAssistantModal";
+import VoiceAssistantModal, { AnyStepId } from "../components/VoiceAssistantModal";
 import { colors, radius, shadow, spacing } from "../constants/theme";
 import {
   addPatient,
@@ -227,6 +227,7 @@ export default function VisitForm() {
   const [followUpNeeded, setFollowUpNeeded] = useState(false);
   const [followUpDays, setFollowUpDays] = useState(7);
   const [showVoiceModal, setShowVoiceModal] = useState(false);
+  const [voiceInitialStep, setVoiceInitialStep] = useState<AnyStepId | undefined>(undefined);
 
   // Live Cloud ML Microservice predictions (Render)
   const [cloudDisease, setCloudDisease] = useState<MlDiseaseResult | null>(null);
@@ -1442,7 +1443,10 @@ export default function VisitForm() {
         {/* 🎙️ Voice Assistant Banner for ASHA Field Workers */}
         <TouchableOpacity
           style={styles.voiceBannerCard}
-          onPress={() => setShowVoiceModal(true)}
+          onPress={() => {
+            setVoiceInitialStep(undefined);
+            setShowVoiceModal(true);
+          }}
           activeOpacity={0.88}
         >
           <LinearGradient
@@ -1901,7 +1905,10 @@ export default function VisitForm() {
 
             <Pressable
               style={styles.voiceButton}
-              onPress={() => setShowVoiceModal(true)}
+              onPress={() => {
+                setVoiceInitialStep('symptoms');
+                setShowVoiceModal(true);
+              }}
             >
               <Ionicons
                 name="mic-outline"
@@ -1953,7 +1960,10 @@ export default function VisitForm() {
 
             <Pressable
               style={styles.voiceButton}
-              onPress={() => setShowVoiceModal(true)}
+              onPress={() => {
+                setVoiceInitialStep('notes');
+                setShowVoiceModal(true);
+              }}
             >
               <Ionicons
                 name="mic-outline"
@@ -2211,8 +2221,12 @@ export default function VisitForm() {
       {/* 🎙️ Voice Assistant Modal for ASHA Form Filling */}
       <VoiceAssistantModal
         visible={showVoiceModal}
-        onClose={() => setShowVoiceModal(false)}
+        onClose={() => {
+          setShowVoiceModal(false);
+          setVoiceInitialStep(undefined);
+        }}
         formKind="visit"
+        initialStepId={voiceInitialStep}
         onApplyVisit={handleVoiceApply}
         onApply={handleVoiceApply}
         patientName={displayName}
