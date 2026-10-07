@@ -23,6 +23,7 @@ import {
   ExternalLink,
   Phone,
 } from 'lucide-react';
+import { getDisplayPhotoUrl } from '@/lib/media-utils';
 import { SurveillancePoint } from '@/lib/data-service';
 import 'leaflet/dist/leaflet.css';
 
@@ -79,54 +80,78 @@ export default function SurveillanceMapClient({
   const moderateCount = points.filter((p) => p.riskLevel === 'MODERATE').length;
   const normalCount = points.filter((p) => p.riskLevel === 'NORMAL').length;
 
-  // Initialize Leaflet Map
+  // Initialize Leaflet Map safely without duplicate container initialization
   useEffect(() => {
     let isMounted = true;
 
     async function initMap() {
-      if (!mapContainerRef.current || leafletMapRef.current) return;
+      if (!mapContainerRef.current) return;
 
       const L = (await import('leaflet')).default;
 
-      // Center based on real points or fallback default
-      const defaultCenter: [number, number] =
-        points.length > 0 ? [points[0].latitude, points[0].longitude] : [19.3504, 72.9170];
+      if (!isMounted || !mapContainerRef.current) return;
 
-      const map = L.map(mapContainerRef.current, {
-        center: defaultCenter,
-        zoom: points.length > 0 ? 14 : 12,
-        zoomControl: false,
-      });
-
-      L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-      // ESRI ArcGIS World Dark Gray Base (Free, No API Key Required)
-      L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        {
-          attribution: '&copy; <a href="https://www.esri.com/">Esri</a> &bull; SwasthyaSetu GIS',
-          maxZoom: 16,
+      // Safely tear down existing map instance if already attached
+      if (leafletMapRef.current) {
+        try {
+          leafletMapRef.current.remove();
+        } catch {
+          // ignore
         }
-      ).addTo(map);
-
-      // ESRI World Dark Gray Reference (Towns, Roads, & Boundary Labels)
-      L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-        {
-          maxZoom: 16,
-          opacity: 0.9,
-        }
-      ).addTo(map);
-
-      // Automatically fit bounds if multiple points exist
-      if (points.length > 1) {
-        const bounds = L.latLngBounds(points.map((p) => [p.latitude, p.longitude]));
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+        leafletMapRef.current = null;
       }
 
-      if (isMounted) {
-        leafletMapRef.current = map;
-        renderMarkers(L, map, filteredPoints);
+      // Reset any lingering _leaflet_id left on DOM node from Fast Refresh/HMR
+      const containerNode = mapContainerRef.current as any;
+      if (containerNode._leaflet_id) {
+        containerNode._leaflet_id = null;
+      }
+
+      try {
+        // Center based on real points or fallback default
+        const defaultCenter: [number, number] =
+          points.length > 0 ? [points[0].latitude, points[0].longitude] : [19.3504, 72.9170];
+
+        const map = L.map(mapContainerRef.current, {
+          center: defaultCenter,
+          zoom: points.length > 0 ? 14 : 12,
+          zoomControl: false,
+        });
+
+        L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+        // ESRI ArcGIS World Dark Gray Base (Free, No API Key Required)
+        L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+          {
+            attribution: '&copy; <a href="https://www.esri.com/">Esri</a> &bull; SwasthyaSetu GIS',
+            maxZoom: 16,
+          }
+        ).addTo(map);
+
+        // ESRI World Dark Gray Reference (Towns, Roads, & Boundary Labels)
+        L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+          {
+            maxZoom: 16,
+            opacity: 0.9,
+          }
+        ).addTo(map);
+
+        // Automatically fit bounds if multiple points exist
+        if (points.length > 1) {
+          const bounds = L.latLngBounds(points.map((p) => [p.latitude, p.longitude]));
+          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+        }
+
+        if (isMounted) {
+          leafletMapRef.current = map;
+          renderMarkers(L, map, filteredPoints);
+        } else {
+          map.remove();
+        }
+      } catch (err: any) {
+        console.warn('Leaflet map initialization notice:', err);
       }
     }
 
@@ -135,8 +160,15 @@ export default function SurveillanceMapClient({
     return () => {
       isMounted = false;
       if (leafletMapRef.current) {
-        leafletMapRef.current.remove();
+        try {
+          leafletMapRef.current.remove();
+        } catch {
+          // ignore
+        }
         leafletMapRef.current = null;
+      }
+      if (mapContainerRef.current) {
+        (mapContainerRef.current as any)._leaflet_id = null;
       }
     };
   }, []);
@@ -741,6 +773,16 @@ export default function SurveillanceMapClient({
               <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px' }}>
                 Symptoms: <strong>{selectedPoint.symptoms}</strong>
               </div>
+              {selectedPoint.diagnosticSuggestion && (
+                <div style={{ fontSize: '12px', color: '#C084FC', marginTop: '4px' }}>
+                  AI Diagnosis Suggestion: <strong style={{ color: '#E9D5FF' }}>{selectedPoint.diagnosticSuggestion}</strong>
+                </div>
+              )}
+              {selectedPoint.clinicalTriage && (
+                <div style={{ fontSize: '11.5px', color: '#38BDF8', marginTop: '2px' }}>
+                  Clinical Triage: <span>{selectedPoint.clinicalTriage}</span>
+                </div>
+              )}
             </div>
 
             {/* Photo Viewport (if S3 Photo exists) */}
@@ -755,9 +797,12 @@ export default function SurveillanceMapClient({
                 }}
               >
                 <img
-                  src={selectedPoint.photoUrl}
+                  src={getDisplayPhotoUrl(selectedPoint.photoUrl)}
                   alt="Field Visit Proof"
                   style={{ width: '100%', maxHeight: '260px', objectFit: 'contain', display: 'block' }}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  }}
                 />
                 {selectedPoint.photoWatermark && (
                   <div

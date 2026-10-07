@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   CalendarCheck2,
   Search,
@@ -450,43 +451,69 @@ export default function RequestsClient({
                   {/* Status */}
                   <td>
                     {req.status === 'COMPLETED' ? (
-                      <span className="badge badge-success">Completed</span>
-                    ) : req.status === 'ASSIGNED' || req.status === 'WORKER_CONFIRMED' ? (
-                      <span className="badge badge-info">Assigned</span>
+                      <span className="badge badge-success" style={{ gap: '4px', display: 'inline-flex', alignItems: 'center' }}>
+                        <CheckCircle2 size={12} /> Completed
+                      </span>
+                    ) : req.status === 'WORKER_CONFIRMED' ? (
+                      <span
+                        className="badge badge-success"
+                        style={{
+                          background: 'rgba(16, 185, 129, 0.15)',
+                          color: '#10B981',
+                          border: '1px solid rgba(16, 185, 129, 0.35)',
+                          gap: '4px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          fontWeight: 700,
+                        }}
+                      >
+                        <CheckCircle2 size={12} /> Worker Confirmed
+                      </span>
+                    ) : req.status === 'ASSIGNED' ? (
+                      <span className="badge badge-info" style={{ gap: '4px', display: 'inline-flex', alignItems: 'center' }}>
+                        <Clock size={12} /> Assigned (Pending Worker)
+                      </span>
                     ) : req.status === 'CANCELLED' ? (
                       <span className="badge badge-danger" style={{ background: '#FEE2E2', color: '#B91C1C' }}>
                         Cancelled
                       </span>
                     ) : (
                       <span className="badge badge-warning" style={{ background: '#FEF3C7', color: '#B45309' }}>
-                        Requested
+                        Pending Allocation
                       </span>
                     )}
                   </td>
 
                   {/* Action Buttons */}
                   <td>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
-                        className="btn btn-secondary"
-                        style={{ padding: '5px 10px', fontSize: '11.5px' }}
-                        onClick={() => {
-                          setSelectedRequest(req);
-                          setSelectedWorkerId(req.workerId || '');
-                        }}
-                      >
-                        <UserPlus size={12} />
-                        {req.workerId ? 'Reassign' : 'Allocate'}
-                      </button>
-
-                      {req.status !== 'COMPLETED' && req.status !== 'CANCELLED' && (
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      {req.status === 'COMPLETED' ? (
+                        <Link
+                          href="/visits"
+                          className="btn btn-secondary"
+                          style={{
+                            padding: '5px 10px',
+                            fontSize: '11.5px',
+                            color: '#38BDF8',
+                            textDecoration: 'none',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <ShieldCheck size={12} /> Audit Proofs ➔
+                        </Link>
+                      ) : (
                         <button
                           className="btn btn-secondary"
-                          style={{ padding: '5px 8px', fontSize: '11.5px', color: '#059669' }}
-                          title="Mark as Completed"
-                          onClick={() => handleUpdateStatus(req.id, 'COMPLETED')}
+                          style={{ padding: '5px 10px', fontSize: '11.5px' }}
+                          onClick={() => {
+                            setSelectedRequest(req);
+                            setSelectedWorkerId(req.workerId || '');
+                          }}
                         >
-                          <CheckCircle2 size={13} />
+                          <UserPlus size={12} />
+                          {req.workerId ? 'Reassign' : 'Allocate'}
                         </button>
                       )}
 

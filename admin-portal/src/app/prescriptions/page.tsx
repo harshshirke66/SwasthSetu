@@ -41,6 +41,7 @@ export default function PrescriptionScannerPage() {
   const [s3Url, setS3Url] = useState<string | null>(null);
 
   // Extracted data
+  const [patientName, setPatientName] = useState('');
   const [doctorName, setDoctorName] = useState('');
   const [clinicName, setClinicName] = useState('');
   const [rxDate, setRxDate] = useState('');
@@ -83,7 +84,7 @@ export default function PrescriptionScannerPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           base64: base64Data,
-          patientName: 'Citizen',
+          patientName: patientName || 'Citizen',
         }),
       });
 
@@ -95,13 +96,14 @@ export default function PrescriptionScannerPage() {
       if (data.success) {
         setS3Url(data.s3Url);
         if (data.prescriptionId) setPrescriptionId(data.prescriptionId);
-        setDoctorName(data.doctorName || 'Dr. V. Sharma');
-        setClinicName(data.clinicOrHospital || 'Primary Health Centre (PHC)');
-        setRxDate(data.prescriptionDate || new Date().toLocaleDateString('en-IN'));
-        setDiagnosis(data.diagnosis || 'General Clinical Treatment');
+        setDoctorName(data.doctorName || '');
+        setClinicName(data.clinicOrHospital || '');
+        setPatientName(data.patientName || '');
+        setRxDate(data.prescriptionDate || '');
+        setDiagnosis(data.diagnosis || '');
         setMedicines(data.medicines || []);
         setGeneralAdvice(data.generalAdvice || '');
-        setModelUsed(data.modelUsed || 'gemini-3.8-flash');
+        setModelUsed(data.modelUsed || 'gemini-3.1-flash-lite');
         setConfirmed(false);
       } else {
         alert(data.error || 'Could not scan prescription.');
@@ -404,228 +406,357 @@ export default function PrescriptionScannerPage() {
                 <div
                   style={{
                     background: '#F8FAFC',
-                    borderRadius: '8px',
-                    padding: '12px 16px',
+                    borderRadius: '12px',
+                    padding: '16px',
                     border: '1px solid #E2E8F0',
-                    marginBottom: '16px',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: '12px',
+                    marginBottom: '18px',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                   }}
                 >
-                  <div>
-                    <span style={{ fontSize: '11px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <User size={12} /> Doctor
-                    </span>
-                    <input
-                      type="text"
-                      value={doctorName}
-                      onChange={(e) => setDoctorName(e.target.value)}
-                      style={{
-                        width: '100%',
-                        fontSize: '13px',
-                        fontWeight: '700',
-                        color: '#0F172A',
-                        background: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px dashed #CBD5E1',
-                        padding: '2px 0',
-                        marginTop: '2px',
-                      }}
-                    />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', marginBottom: '12px' }}>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: '700', color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                        <User size={13} color="#0F766E" /> Prescribing Doctor(s)
+                      </label>
+                      <input
+                        type="text"
+                        value={doctorName}
+                        onChange={(e) => setDoctorName(e.target.value)}
+                        placeholder="Doctor Name (e.g. Dr. A. K. Jha)"
+                        style={{
+                          width: '100%',
+                          fontSize: '13px',
+                          fontWeight: '700',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '6px',
+                          padding: '7px 10px',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: '700', color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                        <Building2 size={13} color="#0F766E" /> Clinic / Hospital / Chamber
+                      </label>
+                      <input
+                        type="text"
+                        value={clinicName}
+                        onChange={(e) => setClinicName(e.target.value)}
+                        placeholder="Clinic Name (e.g. Chikitsa Polyclinic)"
+                        style={{
+                          width: '100%',
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '6px',
+                          padding: '7px 10px',
+                        }}
+                      />
+                    </div>
                   </div>
 
-                  <div>
-                    <span style={{ fontSize: '11px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Building2 size={12} /> Clinic / PHC
-                    </span>
-                    <input
-                      type="text"
-                      value={clinicName}
-                      onChange={(e) => setClinicName(e.target.value)}
-                      style={{
-                        width: '100%',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        color: '#0F172A',
-                        background: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px dashed #CBD5E1',
-                        padding: '2px 0',
-                        marginTop: '2px',
-                      }}
-                    />
-                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1.5fr', gap: '12px' }}>
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: '700', color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                        <User size={13} color="#0F766E" /> Patient Name
+                      </label>
+                      <input
+                        type="text"
+                        value={patientName}
+                        onChange={(e) => setPatientName(e.target.value)}
+                        placeholder="Patient Name"
+                        style={{
+                          width: '100%',
+                          fontSize: '13px',
+                          fontWeight: '700',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '6px',
+                          padding: '7px 10px',
+                        }}
+                      />
+                    </div>
 
-                  <div>
-                    <span style={{ fontSize: '11px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Calendar size={12} /> Date
-                    </span>
-                    <input
-                      type="text"
-                      value={rxDate}
-                      onChange={(e) => setRxDate(e.target.value)}
-                      style={{
-                        width: '100%',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                        color: '#0F172A',
-                        background: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px dashed #CBD5E1',
-                        padding: '2px 0',
-                        marginTop: '2px',
-                      }}
-                    />
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: '700', color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                        <Calendar size={13} color="#0F766E" /> Prescription Date
+                      </label>
+                      <input
+                        type="text"
+                        value={rxDate}
+                        onChange={(e) => setRxDate(e.target.value)}
+                        placeholder="DD/MM/YYYY"
+                        style={{
+                          width: '100%',
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '6px',
+                          padding: '7px 10px',
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: '700', color: '#475569', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                        <Info size={13} color="#0F766E" /> Diagnosis / Chief Complaint
+                      </label>
+                      <input
+                        type="text"
+                        value={diagnosis}
+                        onChange={(e) => setDiagnosis(e.target.value)}
+                        placeholder="Clinical Diagnosis / Condition"
+                        style={{
+                          width: '100%',
+                          fontSize: '13px',
+                          fontWeight: '600',
+                          color: '#0F172A',
+                          background: '#FFFFFF',
+                          border: '1px solid #CBD5E1',
+                          borderRadius: '6px',
+                          padding: '7px 10px',
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
 
                 {/* Extracted Medicines List */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                  <h4 style={{ fontSize: '14px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
-                    Extracted Medicines ({medicines.length})
-                  </h4>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <h4 style={{ fontSize: '15px', fontWeight: '800', color: '#0F172A', margin: 0 }}>
+                      Extracted Medicines ({medicines.length})
+                    </h4>
+                    <span
+                      style={{
+                        background: '#E6FFFA',
+                        color: '#0F766E',
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                      }}
+                    >
+                      AI Deciphered ✓
+                    </span>
+                  </div>
                   <button
                     onClick={addMedicine}
                     className="btn btn-secondary"
-                    style={{ fontSize: '11.5px', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                    style={{ fontSize: '11.5px', padding: '5px 12px', display: 'flex', alignItems: 'center', gap: '4px' }}
                   >
                     <Plus size={14} /> Add Medicine
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
-                  {medicines.map((med, index) => (
-                    <div
-                      key={med.id || index}
-                      style={{
-                        background: '#FFFFFF',
-                        border: '1px solid #E2E8F0',
-                        borderRadius: '8px',
-                        padding: '12px 14px',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-                        <span
-                          style={{
-                            background: '#E6FFFA',
-                            color: '#0F766E',
-                            padding: '3px 8px',
-                            borderRadius: '4px',
-                            fontSize: '11px',
-                            fontWeight: '800',
-                          }}
-                        >
-                          Rx {index + 1}
-                        </span>
-                        <input
-                          type="text"
-                          value={med.name}
-                          onChange={(e) => updateMedicine(index, 'name', e.target.value)}
-                          placeholder="Medicine name & strength (e.g. Paracetamol 650mg)"
-                          style={{
-                            flex: 1,
-                            fontSize: '13.5px',
-                            fontWeight: '700',
-                            color: '#0F172A',
-                            border: '1px solid #CBD5E1',
-                            borderRadius: '6px',
-                            padding: '6px 10px',
-                          }}
-                        />
-                        <button
-                          onClick={() => removeMedicine(index)}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#DC2626',
-                            cursor: 'pointer',
-                            padding: '4px',
-                          }}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '8px' }}>
-                        <div>
-                          <label style={{ fontSize: '10px', color: '#64748B', fontWeight: '700', display: 'block' }}>
-                            Dosage
-                          </label>
-                          <input
-                            type="text"
-                            value={med.dosage}
-                            onChange={(e) => updateMedicine(index, 'dosage', e.target.value)}
-                            style={{
-                              width: '100%',
-                              fontSize: '12px',
-                              border: '1px solid #E2E8F0',
-                              borderRadius: '4px',
-                              padding: '4px 6px',
-                            }}
-                          />
-                        </div>
-
-                        <div>
-                          <label style={{ fontSize: '10px', color: '#64748B', fontWeight: '700', display: 'block' }}>
-                            Frequency (1-0-1)
-                          </label>
-                          <input
-                            type="text"
-                            value={med.frequency}
-                            onChange={(e) => updateMedicine(index, 'frequency', e.target.value)}
-                            style={{
-                              width: '100%',
-                              fontSize: '12px',
-                              border: '1px solid #E2E8F0',
-                              borderRadius: '4px',
-                              padding: '4px 6px',
-                            }}
-                          />
-                        </div>
-
-                        <div>
-                          <label style={{ fontSize: '10px', color: '#64748B', fontWeight: '700', display: 'block' }}>
-                            Meal Relation
-                          </label>
-                          <input
-                            type="text"
-                            value={med.foodRelation}
-                            onChange={(e) => updateMedicine(index, 'foodRelation', e.target.value)}
-                            style={{
-                              width: '100%',
-                              fontSize: '12px',
-                              border: '1px solid #E2E8F0',
-                              borderRadius: '4px',
-                              padding: '4px 6px',
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Alarm Schedule */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: '#475569' }}>
-                        <Clock size={13} color="#0F766E" />
-                        <span style={{ fontWeight: '600' }}>Scheduled Alarm Times:</span>
-                        {(med.scheduledTimes || []).map((t, idx) => (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '18px' }}>
+                  {medicines.map((med, index) => {
+                    const isHigh = med.confidence === 'HIGH';
+                    const isLow = med.confidence === 'LOW';
+                    return (
+                      <div
+                        key={med.id || index}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1px solid #E2E8F0',
+                          borderRadius: '10px',
+                          padding: '14px',
+                          boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
                           <span
-                            key={idx}
                             style={{
-                              background: '#F1F5F9',
-                              color: '#0F172A',
-                              padding: '2px 6px',
+                              background: '#0F766E',
+                              color: '#FFFFFF',
+                              padding: '3px 8px',
                               borderRadius: '4px',
-                              fontWeight: '700',
+                              fontSize: '11px',
+                              fontWeight: '800',
                             }}
                           >
-                            {t}
+                            Rx {index + 1}
                           </span>
-                        ))}
+                          <input
+                            type="text"
+                            value={med.name}
+                            onChange={(e) => updateMedicine(index, 'name', e.target.value)}
+                            placeholder="Medicine name & strength (e.g. Paracetamol 650mg)"
+                            style={{
+                              flex: 1,
+                              fontSize: '14px',
+                              fontWeight: '800',
+                              color: '#0F172A',
+                              border: '1px solid #CBD5E1',
+                              borderRadius: '6px',
+                              padding: '7px 10px',
+                              background: '#F8FAFC',
+                            }}
+                          />
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: '800',
+                              padding: '4px 8px',
+                              borderRadius: '4px',
+                              background: isHigh ? '#DCFCE7' : isLow ? '#FEE2E2' : '#FEF3C7',
+                              color: isHigh ? '#15803D' : isLow ? '#B91C1C' : '#B45309',
+                            }}
+                          >
+                            {med.confidence || 'HIGH'}
+                          </span>
+                          <button
+                            onClick={() => removeMedicine(index)}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              color: '#DC2626',
+                              cursor: 'pointer',
+                              padding: '4px',
+                            }}
+                            title="Delete medicine"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '10px' }}>
+                          <div>
+                            <label style={{ fontSize: '11px', color: '#475569', fontWeight: '700', display: 'block', marginBottom: '3px' }}>
+                              Dosage Form
+                            </label>
+                            <input
+                              type="text"
+                              value={med.dosage}
+                              onChange={(e) => updateMedicine(index, 'dosage', e.target.value)}
+                              placeholder="1 Tablet"
+                              style={{
+                                width: '100%',
+                                fontSize: '12.5px',
+                                border: '1px solid #E2E8F0',
+                                borderRadius: '6px',
+                                padding: '6px 8px',
+                              }}
+                            />
+                          </div>
+
+                          <div>
+                            <label style={{ fontSize: '11px', color: '#475569', fontWeight: '700', display: 'block', marginBottom: '3px' }}>
+                              Frequency (1-0-1 / OD / SOS)
+                            </label>
+                            <input
+                              type="text"
+                              value={med.frequency}
+                              onChange={(e) => updateMedicine(index, 'frequency', e.target.value)}
+                              placeholder="1-0-1"
+                              style={{
+                                width: '100%',
+                                fontSize: '12.5px',
+                                border: '1px solid #E2E8F0',
+                                borderRadius: '6px',
+                                padding: '6px 8px',
+                              }}
+                            />
+                          </div>
+
+                          <div>
+                            <label style={{ fontSize: '11px', color: '#475569', fontWeight: '700', display: 'block', marginBottom: '3px' }}>
+                              Meal Relation
+                            </label>
+                            <input
+                              type="text"
+                              value={med.foodRelation}
+                              onChange={(e) => updateMedicine(index, 'foodRelation', e.target.value)}
+                              placeholder="After Food / Before Food"
+                              style={{
+                                width: '100%',
+                                fontSize: '12.5px',
+                                border: '1px solid #E2E8F0',
+                                borderRadius: '6px',
+                                padding: '6px 8px',
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Clinical Decipher Notes */}
+                        {med.notes ? (
+                          <div
+                            style={{
+                              background: '#F0FDFA',
+                              border: '1px solid #CCFBF1',
+                              borderRadius: '6px',
+                              padding: '6px 10px',
+                              fontSize: '11.5px',
+                              color: '#0F766E',
+                              marginBottom: '8px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <span>💡</span>
+                            <span><strong>Clinical Note:</strong> {med.notes}</span>
+                          </div>
+                        ) : null}
+
+                        {/* Alarm Schedule */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11.5px', color: '#475569', flexWrap: 'wrap' }}>
+                          <Clock size={13} color="#0F766E" />
+                          <span style={{ fontWeight: '700', color: '#334155' }}>Scheduled Alarms:</span>
+                          {(med.scheduledTimes || []).map((t, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                background: '#F1F5F9',
+                                color: '#0F172A',
+                                padding: '3px 8px',
+                                borderRadius: '4px',
+                                fontWeight: '700',
+                                fontSize: '11px',
+                                border: '1px solid #E2E8F0',
+                              }}
+                            >
+                              🔔 {t}
+                            </span>
+                          ))}
+                          {med.timingText && (
+                            <span style={{ color: '#64748B', fontSize: '11px', marginLeft: '4px' }}>
+                              ({med.timingText})
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
+
+                {/* Doctor's General Advice Banner */}
+                {generalAdvice ? (
+                  <div
+                    style={{
+                      background: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '8px',
+                      padding: '12px 14px',
+                      marginBottom: '16px',
+                    }}
+                  >
+                    <h5 style={{ fontSize: '12px', fontWeight: '800', color: '#475569', margin: '0 0 4px 0' }}>
+                      📋 Doctor's Instructions & Follow-up
+                    </h5>
+                    <p style={{ fontSize: '12.5px', color: '#1E293B', margin: 0, lineHeight: '18px' }}>
+                      {generalAdvice}
+                    </p>
+                  </div>
+                ) : null}
 
                 {/* Confirmation Box */}
                 {confirmed ? (

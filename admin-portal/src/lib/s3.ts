@@ -128,3 +128,53 @@ export async function deleteFileFromS3(key: string): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Retrieves the raw binary buffer and content type for an object stored in S3
+ */
+export async function getObjectFromS3(
+  key: string
+): Promise<{ buffer: Buffer; contentType: string } | null> {
+  try {
+    const command = new GetObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: key,
+    });
+    const response = await s3Client.send(command);
+    if (!response.Body) return null;
+    const byteArray = await response.Body.transformToByteArray();
+    return {
+      buffer: Buffer.from(byteArray),
+      contentType: response.ContentType || 'image/jpeg',
+    };
+  } catch (err) {
+    console.error('getObjectFromS3 error for key', key, err);
+    return null;
+  }
+}
+
+/**
+ * Converts private Neon S3 storage URLs or raw keys into an authenticated proxy viewing URL
+ */
+export function resolveMediaUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl) return undefined;
+  if (rawUrl.startsWith('/api/') || rawUrl.startsWith('data:')) return rawUrl;
+
+  if (rawUrl.includes('neon.tech') || rawUrl.includes('swasthyasetu-uploads')) {
+    const match = rawUrl.match(/swasthyasetu-uploads\/(.+)$/);
+    if (match) {
+      return `/api/storage/view?key=${encodeURIComponent(match[1])}`;
+    }
+    return `/api/storage/view?url=${encodeURIComponent(rawUrl)}`;
+  }
+
+  if (
+    rawUrl.startsWith('visits/') ||
+    rawUrl.startsWith('prescriptions/') ||
+    rawUrl.startsWith('uploads/')
+  ) {
+    return `/api/storage/view?key=${encodeURIComponent(rawUrl)}`;
+  }
+
+  return rawUrl;
+}

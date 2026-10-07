@@ -221,3 +221,19 @@ model VaccinationRecord {
   @@map("vaccination_records")
 }
 
+model IncentiveRule {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  category    String
+  description String
+  amount      Float
+  unit        String   @default("per verified visit")
+  isActive    Boolean  @default(true)
+  updatedBy   String   @default("Medical Officer Admin")
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+
+  @@map("incentive_rules")
+}
+

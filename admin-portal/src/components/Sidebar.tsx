@@ -16,6 +16,7 @@ import {
   X,
   Activity,
   FileText,
+  Coins,
 } from 'lucide-react';
 import { useMobileNav } from '@/components/AdminLayoutShell';
 
@@ -26,20 +27,20 @@ type NavItem = {
   badge?: string;
 };
 
-const CITIZEN_NAV_ITEMS: NavItem[] = [
-  { href: '/', label: 'Executive Command Center', icon: LayoutDashboard },
-  { href: '/surveillance', label: 'Disease Outbreak GIS Map', icon: Activity, badge: 'LIVE' },
-  { href: '/citizens', label: 'Citizens & Family Roster', icon: Home },
-  { href: '/requests', label: 'Doorstep Visit Requests', icon: CalendarCheck2 },
-  { href: '/vaccines', label: 'Immunization & Vaccines', icon: Syringe },
-  { href: '/prescriptions', label: 'Doctor Prescription OCR', icon: FileText, badge: 'AI' },
+const WORKFLOW_NAV_ITEMS: NavItem[] = [
+  { href: '/', label: 'Command Center', icon: LayoutDashboard },
+  { href: '/requests', label: '1. Visit Requests', icon: CalendarCheck2, badge: 'BOOKINGS' },
+  { href: '/allocation', label: '2. Smart Dispatch', icon: GitPullRequest, badge: 'ASSIGN' },
+  { href: '/visits', label: '3. Completed Visits & Audit', icon: ShieldCheck, badge: 'APPROVE' },
+  { href: '/incentives', label: '4. Incentive Ledger', icon: Wallet, badge: 'PAYOUTS' },
 ];
 
-const WORKER_NAV_ITEMS: NavItem[] = [
+const REGISTRY_NAV_ITEMS: NavItem[] = [
+  { href: '/surveillance', label: 'Disease Outbreak GIS Map', icon: Activity, badge: 'LIVE' },
+  { href: '/citizens', label: 'Citizens & Family Roster', icon: Home },
   { href: '/workers', label: 'Worker Approvals & Roster', icon: UserCheck },
-  { href: '/allocation', label: 'Smart Allocation Engine', icon: GitPullRequest },
-  { href: '/visits', label: 'Geofenced Visit Proofs', icon: ShieldCheck },
-  { href: '/incentives', label: 'Incentive Ledger', icon: Wallet },
+  { href: '/incentive-rates', label: 'Worker Income & Rates', icon: Coins, badge: 'PRICING' },
+  { href: '/vaccines', label: 'Immunization & Vaccines', icon: Syringe },
 ];
 
 export default function Sidebar() {
@@ -78,9 +79,9 @@ export default function Sidebar() {
       </div>
 
       <nav className="sidebar-nav">
-        {/* Section 1: Citizens & Household Health */}
-        <span className="nav-section-label">Citizen & Family Health</span>
-        {CITIZEN_NAV_ITEMS.map((item) => {
+        {/* Section 1: End-to-End Field Visit Lifecycle */}
+        <span className="nav-section-label">Field Visit Lifecycle</span>
+        {WORKFLOW_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
 
@@ -98,11 +99,11 @@ export default function Sidebar() {
           );
         })}
 
-        {/* Section 2: Field Healthcare Operations */}
+        {/* Section 2: Clinical Registries & GIS */}
         <span className="nav-section-label" style={{ marginTop: '16px' }}>
-          Field Healthcare Workforce
+          Clinical Registries & GIS
         </span>
-        {WORKER_NAV_ITEMS.map((item) => {
+        {REGISTRY_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
 

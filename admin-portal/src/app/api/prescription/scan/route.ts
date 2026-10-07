@@ -19,50 +19,49 @@ export interface ExtractedMedicine {
 }
 
 const PRESCRIPTION_PROMPT = `
-You are an expert clinical pharmacist and AI medical OCR specialist for the National Health Mission (India).
-Analyze the attached doctor's prescription slip image (which may be handwritten in cursive medical shorthand or printed).
+You are an expert Indian clinical pharmacologist and medical document handwriting OCR specialist for the National Health Mission (India).
+Analyze the attached doctor's prescription slip image (which contains printed letterhead and handwritten medical cursive).
 
-Your objective is to safely and accurately identify all prescribed medicines, dosages, frequencies, and administration timings.
-
-INDIAN MEDICAL SHORTHAND RULES TO APPLY:
-1. Frequency abbreviations:
-   - "OD" or "1-0-0" or "0-0-1" -> Once a day
-   - "BD" or "BID" or "1-0-1" -> Twice a day (Morning & Night)
-   - "TDS" or "TID" or "1-1-1" -> Thrice a day (Morning, Afternoon, Night)
-   - "QID" or "1-1-1-1" -> 4 times a day
-   - "SOS" or "PRN" -> As needed / emergency only
-2. Food relationship:
-   - "AC" or "Khali pet" -> Before Food
-   - "PC" or "Khane ke baad" -> After Food
-   - "HS" -> At Bedtime
-3. Default alarm schedules:
-   - Morning: "08:30 AM"
-   - Afternoon: "01:30 PM"
-   - Evening / Night: "08:30 PM"
-4. Safety & Confidence:
-   - If handwriting for a medicine is faint, ambiguous, or partly illegible, mark confidence as "LOW" or "MEDIUM" and specify notes explaining why verification is essential.
-   - Do NOT guess dangerous narcotics or narrow-therapeutic index drugs if illegible.
+Your objective is to safely, completely, and accurately extract:
+1. Header & Doctors:
+   - Identify the doctor(s) name(s), qualifications (MBBS, MD, CAS, MS, etc.), registration numbers, and clinic/hospital/polyclinic name and city printed on the top letterhead.
+2. Patient Details:
+   - Patient name (look for Name / नाम), Age, Gender, and the exact Prescription Date written on the slip (DD/MM/YYYY).
+3. Handwritten Clinical Medicines (Rx):
+   - Carefully decipher every prescribed medicine, tablet, syrup, capsule, or drop.
+   - Map abbreviated names to standard Indian pharmacopeia names (e.g. PCM / Dolo -> Paracetamol 650mg, Pantocid / Pantop -> Pantoprazole 40mg, Cetirizine / Levocet -> Cetirizine 10mg, Azithral -> Azithromycin, etc.).
+   - Extract the exact dosage form (1 Tablet, 1 Capsule, 5ml Syrup).
+   - Frequency: "1-0-1" (Morning & Night), "1-0-0" (Morning), "0-0-1" (Night), "1-1-1" (TDS), "SOS" (As needed).
+   - Timing & Food relation: "Before Food" (Khali pet / AC) vs "After Food" (Khane ke baad / PC).
+   - Duration in days.
+   - Recommended Alarm Times (e.g. ["08:30 AM", "08:30 PM"]).
+   - Confidence: "HIGH", "MEDIUM", or "LOW".
+   - Notes: Specific clinical purpose or instruction (e.g. "For fever relief", "Empty stomach", "At bedtime").
+4. Diagnosis & Advice:
+   - Provisional diagnosis or chief complaint.
+   - General doctor advice, rest, or follow-up instructions.
 
 Respond ONLY with valid, raw JSON (no markdown formatting, no code blocks, no backticks):
 {
-  "doctorName": "Dr. Name (if visible, else Unknown)",
-  "clinicOrHospital": "Hospital/Clinic name (if visible, else null)",
-  "prescriptionDate": "DD/MM/YYYY (if visible, else current date)",
-  "diagnosis": "Chief complaint or provisional diagnosis if mentioned, else null",
+  "doctorName": "Doctor full name and qualification from header",
+  "clinicOrHospital": "Hospital or Clinic name and city from header",
+  "prescriptionDate": "DD/MM/YYYY",
+  "patientName": "Patient name",
+  "diagnosis": "Provisional diagnosis or clinical symptoms",
   "medicines": [
     {
-      "name": "Standardized Brand or Generic Name with strength (e.g. Paracetamol 650mg, Pantocid 40mg, Amoxicillin 500mg)",
-      "dosage": "Form and quantity (e.g. 1 Tablet, 5ml Syrup, 1 Capsule)",
-      "frequency": "Standard frequency (e.g. 1-0-1, OD, BD, TDS, SOS)",
-      "timingText": "Easy explanation (e.g. Subah aur Raat, Dopahar)",
+      "name": "Standardized Brand & Generic Name with Strength",
+      "dosage": "1 Tablet / 1 Capsule / 5ml Syrup",
+      "frequency": "1-0-1 / 1-0-0 / 0-0-1 / 1-1-1 / SOS",
+      "timingText": "Subah aur Raat / Khali Pet / Raat ko",
       "foodRelation": "After Food | Before Food | With Food | Anytime",
       "durationDays": 5,
       "scheduledTimes": ["08:30 AM", "08:30 PM"],
       "confidence": "HIGH | MEDIUM | LOW",
-      "notes": "Any special instructions or precautions"
+      "notes": "Deciphered clinical instruction"
     }
   ],
-  "generalAdvice": "General doctor instructions like rest, drink fluids, etc."
+  "generalAdvice": "General doctor instructions like rest, drink fluids, follow-up date"
 }
 `;
 
@@ -113,51 +112,62 @@ export async function POST(request: Request) {
     let parsedResult: any = null;
     let modelUsed = 'fallback';
 
-    // 2. Try Gemini 3.8 Flash (Official Google AI Studio flagship)
+    // 2. Try Google Gemini Vision Models with adaptive waterfall
     const geminiApiKey = process.env.GEMINI_API_KEY;
-    if (geminiApiKey && cleanBase64) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiApiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    {
-                      text: PRESCRIPTION_PROMPT,
-                    },
-                    {
-                      inlineData: {
-                        mimeType,
-                        data: cleanBase64,
-                      },
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                temperature: 0.1,
-              },
-            }),
-          }
-        );
+    const GEMINI_CANDIDATE_MODELS = [
+      'gemini-3.1-flash-lite',
+      'gemini-3-flash-preview',
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+      'gemini-2.5-flash',
+    ];
 
-        if (response.ok) {
-          const data = await response.json();
-          const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (textResponse) {
-            parsedResult = JSON.parse(textResponse);
-            modelUsed = 'gemini-3.8-flash';
+    if (geminiApiKey && cleanBase64) {
+      for (const m of GEMINI_CANDIDATE_MODELS) {
+        try {
+          const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${geminiApiKey}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      {
+                        text: PRESCRIPTION_PROMPT,
+                      },
+                      {
+                        inlineData: {
+                          mimeType,
+                          data: cleanBase64,
+                        },
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  responseMimeType: 'application/json',
+                  temperature: 0.1,
+                },
+              }),
+            }
+          );
+
+          if (response.ok) {
+            const data = await response.json();
+            const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (textResponse) {
+              parsedResult = JSON.parse(textResponse);
+              modelUsed = m;
+              break;
+            }
+          } else {
+            console.warn(`Gemini model ${m} returned ${response.status}, trying next fallback...`);
           }
-        } else {
-          console.warn('Gemini 3.8 Flash API error:', response.status, await response.text());
+        } catch (geminiErr) {
+          console.warn(`Gemini model ${m} error:`, geminiErr);
         }
-      } catch (geminiErr) {
-        console.warn('Gemini 3.8 Flash execution error:', geminiErr);
       }
     }
 
@@ -276,10 +286,11 @@ export async function POST(request: Request) {
 
     // Save to Neon PostgreSQL for audit history
     let prescriptionId = '';
+    const resolvedPatientName = parsedResult.patientName || patientName || 'Citizen';
     try {
       const record = await prisma.prescription.create({
         data: {
-          patientName: patientName || 'Citizen',
+          patientName: resolvedPatientName,
           doctorName: parsedResult.doctorName || 'Doctor',
           clinicName: parsedResult.clinicOrHospital || null,
           prescriptionDate: parsedResult.prescriptionDate || null,
@@ -299,6 +310,7 @@ export async function POST(request: Request) {
       success: true,
       prescriptionId,
       s3Url,
+      patientName: resolvedPatientName,
       doctorName: parsedResult.doctorName || 'Doctor',
       clinicOrHospital: parsedResult.clinicOrHospital,
       prescriptionDate: parsedResult.prescriptionDate,

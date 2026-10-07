@@ -28,7 +28,6 @@ export async function POST(request: Request) {
         include: {
           visits: {
             where: {
-              proofStatus: 'verified',
               incentiveStatus: { not: 'paid' },
             },
           },
@@ -39,9 +38,9 @@ export async function POST(request: Request) {
 
       let accruedAmount = worker.visits.reduce((sum, v) => sum + v.incentiveAmount, 0);
 
-      // If worker has no unpaid visits but was selected, give standard NHM cycle allocation (e.g. ₹500 minimum or accrued)
+      // If worker has no unpaid visits recorded
       if (accruedAmount === 0) {
-        accruedAmount = 450.0;
+        continue;
       }
 
       const txRef = `PFMS-MH-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -59,15 +58,16 @@ export async function POST(request: Request) {
         },
       });
 
-      // Mark associated visits as paid
+      // Mark associated visits as paid and verified
       if (worker.visits.length > 0) {
         await prisma.visit.updateMany({
           where: {
             workerId: worker.id,
-            proofStatus: 'verified',
+            incentiveStatus: { not: 'paid' },
           },
           data: {
             incentiveStatus: 'paid',
+            proofStatus: 'verified',
           },
         });
       }

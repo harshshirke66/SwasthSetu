@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { sendWorkerApprovalEmail } from './email-service';
+import { resolveMediaUrl } from './s3';
 
 export type WorkerData = {
   id: string;
@@ -65,6 +66,14 @@ export type VisitProofData = {
   latitude?: number | null;
   longitude?: number | null;
   notes?: string | null;
+  diagnosticSuggestion?: string;
+  clinicalTriage?: string;
+  symptoms?: string;
+  highRisk?: boolean;
+  pregnant?: boolean;
+  vaccinationDue?: boolean;
+  malnutritionRisk?: boolean;
+  incentiveBreakdown?: { label: string; amount: number }[];
 };
 
 export type SurveillancePoint = {
@@ -97,6 +106,8 @@ export type SurveillancePoint = {
   photoWatermark?: string;
   verifiedAbhaId?: string;
   distanceMeters?: number;
+  diagnosticSuggestion?: string;
+  clinicalTriage?: string;
 };
 
 export type WorkerPaymentData = {
@@ -408,6 +419,30 @@ export async function getVisitProofs(): Promise<VisitProofData[]> {
       const bypassMatch = notes.match(/\[ABHA Bypass Reason:\s*([^\]]+)\]/);
       const s3Match = notes.match(/\[Neon S3 Photo:\s*([^\]]+)\]/);
       const watermarkMatch = notes.match(/\[Live Photo Proof:\s*([^\]]+)\]/);
+      const diagMatch = notes.match(/\[Diagnostic Suggestion:\s*([^\]]+)\]/);
+      const triageMatch = notes.match(/\[Clinical Triage:\s*([^\]]+)\]/);
+
+      // Itemized incentive breakdown for audit transparency
+      const breakdown: { label: string; amount: number }[] = [
+        { label: 'Base Survey', amount: 50.0 },
+      ];
+      if (v.pregnant) breakdown.push({ label: 'Maternal ANC Care', amount: 35.0 });
+      if (v.highRisk) breakdown.push({ label: 'High-Risk Triage', amount: 30.0 });
+      if (v.vaccinationDue) breakdown.push({ label: 'Vaccine Follow-Up', amount: 25.0 });
+      if (v.malnutritionRisk) breakdown.push({ label: 'Child Malnutrition', amount: 20.0 });
+      if (triageMatch && !v.highRisk) breakdown.push({ label: 'Clinical Triage Evaluation', amount: 20.0 });
+
+      const rawSum = breakdown.reduce((sum, item) => sum + item.amount, 0);
+      const finalAmount = v.incentiveAmount > 0 ? v.incentiveAmount : rawSum;
+
+      if (Math.abs(rawSum - finalAmount) > 0.01) {
+        const diff = finalAmount - rawSum;
+        if (breakdown.length === 1) {
+          breakdown[0].amount = finalAmount;
+        } else {
+          breakdown.push({ label: diff > 0 ? 'Field Health Bonus' : 'Rate Adjustment', amount: diff });
+        }
+      }
 
       return {
         id: v.id,
@@ -420,23 +455,31 @@ export async function getVisitProofs(): Promise<VisitProofData[]> {
         time: v.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
         distanceMeters: Math.round(v.distanceFromHousehold ?? 0),
         proofStatus: v.proofStatus as VisitProofData['proofStatus'],
-        incentiveAmount: v.incentiveAmount,
+        incentiveAmount: finalAmount,
         incentiveStatus: v.incentiveStatus as VisitProofData['incentiveStatus'],
-        vitals: {
-          bp: v.bp ?? undefined,
-          pulse: v.pulse ?? undefined,
-          spo2: v.spo2 ?? undefined,
-          temperature: v.temperature ?? undefined,
-          weight: v.weight ?? undefined,
-        },
-        verifiedAbhaId: abhaMatch ? abhaMatch[1] : (v.familyMember.healthId || undefined),
-        abhaBypassReason: bypassMatch ? bypassMatch[1] : undefined,
-        photoUrl: s3Match ? s3Match[1] : undefined,
-        photoWatermark: watermarkMatch ? watermarkMatch[1] : undefined,
-        latitude: v.checkInLatitude,
-        longitude: v.checkInLongitude,
-        notes: v.notes,
-      };
+          incentiveBreakdown: breakdown,
+          vitals: {
+            bp: v.bp ?? undefined,
+            pulse: v.pulse ?? undefined,
+            spo2: v.spo2 ?? undefined,
+            temperature: v.temperature ?? undefined,
+            weight: v.weight ?? undefined,
+          },
+          verifiedAbhaId: abhaMatch ? abhaMatch[1] : (v.familyMember.healthId || undefined),
+          abhaBypassReason: bypassMatch ? bypassMatch[1] : undefined,
+          photoUrl: resolveMediaUrl(s3Match ? s3Match[1] : undefined),
+          photoWatermark: watermarkMatch ? watermarkMatch[1] : undefined,
+          latitude: v.checkInLatitude,
+          longitude: v.checkInLongitude,
+          notes: v.notes,
+          diagnosticSuggestion: diagMatch ? diagMatch[1] : undefined,
+          clinicalTriage: triageMatch ? triageMatch[1] : undefined,
+          symptoms: v.symptoms || undefined,
+          highRisk: v.highRisk,
+          pregnant: v.pregnant,
+          vaccinationDue: v.vaccinationDue,
+          malnutritionRisk: v.malnutritionRisk,
+        };
     });
   } catch (error) {
     console.error('getVisitProofs DB error:', error);
@@ -779,10 +822,12 @@ export async function getSurveillanceCases(): Promise<SurveillancePoint[]> {
         symptoms: v.symptoms || 'None reported',
         date: v.createdAt.toISOString().split('T')[0],
         time: v.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-        photoUrl: s3Match ? s3Match[1] : undefined,
+        photoUrl: resolveMediaUrl(s3Match ? s3Match[1] : undefined),
         photoWatermark: watermarkMatch ? watermarkMatch[1] : undefined,
         verifiedAbhaId: abhaMatch ? abhaMatch[1] : (v.familyMember?.healthId || undefined),
         distanceMeters: v.distanceFromHousehold ? Math.round(v.distanceFromHousehold) : undefined,
+        diagnosticSuggestion: notes.match(/\[Diagnostic Suggestion:\s*([^\]]+)\]/)?.[1] || undefined,
+        clinicalTriage: notes.match(/\[Clinical Triage:\s*([^\]]+)\]/)?.[1] || undefined,
       });
     });
 

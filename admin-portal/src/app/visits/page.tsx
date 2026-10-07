@@ -12,17 +12,17 @@ export default async function VisitsPage() {
   return (
     <>
       <Header
-        title="Geofenced Visit Proofs & Audit"
-        subtitle="Anti-fraud verification: GPS distance checks, ABDM identity validation, and live camera physical visit proofs"
+        title="3. Completed Visits & Approval Engine"
+        subtitle="Step 3 in Field Workflow: Verify submitted visits with live photo proof, GPS geofencing, ABDM ABHA ID, AI clinical diagnosis, and approve incentives"
       />
 
       <main className="main-content">
         <div style={{ marginBottom: '24px' }}>
           <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-heading)' }}>
-            Field Visit Audit Ledger
+            Completed Field Visits & Medical Audit
           </h2>
           <p style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-            Visits within 100 meters of registered households with verified ABDM ID and physical photo proof are eligible for instant incentive approval
+            Review completed visits submitted by ASHA workers: Inspect anti-tamper camera proofs, ABDM verified health records, GPS geofence compliance, and AI clinical triage before approving incentives.
           </p>
         </div>
 

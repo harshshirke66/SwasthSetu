@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { uploadBase64ImageToS3 } from '@/lib/s3';
+import { getIncentiveRules, calculateVisitBreakdown } from '@/lib/incentive-rules';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -99,17 +100,28 @@ export async function POST(request: Request) {
     const isVerified = computedDistance <= 100;
     const verifiedStatus = proofStatus || (isVerified ? 'verified' : 'suspicious');
 
-    // Standard NHM / ASHA task-based incentive:
-    // Base ₹50 + Maternal Care ₹30 + High-Risk ₹25 + Vaccination Due ₹20 + Malnutrition Screening ₹15
-    let calculatedIncentive = body.incentiveAmount ? Number(body.incentiveAmount) : 50.0;
-    if (!body.incentiveAmount) {
+    // Standard NHM / ASHA task-based dynamic incentive from admin configuration:
+    let calculatedIncentive = 50.0;
+    try {
+      const rules = await getIncentiveRules();
+      const calc = calculateVisitBreakdown(rules, {
+        pregnant: Boolean(pregnant),
+        highRisk: Boolean(highRisk),
+        vaccinationDue: Boolean(vaccinationDue),
+        malnutritionRisk: Boolean(malnutritionRisk),
+        verifiedAbha: Boolean(body.verifiedAbhaId || body.abhaVerified),
+      });
+      calculatedIncentive = calc.totalAmount;
+    } catch {
       calculatedIncentive = 50.0;
-      if (pregnant) calculatedIncentive += 30.0;
-      if (highRisk) calculatedIncentive += 25.0;
-      if (vaccinationDue) calculatedIncentive += 20.0;
-      if (malnutritionRisk) calculatedIncentive += 15.0;
+      if (pregnant) calculatedIncentive += 35.0;
+      if (highRisk) calculatedIncentive += 30.0;
+      if (vaccinationDue) calculatedIncentive += 25.0;
+      if (malnutritionRisk) calculatedIncentive += 20.0;
     }
-    const incentiveAmt = isVerified ? calculatedIncentive : 0.0;
+
+    const incentiveAmt = calculatedIncentive;
+    const initialIncentiveStatus = isVerified ? 'eligible' : 'pending';
 
     let auditNotes = notes || '';
     if (body.verifiedAbhaId || body.abhaVerified) {
