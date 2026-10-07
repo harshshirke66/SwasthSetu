@@ -116,6 +116,70 @@ function speechCode(lang: VoiceLanguage) {
   return lang === 'mr' ? 'mr-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
 }
 
+function localizeExtractedItem(item: string, lang: VoiceLanguage): string {
+  if (lang === 'en') return item;
+  const colonIdx = item.indexOf(':');
+  if (colonIdx === -1) return item;
+  const key = item.slice(0, colonIdx).trim().toLowerCase();
+  const val = item.slice(colonIdx + 1).trim();
+
+  const labelsHi: Record<string, string> = {
+    name: 'नाम',
+    age: 'उम्र',
+    gender: 'लिंग',
+    phone: 'फ़ोन',
+    village: 'गाँव',
+    address: 'पता',
+    pregnant: 'गर्भवती',
+    'high risk': 'हाई रिस्क',
+    notes: 'नोट्स',
+    temp: 'तापमान',
+    pulse: 'पल्स',
+    bp: 'बीपी',
+    spo2: 'ऑक्सीजन (SpO2)',
+    weight: 'वजन',
+    vaccine: 'टीका',
+    malnutrition: 'कुपोषण',
+    symptoms: 'लक्षण',
+    'follow-up': 'फॉलो-अप',
+  };
+
+  const labelsMr: Record<string, string> = {
+    name: 'नाव',
+    age: 'वय',
+    gender: 'लिंग',
+    phone: 'फोन',
+    village: 'गाव',
+    address: 'पत्ता',
+    pregnant: 'गरोदर',
+    'high risk': 'हाय रिस्क',
+    notes: 'नोट्स',
+    temp: 'तापमान',
+    pulse: 'पल्स',
+    bp: 'बीपी',
+    spo2: 'ऑक्सिजन (SpO2)',
+    weight: 'वजन',
+    vaccine: 'लस',
+    malnutrition: 'कुपोषण',
+    symptoms: 'लक्षणे',
+    'follow-up': 'पुन्हा भेट',
+  };
+
+  const map = lang === 'mr' ? labelsMr : labelsHi;
+  const localizedKey = map[key] || key;
+
+  let localizedVal = val;
+  if (/^yes$/i.test(val)) localizedVal = lang === 'mr' ? 'होय' : 'हाँ';
+  else if (/^no$/i.test(val)) localizedVal = lang === 'mr' ? 'नाही' : 'नहीं';
+  else if (/^male$/i.test(val)) localizedVal = 'पुरुष';
+  else if (/^female$/i.test(val)) localizedVal = lang === 'mr' ? 'स्त्री' : 'महिला';
+  else if (val.includes('days')) {
+    localizedVal = val.replace('days', lang === 'mr' ? 'दिवस' : 'दिन');
+  }
+
+  return `${localizedKey}: ${localizedVal}`;
+}
+
 function guessMime(uri: string) {
   const name = uri.split('?')[0].toLowerCase();
   if (name.endsWith('.webm')) return { mimeType: 'audio/webm', filename: 'recording.webm' };
@@ -641,7 +705,9 @@ export default function VoiceAssistantModal({
 
                 {lastHeard ? (
                   <View style={styles.heardBox}>
-                    <Text style={styles.heardLabel}>Transcript</Text>
+                    <Text style={styles.heardLabel}>
+                      {lang === 'hi' ? 'सुना गया विवरण' : lang === 'mr' ? 'ऐकलेला तपशील' : 'Transcript'}
+                    </Text>
                     <Text style={styles.heardText}>{lastHeard}</Text>
                   </View>
                 ) : null}
@@ -654,7 +720,7 @@ export default function VoiceAssistantModal({
                     <View style={styles.badges}>
                       {filledItems.map((item) => (
                         <View key={item} style={styles.badge}>
-                          <Text style={styles.badgeText}>{item}</Text>
+                          <Text style={styles.badgeText}>{localizeExtractedItem(item, lang)}</Text>
                         </View>
                       ))}
                     </View>

@@ -29,7 +29,7 @@ import {
   UserProfile,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useLanguage } from '../../lib/i18n';
+import { translateGender, translateRelationship, useLanguage } from '../../lib/i18n';
 
 function formatLocation(loc?: string | null): string {
   if (!loc || !loc.trim()) return 'Registered Ward';
@@ -46,23 +46,6 @@ function getInitials(name?: string | null): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-function getRelationshipBadge(rel?: string | null): { label: string; bg: string; color: string } {
-  const r = (rel || '').toLowerCase();
-  if (r === 'self' || r === 'head') {
-    return { label: 'Head / Self', bg: '#CCFBF1', color: '#0F766E' };
-  }
-  if (r === 'spouse' || r === 'wife' || r === 'husband') {
-    return { label: 'Spouse', bg: '#FEF3C7', color: '#B45309' };
-  }
-  if (r === 'son' || r === 'daughter' || r === 'child') {
-    return { label: 'Child', bg: '#EEF2FF', color: '#4338CA' };
-  }
-  if (r === 'mother' || r === 'father' || r === 'parent') {
-    return { label: 'Elder', bg: '#FCE7F3', color: '#BE185D' };
-  }
-  return { label: rel || 'Family', bg: '#F1F5F9', color: '#475569' };
 }
 
 export default function HomeScreen() {
@@ -267,7 +250,7 @@ export default function HomeScreen() {
               <Ionicons name="people" size={15} color="#5EEAD4" />
               <Text style={styles.statNumber}>{familyMembers.length}</Text>
             </View>
-            <Text style={styles.statLabel}>Family Members</Text>
+            <Text style={styles.statLabel}>{t.statFamilyMembers}</Text>
           </TouchableOpacity>
 
           <View style={styles.statDivider} />
@@ -281,7 +264,7 @@ export default function HomeScreen() {
               <Ionicons name="calendar" size={15} color="#5EEAD4" />
               <Text style={styles.statNumber}>{appointments.length}</Text>
             </View>
-            <Text style={styles.statLabel}>Doorstep Visits</Text>
+            <Text style={styles.statLabel}>{t.statDoorstepVisits}</Text>
           </TouchableOpacity>
 
           <View style={styles.statDivider} />
@@ -297,7 +280,7 @@ export default function HomeScreen() {
                 {pregnantMembers.length}
               </Text>
             </View>
-            <Text style={styles.statLabel}>Maternal Care</Text>
+            <Text style={styles.statLabel}>{t.statMaternalCare}</Text>
           </TouchableOpacity>
         </View>
       </LinearGradient>
@@ -315,15 +298,15 @@ export default function HomeScreen() {
           </View>
           <View style={{ flex: 1, paddingRight: 6 }}>
             <Text style={styles.emergencyTitle} numberOfLines={1}>
-              24/7 Medical Emergency
+              {t.emergencyTitle}
             </Text>
             <Text style={styles.emergencyDesc} numberOfLines={1}>
-              Free Ambulance 108 · Child 102
+              {t.emergencySub}
             </Text>
           </View>
           <View style={styles.emergencyCallBtn}>
             <Ionicons name="call" size={11} color="#DC2626" />
-            <Text style={styles.emergencyCallBtnText}>Call 108</Text>
+            <Text style={styles.emergencyCallBtnText}>{t.call108}</Text>
             <Ionicons name="chevron-forward" size={12} color="#DC2626" />
           </View>
         </TouchableOpacity>
@@ -355,8 +338,8 @@ export default function HomeScreen() {
                     ]}
                   >
                     {activeAppointment.status === 'ASSIGNED'
-                      ? 'Health Worker Assigned'
-                      : 'Request Under Allocation'}
+                      ? t.healthWorkerAssigned
+                      : t.requestUnderAllocation}
                   </Text>
                 </View>
                 <Text style={styles.priorityBadge}>{activeAppointment.priority}</Text>
@@ -384,13 +367,13 @@ export default function HomeScreen() {
                     ID: {activeAppointment.assignedWorker.workerId} · {activeAppointment.assignedWorker.designation}
                   </Text>
                   <Text style={styles.visitTimeWindow}>
-                    ⏰ Window: {activeAppointment.preferredTimeSlot || '10:00 AM – 01:00 PM'}
+                    ⏰ {t.timeWindow}: {activeAppointment.preferredTimeSlot || '10:00 AM – 01:00 PM'}
                   </Text>
                 </View>
               </View>
             ) : (
               <Text style={styles.waitingText}>
-                The District Allocation Engine is currently matching the best available ASHA worker for your locality.
+                {t.matchingWorker}
               </Text>
             )}
 
@@ -400,7 +383,7 @@ export default function HomeScreen() {
                 onPress={() => router.push('/(tabs)/appointments')}
               >
                 <Ionicons name="id-card-outline" size={15} color="#FFFFFF" />
-                <Text style={styles.viewVisitBtnText}>View Worker Badge</Text>
+                <Text style={styles.viewVisitBtnText}>{t.viewWorkerBadge}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -489,8 +472,8 @@ export default function HomeScreen() {
         {/* Section Header: Healthcare Quick Actions */}
         <View style={styles.sectionHeaderRow}>
           <View>
-            <Text style={styles.sectionTitle}>Healthcare Quick Actions</Text>
-            <Text style={styles.sectionSub}>Doorstep healthcare & digital records</Text>
+            <Text style={styles.sectionTitle}>{t.quickActions}</Text>
+            <Text style={styles.sectionSub}>{t.quickActionsSub}</Text>
           </View>
         </View>
 
@@ -520,7 +503,7 @@ export default function HomeScreen() {
               <Text style={styles.actionTitle}>{t.bookDoorstepVisit}</Text>
               <Text style={styles.actionSub}>{t.bookVisitSub}</Text>
               <View style={styles.actionArrowRow}>
-                <Text style={[styles.actionArrowText, { color: '#0F766E' }]}>Book Now</Text>
+                <Text style={[styles.actionArrowText, { color: '#0F766E' }]}>{t.bookNow}</Text>
                 <Ionicons name="arrow-forward" size={13} color="#0F766E" />
               </View>
             </TouchableOpacity>
@@ -545,9 +528,9 @@ export default function HomeScreen() {
                 </View>
               </View>
               <Text style={styles.actionTitle}>{t.addMember}</Text>
-              <Text style={styles.actionSub}>Child, parent, senior records</Text>
+              <Text style={styles.actionSub}>{t.childSeniorRecords}</Text>
               <View style={styles.actionArrowRow}>
-                <Text style={[styles.actionArrowText, { color: '#D97706' }]}>Add Member</Text>
+                <Text style={[styles.actionArrowText, { color: '#D97706' }]}>{t.addMemberBtn}</Text>
                 <Ionicons name="arrow-forward" size={13} color="#D97706" />
               </View>
             </TouchableOpacity>
@@ -577,7 +560,7 @@ export default function HomeScreen() {
               <Text style={styles.actionTitle}>{t.vaccineTracker}</Text>
               <Text style={styles.actionSub}>{t.vaccineTrackerSub}</Text>
               <View style={styles.actionArrowRow}>
-                <Text style={[styles.actionArrowText, { color: '#4F46E5' }]}>Schedule</Text>
+                <Text style={[styles.actionArrowText, { color: '#4F46E5' }]}>{t.schedule}</Text>
                 <Ionicons name="arrow-forward" size={13} color="#4F46E5" />
               </View>
             </TouchableOpacity>
@@ -604,7 +587,7 @@ export default function HomeScreen() {
               <Text style={styles.actionTitle}>{t.aiAssistant}</Text>
               <Text style={styles.actionSub}>{t.aiAssistantSub}</Text>
               <View style={styles.actionArrowRow}>
-                <Text style={[styles.actionArrowText, { color: '#059669' }]}>Ask AI</Text>
+                <Text style={[styles.actionArrowText, { color: '#059669' }]}>{t.askAi}</Text>
                 <Ionicons name="arrow-forward" size={13} color="#059669" />
               </View>
             </TouchableOpacity>
@@ -627,13 +610,13 @@ export default function HomeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={styles.prescriptionBannerTitle}>Scan Doctor Prescription</Text>
+                  <Text style={styles.prescriptionBannerTitle}>{t.scanDoctorPrescription}</Text>
                   <View style={styles.aiBadgePill}>
                     <Text style={styles.aiBadgeText}>AI OCR</Text>
                   </View>
                 </View>
                 <Text style={styles.prescriptionBannerSub}>
-                  Upload doctor's parchi → Auto-detect medicines & set daily alarms
+                  {t.scanPrescriptionSub}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#CCFBF1" />
@@ -645,18 +628,18 @@ export default function HomeScreen() {
         <View style={styles.familyHeaderRow}>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={styles.sectionTitle}>Family Health Roster</Text>
+              <Text style={styles.sectionTitle}>{t.familyRoster}</Text>
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>{familyMembers.length}</Text>
               </View>
             </View>
-            <Text style={styles.sectionSub}>Registered family members & health IDs</Text>
+            <Text style={styles.sectionSub}>{t.familyRosterSub}</Text>
           </View>
           <TouchableOpacity
             style={styles.seeAllBtn}
             onPress={() => router.push('/(tabs)/family')}
           >
-            <Text style={styles.seeAllLink}>View All</Text>
+            <Text style={styles.seeAllLink}>{t.viewAll}</Text>
             <Ionicons name="chevron-forward" size={14} color={colors.primary} />
           </TouchableOpacity>
         </View>
@@ -666,9 +649,9 @@ export default function HomeScreen() {
             <View style={styles.emptyIconCircle}>
               <Ionicons name="people-outline" size={32} color={colors.primary} />
             </View>
-            <Text style={styles.emptyStateHeading}>No Family Members Enrolled</Text>
+            <Text style={styles.emptyStateHeading}>{t.noFamilyEnrolled}</Text>
             <Text style={styles.emptyStateText}>
-              Register your children, parents, and spouse to schedule free doorstep checkups and track immunizations.
+              {t.noFamilyEnrolledSub}
             </Text>
             <TouchableOpacity
               style={styles.addFirstBtn}
@@ -676,13 +659,13 @@ export default function HomeScreen() {
               onPress={() => router.push('/add-family-member')}
             >
               <Ionicons name="add-circle" size={18} color="#FFFFFF" />
-              <Text style={styles.addFirstBtnText}>+ Add Family Member</Text>
+              <Text style={styles.addFirstBtnText}>{t.addMember}</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.familyList}>
             {familyMembers.map((member) => {
-              const relBadge = getRelationshipBadge(member.relationship);
+              const relBadge = translateRelationship(member.relationship, language);
               const initials = getInitials(member.fullName);
 
               return (
@@ -719,20 +702,20 @@ export default function HomeScreen() {
                       {member.pregnant && (
                         <View style={styles.pregnantTag}>
                           <Ionicons name="heart" size={10} color="#BE185D" />
-                          <Text style={styles.pregnantTagText}>Expecting</Text>
+                          <Text style={styles.pregnantTagText}>{t.tagExpecting}</Text>
                         </View>
                       )}
                       {member.highRisk && (
                         <View style={styles.highRiskTag}>
                           <Ionicons name="warning" size={10} color={colors.danger} />
-                          <Text style={styles.highRiskTagText}>High Risk</Text>
+                          <Text style={styles.highRiskTagText}>{t.tagHighRisk}</Text>
                         </View>
                       )}
                     </View>
 
                     <View style={styles.memberMetaRow}>
                       <Text style={styles.memberSub}>
-                        {member.age} yrs · {member.gender}
+                        {member.age} {t.yearsOld} · {translateGender(member.gender, language)}
                       </Text>
 
                       {member.bloodGroup ? (
@@ -743,7 +726,7 @@ export default function HomeScreen() {
 
                       <View style={styles.abhaLinkedTag}>
                         <Ionicons name="checkmark-done" size={11} color="#059669" />
-                        <Text style={styles.abhaLinkedText}>Verified</Text>
+                        <Text style={styles.abhaLinkedText}>{t.tagVerified}</Text>
                       </View>
                     </View>
                   </View>
@@ -788,9 +771,9 @@ export default function HomeScreen() {
                 </View>
               </View>
 
-              <Text style={styles.confirmTitle}>Sign Out of Household?</Text>
+              <Text style={styles.confirmTitle}>{t.confirmSignOut}</Text>
               <Text style={styles.confirmSub}>
-                Are you sure you want to sign out? You will need your registered mobile number and PIN to access your family health records again.
+                {t.confirmSignOutSub}
               </Text>
 
               <View style={styles.confirmBtnRow}>
@@ -799,7 +782,7 @@ export default function HomeScreen() {
                   activeOpacity={0.8}
                   onPress={() => setConfirmLogoutVisible(false)}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                  <Text style={styles.cancelBtnText}>{t.cancel}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -808,7 +791,7 @@ export default function HomeScreen() {
                   onPress={executeLogout}
                 >
                   <Ionicons name="log-out-outline" size={16} color="#FFFFFF" />
-                  <Text style={styles.confirmSignOutBtnText}>Sign Out</Text>
+                  <Text style={styles.confirmSignOutBtnText}>{t.signOut}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -819,7 +802,7 @@ export default function HomeScreen() {
                   <View style={styles.modalHeaderIcon}>
                     <Ionicons name="card" size={18} color="#0F766E" />
                   </View>
-                  <Text style={styles.modalTitle}>Household Health ID</Text>
+                  <Text style={styles.modalTitle}>{t.householdHealthId}</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.modalCloseBtn}
@@ -837,7 +820,7 @@ export default function HomeScreen() {
                 style={styles.abhaCardPreview}
               >
                 <View style={styles.abhaCardTop}>
-                  <Text style={styles.abhaCardLabel}>SWASTHYA SETU DIGITAL HEALTH ID</Text>
+                  <Text style={styles.abhaCardLabel}>{t.digitalHealthId}</Text>
                   <Ionicons name="shield-checkmark" size={16} color="#5EEAD4" />
                 </View>
                 <Text style={styles.abhaCardCitizenName}>{user?.fullName}</Text>
@@ -846,20 +829,20 @@ export default function HomeScreen() {
                 </Text>
                 <View style={styles.abhaCardBottom}>
                   <Text style={styles.abhaCardWard}>📍 {formattedLocation}</Text>
-                  <Text style={styles.abhaCardStatus}>● Verified Active</Text>
+                  <Text style={styles.abhaCardStatus}>{t.tagVerifiedActive}</Text>
                 </View>
               </LinearGradient>
 
               <View style={styles.profileDetail}>
-                <Text style={styles.profileLabel}>Registered Mobile Number:</Text>
+                <Text style={styles.profileLabel}>{t.regMobile}</Text>
                 <Text style={styles.profileValue}>{user?.phone}</Text>
               </View>
               <View style={styles.profileDetail}>
-                <Text style={styles.profileLabel}>Doorstep Residence Address:</Text>
-                <Text style={styles.profileValue}>{user?.address || 'Not specified'}</Text>
+                <Text style={styles.profileLabel}>{t.doorstepAddress}</Text>
+                <Text style={styles.profileValue}>{user?.address || t.notSpecified}</Text>
               </View>
               <View style={styles.profileDetail}>
-                <Text style={styles.profileLabel}>Healthcare Ward / Village:</Text>
+                <Text style={styles.profileLabel}>{t.healthcareWard}</Text>
                 <Text style={styles.profileValue}>{formattedLocation}</Text>
               </View>
 
@@ -914,12 +897,12 @@ export default function HomeScreen() {
 
             <View style={styles.emergencyModalLiveBadge}>
               <View style={styles.livePulseDotRed} />
-              <Text style={styles.emergencyModalLiveText}>24/7 TOLL-FREE HELPLINE</Text>
+              <Text style={styles.emergencyModalLiveText}>{t.tollFreeBadge}</Text>
             </View>
 
-            <Text style={styles.emergencyModalTitle}>Emergency Medical Response</Text>
+            <Text style={styles.emergencyModalTitle}>{t.emergencyResponseTitle}</Text>
             <Text style={styles.emergencyModalSub}>
-              Connect directly to National Emergency Services for urgent ambulance, trauma care, or maternal delivery.
+              {t.directDispatchNotice}
             </Text>
 
             {/* Helpline Fast Dial Options */}

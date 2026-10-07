@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing } from '../../constants/theme';
 import { FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../../lib/api';
+import { translateGender, translateRelationship, useLanguage } from '../../lib/i18n';
 
 function getInitials(name?: string | null): string {
   if (!name || !name.trim()) return 'U';
@@ -25,25 +26,9 @@ function getInitials(name?: string | null): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function getRelationshipBadge(rel?: string | null): { label: string; bg: string; color: string } {
-  const r = (rel || '').toLowerCase();
-  if (r === 'self' || r === 'head') {
-    return { label: 'Head / Self', bg: '#CCFBF1', color: '#0F766E' };
-  }
-  if (r === 'spouse' || r === 'wife' || r === 'husband') {
-    return { label: 'Spouse', bg: '#FEF3C7', color: '#B45309' };
-  }
-  if (r === 'son' || r === 'daughter' || r === 'child') {
-    return { label: 'Child', bg: '#EEF2FF', color: '#4338CA' };
-  }
-  if (r === 'mother' || r === 'father' || r === 'parent') {
-    return { label: 'Elder', bg: '#FCE7F3', color: '#BE185D' };
-  }
-  return { label: rel || 'Family', bg: '#F1F5F9', color: '#475569' };
-}
-
 export default function FamilyScreen() {
   const insets = useSafeAreaInsets();
+  const { language, t } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,13 +71,13 @@ export default function FamilyScreen() {
         <View style={styles.headerTitleRow}>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.headerTitle}>Family Health Roster</Text>
+              <Text style={styles.headerTitle}>{t.familyRoster}</Text>
               <View style={styles.countPill}>
                 <Text style={styles.countPillText}>{familyMembers.length}</Text>
               </View>
             </View>
             <Text style={styles.headerSub}>
-              Registered household records under {user?.fullName || 'Household'}
+              {t.familyRosterSub}
             </Text>
           </View>
         </View>
@@ -102,7 +87,7 @@ export default function FamilyScreen() {
           <Ionicons name="search" size={17} color={colors.primary} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search by name, relation, or age..."
+            placeholder={t.searchFamily}
             placeholderTextColor={colors.inkFaint}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -193,7 +178,7 @@ export default function FamilyScreen() {
             </View>
           ) : (
             filteredMembers.map((member) => {
-              const relBadge = getRelationshipBadge(member.relationship);
+              const relBadge = translateRelationship(member.relationship, language);
               const initials = getInitials(member.fullName);
 
               return (
@@ -230,7 +215,7 @@ export default function FamilyScreen() {
 
                       <View style={styles.demographicsRow}>
                         <Text style={styles.memberDemographics}>
-                          {member.age} Years · {member.gender}
+                          {member.age} {t.yearsOld} · {translateGender(member.gender, language)}
                         </Text>
                         {member.bloodGroup ? (
                           <View style={styles.bloodChip}>
@@ -239,7 +224,7 @@ export default function FamilyScreen() {
                         ) : null}
                         <View style={styles.verifiedPill}>
                           <Ionicons name="checkmark-circle" size={12} color="#059669" />
-                          <Text style={styles.verifiedPillText}>Active Profile</Text>
+                          <Text style={styles.verifiedPillText}>{t.tagVerified}</Text>
                         </View>
                       </View>
                     </View>
@@ -255,13 +240,13 @@ export default function FamilyScreen() {
                       {member.pregnant && (
                         <View style={styles.pregnantBadge}>
                           <Ionicons name="heart" size={12} color="#BE185D" />
-                          <Text style={styles.pregnantBadgeText}>Antenatal Care (Pregnant)</Text>
+                          <Text style={styles.pregnantBadgeText}>{t.tagExpecting}</Text>
                         </View>
                       )}
                       {member.highRisk && (
                         <View style={styles.highRiskBadge}>
                           <Ionicons name="warning" size={12} color="#DC2626" />
-                          <Text style={styles.highRiskBadgeText}>High Priority Case</Text>
+                          <Text style={styles.highRiskBadgeText}>{t.tagHighRisk}</Text>
                         </View>
                       )}
                       {member.healthId ? (

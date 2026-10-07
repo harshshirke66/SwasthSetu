@@ -16,9 +16,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing } from '../../constants/theme';
 import { fetchVaccinesCatalog, VaccineItem } from '../../lib/api';
+import { useLanguage } from '../../lib/i18n';
 
 export default function VaccinesScreen() {
   const insets = useSafeAreaInsets();
+  const { language, t } = useLanguage();
   const [govtVaccines, setGovtVaccines] = useState<VaccineItem[]>([]);
   const [pvtVaccines, setPvtVaccines] = useState<VaccineItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,13 +55,13 @@ export default function VaccinesScreen() {
         <View style={styles.titleRow}>
           <View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.headerTitle}>Immunization & Vaccines</Text>
+              <Text style={styles.headerTitle}>{t.vaccinesTitle}</Text>
               <View style={styles.countPill}>
                 <Text style={styles.countPillText}>{currentList.length}</Text>
               </View>
             </View>
             <Text style={styles.headerSub}>
-              Universal Immunization Schedule & Private Vaccines
+              {t.vaccinesSub}
             </Text>
           </View>
         </View>
@@ -77,7 +79,7 @@ export default function VaccinesScreen() {
               color={activeTab === 'GOVERNMENT' ? '#FFFFFF' : '#64748B'}
             />
             <Text style={[styles.toggleBtnText, activeTab === 'GOVERNMENT' && styles.toggleBtnTextActive]}>
-              Government (Free)
+              {t.govtTab}
             </Text>
           </TouchableOpacity>
 
@@ -92,7 +94,7 @@ export default function VaccinesScreen() {
               color={activeTab === 'PRIVATE' ? '#FFFFFF' : '#64748B'}
             />
             <Text style={[styles.toggleBtnText, activeTab === 'PRIVATE' && styles.toggleBtnTextActive]}>
-              Private / Optional
+              {t.pvtTab}
             </Text>
           </TouchableOpacity>
         </View>
@@ -162,7 +164,7 @@ export default function VaccinesScreen() {
 
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.vaccineName}>{v.name}</Text>
-                  <Text style={styles.targetDisease}>Protects against: {v.targetDisease}</Text>
+                  <Text style={styles.targetDisease}>{t.diseasePrevented}: {v.targetDisease}</Text>
                 </View>
 
                 <View
@@ -179,7 +181,7 @@ export default function VaccinesScreen() {
                       v.isGovernment ? { color: '#065F46' } : { color: '#4338CA' },
                     ]}
                   >
-                    {v.isGovernment ? 'FREE' : v.cost}
+                    {v.isGovernment ? (language === 'mr' ? 'मोफत' : language === 'hi' ? 'निःशुल्क' : 'FREE') : v.cost}
                   </Text>
                 </View>
               </View>
@@ -188,13 +190,13 @@ export default function VaccinesScreen() {
               <View style={styles.timingBox}>
                 <Ionicons name="calendar" size={14} color="#0F766E" />
                 <Text style={styles.timingText}>
-                  Timing: <Text style={{ fontWeight: '800' }}>{v.recommendedAge}</Text>
+                  {t.recommendedAge}: <Text style={{ fontWeight: '800' }}>{v.recommendedAge}</Text>
                 </Text>
               </View>
 
               {/* Dosage Line */}
               <View style={styles.dosesRow}>
-                <Text style={styles.dosesLabel}>Dosage & Route: </Text>
+                <Text style={styles.dosesLabel}>{t.doses}: </Text>
                 <Text style={styles.dosesValue}>{v.doses}</Text>
               </View>
 
@@ -205,7 +207,7 @@ export default function VaccinesScreen() {
                 <View style={styles.providerBox}>
                   <Ionicons name="location-outline" size={13} color="#64748B" />
                   <Text style={styles.providerText} numberOfLines={1}>
-                    {v.providerInfo || (v.isGovernment ? 'Doorstep ASHA & Primary Health Centers' : 'Private Clinics')}
+                    {v.providerInfo || (v.isGovernment ? (language === 'mr' ? 'आशा सेविका व प्राथमिक आरोग्य केंद्र' : language === 'hi' ? 'आशा कार्यकर्ता व प्राथमिक स्वास्थ्य केंद्र' : 'Doorstep ASHA & Primary Health Centers') : (language === 'mr' ? 'खाजगी दवाखाने' : language === 'hi' ? 'प्राइवेट क्लीनिक' : 'Private Clinics'))}
                   </Text>
                 </View>
 
@@ -215,7 +217,7 @@ export default function VaccinesScreen() {
                     activeOpacity={0.8}
                     onPress={() => router.push('/book-service')}
                   >
-                    <Text style={styles.bookDoseBtnText}>Request Dose</Text>
+                    <Text style={styles.bookDoseBtnText}>{language === 'mr' ? 'डोस विनंती' : language === 'hi' ? 'टीका अनुरोध' : 'Request Dose'}</Text>
                     <Ionicons name="arrow-forward" size={12} color="#0F766E" />
                   </TouchableOpacity>
                 )}

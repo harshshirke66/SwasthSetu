@@ -24,7 +24,7 @@ import {
   getStoredUser,
   UserProfile,
 } from '../../lib/api';
-import { useLanguage } from '../../lib/i18n';
+import { translateRelationship, useLanguage } from '../../lib/i18n';
 
 const SERVICE_CARDS = [
   {
@@ -67,8 +67,47 @@ const SERVICE_CARDS = [
 
 export default function AppointmentsScreen() {
   const insets = useSafeAreaInsets();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
+
+  const localizedServiceCards = [
+    {
+      id: 'vaccination',
+      serviceParam: 'Child Vaccination',
+      title: t.serviceChildVaccine,
+      desc: t.serviceChildVaccineSub,
+      icon: 'shield-checkmark',
+      color: '#0F766E',
+      bg: '#F0FDFA',
+    },
+    {
+      id: 'antenatal',
+      serviceParam: 'Antenatal / Pregnancy Care',
+      title: t.serviceMaternalAnc,
+      desc: t.serviceMaternalAncSub,
+      icon: 'heart',
+      color: '#D97706',
+      bg: '#FEF3C7',
+    },
+    {
+      id: 'vitals',
+      serviceParam: 'General Vitals Screening',
+      title: t.serviceGeneralVitals,
+      desc: t.serviceGeneralVitalsSub,
+      icon: 'pulse',
+      color: '#2563EB',
+      bg: '#EFF6FF',
+    },
+    {
+      id: 'elderly',
+      serviceParam: 'Elderly Geriatric Checkup',
+      title: t.serviceElderly,
+      desc: t.serviceElderlySub,
+      icon: 'person',
+      color: '#7C3AED',
+      bg: '#F5F3FF',
+    },
+  ];
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -286,16 +325,20 @@ export default function AppointmentsScreen() {
               <View style={styles.quickServicesSection}>
                 <View style={styles.sectionHeaderRow}>
                   <View>
-                    <Text style={styles.sectionTitle}>Available Doorstep Services</Text>
-                    <Text style={styles.sectionSub}>Tap any service to autoselect in booking</Text>
+                    <Text style={styles.sectionTitle}>
+                      {language === 'mr' ? 'उपलब्ध घरपोच आरोग्य सेवा' : language === 'hi' ? 'उपलब्ध घरेलू स्वास्थ्य सेवाएं' : 'Available Doorstep Services'}
+                    </Text>
+                    <Text style={styles.sectionSub}>
+                      {language === 'mr' ? 'सेवा निवडून बुकिंग करा' : language === 'hi' ? 'बुकिंग के लिए सेवा चुनें' : 'Tap any service to autoselect in booking'}
+                    </Text>
                   </View>
                   <View style={styles.freeBadge}>
-                    <Text style={styles.freeBadgeText}>100% FREE</Text>
+                    <Text style={styles.freeBadgeText}>{language === 'mr' ? '१००% मोफत' : language === 'hi' ? '100% निःशुल्क' : '100% FREE'}</Text>
                   </View>
                 </View>
 
                 <View style={styles.servicesGrid}>
-                  {SERVICE_CARDS.map((item) => (
+                  {localizedServiceCards.map((item) => (
                     <TouchableOpacity
                       key={item.id}
                       style={styles.serviceTile}
@@ -317,7 +360,7 @@ export default function AppointmentsScreen() {
                         {item.desc}
                       </Text>
                       <View style={styles.serviceTileFooter}>
-                        <Text style={styles.serviceTileLink}>Book Visit</Text>
+                        <Text style={styles.serviceTileLink}>{t.bookVisitAction}</Text>
                         <Ionicons name="arrow-forward" size={12} color="#0F766E" />
                       </View>
                     </TouchableOpacity>
@@ -327,12 +370,33 @@ export default function AppointmentsScreen() {
             </View>
           ) : (
             filtered.map((item) => {
+              const relBadge = translateRelationship(item.relationship, language);
               const statusConfig = {
-                COMPLETED: { bg: '#D1FAE5', color: '#065F46', label: 'Completed' },
-                ASSIGNED: { bg: '#CCFBF1', color: '#0F766E', label: 'ASHA Assigned' },
-                WORKER_CONFIRMED: { bg: '#DBEAFE', color: '#1E40AF', label: 'Confirmed' },
-                CANCELLED: { bg: '#FEE2E2', color: '#DC2626', label: 'Cancelled' },
-                REQUESTED: { bg: '#FEF3C7', color: '#B45309', label: 'Pending ASHA' },
+                COMPLETED: {
+                  bg: '#D1FAE5',
+                  color: '#065F46',
+                  label: language === 'mr' ? 'पूर्ण' : language === 'hi' ? 'सम्पन्न' : 'Completed',
+                },
+                ASSIGNED: {
+                  bg: '#CCFBF1',
+                  color: '#0F766E',
+                  label: language === 'mr' ? 'आशा सेविका नियुक्त' : language === 'hi' ? 'आशा कार्यकर्ता नियुक्त' : 'ASHA Assigned',
+                },
+                WORKER_CONFIRMED: {
+                  bg: '#DBEAFE',
+                  color: '#1E40AF',
+                  label: language === 'mr' ? 'निश्चित' : language === 'hi' ? 'पुष्ट' : 'Confirmed',
+                },
+                CANCELLED: {
+                  bg: '#FEE2E2',
+                  color: '#DC2626',
+                  label: language === 'mr' ? 'रद्द' : language === 'hi' ? 'रद्द' : 'Cancelled',
+                },
+                REQUESTED: {
+                  bg: '#FEF3C7',
+                  color: '#B45309',
+                  label: language === 'mr' ? 'प्रतीक्षेत' : language === 'hi' ? 'प्रतीक्षारत' : 'Pending ASHA',
+                },
               }[item.status] || { bg: '#FEF3C7', color: '#B45309', label: item.status.replace('_', ' ') };
 
               return (
@@ -342,8 +406,8 @@ export default function AppointmentsScreen() {
                     <View style={{ flex: 1, paddingRight: 8 }}>
                       <View style={styles.patientRow}>
                         <Text style={styles.patientName}>{item.familyMemberName}</Text>
-                        <View style={styles.relBadge}>
-                          <Text style={styles.relBadgeText}>{item.relationship}</Text>
+                        <View style={[styles.relBadge, { backgroundColor: relBadge.bg }]}>
+                          <Text style={[styles.relBadgeText, { color: relBadge.color }]}>{relBadge.label}</Text>
                         </View>
                       </View>
                       <View style={styles.serviceTagsRow}>
