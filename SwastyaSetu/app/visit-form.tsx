@@ -920,14 +920,14 @@ export default function VisitForm() {
         finalNotes = finalNotes ? `${finalNotes}\n${followUpEntry}` : followUpEntry;
       }
 
-      // Automatically attach clinical ML screening triage finding to notes for Medical Officer (MO) review
+      // Automatically attach clinical triage finding to notes for Medical Officer (MO) review
       if (hasEnteredObservations) {
-        const triageEntry = `[ML Triage: ${mlRisk.level} (${mlRisk.score}/100) - ${mlRisk.primaryDriver}]`;
+        const triageEntry = `[Clinical Triage: ${mlRisk.level} (${mlRisk.score}/100) - ${mlRisk.primaryDriver}]`;
         finalNotes = finalNotes ? `${finalNotes}\n${triageEntry}` : triageEntry;
       }
 
       if (cloudDisease && cloudDisease.predicted_disease && cloudDisease.predicted_disease !== "Undetermined") {
-        const mlDiseaseEntry = `[Cloud ML Disease: ${cloudDisease.predicted_disease} (${Math.round(cloudDisease.confidence * 100)}% match)]`;
+        const mlDiseaseEntry = `[Diagnostic Suggestion: ${cloudDisease.predicted_disease} (${Math.round(cloudDisease.confidence * 100)}% match)]`;
         finalNotes = finalNotes ? `${finalNotes}\n${mlDiseaseEntry}` : mlDiseaseEntry;
       }
 
@@ -1542,15 +1542,42 @@ export default function VisitForm() {
           </View>
         </View>
 
-        {/* ML risk screening */}
+        {/* Clinical Health Risk Assessment */}
         <View style={styles.mlCard}>
           <View style={styles.mlHeader}>
-            <View style={styles.mlIcon}>
-              <Ionicons name="sparkles-outline" size={21} color={colors.violet} />
+            <View
+              style={[
+                styles.mlIcon,
+                !hasEnteredObservations
+                  ? styles.mlIconAwaiting
+                  : mlRisk.level === "CRITICAL"
+                  ? styles.mlIconCritical
+                  : mlRisk.level === "HIGH"
+                  ? styles.mlIconHigh
+                  : mlRisk.level === "MODERATE"
+                  ? styles.mlIconModerate
+                  : styles.mlIconLow,
+              ]}
+            >
+              <Ionicons
+                name="pulse"
+                size={20}
+                color={
+                  !hasEnteredObservations
+                    ? "#0D9488"
+                    : mlRisk.level === "CRITICAL"
+                    ? "#DC2626"
+                    : mlRisk.level === "HIGH"
+                    ? "#E11D48"
+                    : mlRisk.level === "MODERATE"
+                    ? "#D97706"
+                    : "#059669"
+                }
+              />
             </View>
             <View style={styles.mlHeaderText}>
-              <Text style={styles.mlTitle}>ML Health Risk Screening</Text>
-              <Text style={styles.mlSubtitle}>Clinical decision support & triage signal</Text>
+              <Text style={styles.mlTitle}>Health Risk Assessment</Text>
+              <Text style={styles.mlSubtitle}>Vitals Triage & Health Status</Text>
             </View>
             <View
               style={[
@@ -1571,181 +1598,202 @@ export default function VisitForm() {
                   styles.mlLevelText,
                   !hasEnteredObservations && styles.mlAwaitingBadgeText,
                   hasEnteredObservations && mlRisk.level === "CRITICAL" && styles.mlCriticalText,
-                ]}
-              >
-                {hasEnteredObservations ? mlRisk.level : "AWAITING INPUT"}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.mlScoreRow}>
-            <View
-              style={[
-                styles.mlScoreCircle,
-                !hasEnteredObservations && styles.mlScoreCircleAwaiting,
-                hasEnteredObservations && mlRisk.level === "CRITICAL" && styles.mlScoreCircleCritical,
-                hasEnteredObservations && mlRisk.level === "HIGH" && styles.mlScoreCircleHigh,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.mlScore,
-                  !hasEnteredObservations && styles.mlScoreAwaiting,
-                  hasEnteredObservations && mlRisk.level === "CRITICAL" && { color: "#DC2626" },
-                  hasEnteredObservations && mlRisk.level === "HIGH" && { color: "#E11D48" },
-                ]}
-              >
-                {hasEnteredObservations ? mlRisk.score : "--"}
-              </Text>
-              <Text style={styles.mlScoreLabel}>{hasEnteredObservations ? "/100" : "Ready"}</Text>
-            </View>
-            <View style={styles.mlScoreContent}>
-              <Text
-                style={[
-                  styles.mlPriority,
-                  !hasEnteredObservations && { color: colors.inkSoft },
-                  hasEnteredObservations && mlRisk.level === "CRITICAL" && { color: "#DC2626" },
-                  hasEnteredObservations && mlRisk.level === "HIGH" && { color: "#E11D48" },
+                  hasEnteredObservations && mlRisk.level === "HIGH" && { color: "#9F1239" },
+                  hasEnteredObservations && mlRisk.level === "MODERATE" && { color: "#92400E" },
+                  hasEnteredObservations && mlRisk.level === "LOW" && { color: "#166534" },
                 ]}
               >
                 {!hasEnteredObservations
-                  ? "⚪ Priority: Waiting for Vitals"
-                  : mlRisk.priority === "EMERGENCY_108"
-                  ? "🚨 Priority: EMERGENCY (108)"
-                  : mlRisk.priority === "URGENT_REVIEW"
-                  ? "🔴 Priority: Urgent Review (24h)"
-                  : mlRisk.priority === "FOLLOW_UP"
-                  ? "🟡 Priority: Follow-up (3-5d)"
-                  : "🟢 Priority: Routine"}
+                  ? "AWAITING VITALS"
+                  : mlRisk.level === "CRITICAL"
+                  ? "CRITICAL"
+                  : mlRisk.level === "HIGH"
+                  ? "HIGH RISK"
+                  : mlRisk.level === "MODERATE"
+                  ? "MODERATE"
+                  : "STABLE"}
               </Text>
-              <Text style={styles.mlExplanation}>
-                {hasEnteredObservations
-                  ? mlRisk.primaryDriver
-                  : "Enter vitals (BP, SpO2, Temp, Pulse) or symptoms above to calculate AI risk assessment."}
-              </Text>
-              {hasEnteredObservations && mlRisk.shockIndex ? (
-                <Text style={styles.mlShockIndex}>
-                  Shock Index: {mlRisk.shockIndex} {mlRisk.shockIndex >= 0.9 ? "⚠️ Elevated" : "• Normal"}
+            </View>
+          </View>
+
+          {!hasEnteredObservations ? (
+            /* Streamlined awaiting state - concise & elegant */
+            <View style={styles.mlAwaitingContainer}>
+              <View style={styles.mlScoreCircleAwaiting}>
+                <Ionicons name="fitness-outline" size={20} color="#94A3B8" />
+                <Text style={styles.mlScoreLabelAwaiting}>-- / 100</Text>
+              </View>
+              <View style={styles.mlAwaitingTextWrap}>
+                <Text style={styles.mlAwaitingTitle}>Enter Patient Vitals</Text>
+                <Text style={styles.mlAwaitingSub}>
+                  Record BP, pulse, SpO2, or symptoms above to evaluate risk.
                 </Text>
-              ) : null}
-            </View>
-          </View>
-
-          {/* Cloud ML Verified Badges from Render */}
-          {cloudDisease && cloudDisease.predicted_disease && cloudDisease.predicted_disease !== "Undetermined" && (
-            <View style={styles.cloudMlTag}>
-              <Ionicons name="cloud-done" size={13} color="#0D9488" />
-              <Text style={styles.cloudMlTagText}>
-                Render ML Disease: <Text style={{ fontWeight: "800" }}>{cloudDisease.predicted_disease}</Text> ({Math.round(cloudDisease.confidence * 100)}% match)
-              </Text>
-            </View>
-          )}
-
-          {cloudMaternal && (
-            <View style={[styles.cloudMlTag, { borderColor: "#FBCFE8", backgroundColor: "#FDF2F8" }]}>
-              <Ionicons name="sparkles" size={13} color="#DB2777" />
-              <Text style={[styles.cloudMlTagText, { color: "#9D174D" }]}>
-                Render Maternal Model: <Text style={{ fontWeight: "800" }}>{cloudMaternal.risk_level} RISK</Text> ({cloudMaternal.risk_score}/100)
-              </Text>
-            </View>
-          )}
-
-          {/* Action Protocol Alert Card */}
-          <View
-            style={[
-              styles.mlProtocolBox,
-              !hasEnteredObservations
-                ? styles.mlProtocolBoxAwaiting
-                : mlRisk.level === "CRITICAL"
-                ? styles.mlProtocolBoxCritical
-                : mlRisk.level === "HIGH"
-                ? styles.mlProtocolBoxHigh
-                : mlRisk.level === "MODERATE"
-                ? styles.mlProtocolBoxModerate
-                : styles.mlProtocolBoxLow,
-            ]}
-          >
-            <Ionicons
-              name={
-                !hasEnteredObservations
-                  ? "information-circle-outline"
-                  : mlRisk.level === "CRITICAL"
-                  ? "warning"
-                  : mlRisk.level === "HIGH"
-                  ? "alert-circle"
-                  : mlRisk.level === "MODERATE"
-                  ? "information-circle"
-                  : "shield-checkmark"
-              }
-              size={18}
-              color={
-                !hasEnteredObservations
-                  ? "#64748B"
-                  : mlRisk.level === "CRITICAL"
-                  ? "#DC2626"
-                  : mlRisk.level === "HIGH"
-                  ? "#E11D48"
-                  : mlRisk.level === "MODERATE"
-                  ? "#D97706"
-                  : colors.primary
-              }
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.mlProtocolText}>
-                {hasEnteredObservations
-                  ? mlRisk.actionProtocol
-                  : "Enter vitals or symptoms above, or tap the microphone below to dictate with Voice Assistant."}
-              </Text>
-              <Text style={styles.mlProtocolTextHi}>
-                {hasEnteredObservations
-                  ? mlRisk.actionProtocolHi
-                  : "जोखिम स्कोर के लिए ऊपर जांच दर्ज करें या 🎙️ बोलकर फॉर्म भरें।"}
-              </Text>
-            </View>
-          </View>
-
-          {/* 1-Tap Emergency Call Button for Critical Cases */}
-          {hasEnteredObservations && mlRisk.emergencyDial108 && (
-            <TouchableOpacity
-              style={styles.emergencyDialBtn}
-              onPress={() => Linking.openURL("tel:108")}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="call" size={16} color="#FFFFFF" />
-              <Text style={styles.emergencyDialBtnText}>
-                डायल 108 एम्बुलेंस (Call 108 Emergency)
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          {hasEnteredObservations && mlRisk.factors.length > 0 && (
-            <View style={styles.factorWrap}>
-              <Text style={styles.factorTitle}>
-                Contributing Clinical Factors ({mlRisk.factors.length})
-              </Text>
-              <View style={styles.factorList}>
-                {mlRisk.factors.slice(0, 6).map((factor, fIdx) => (
-                  <View key={fIdx} style={styles.factorChip}>
-                    <Ionicons
-                      name="alert-circle-outline"
-                      size={13}
-                      color={
-                        mlRisk.level === "CRITICAL"
-                          ? "#DC2626"
-                          : colors.inkSoft
-                      }
-                    />
-                    <Text style={styles.factorText}>{factor}</Text>
-                  </View>
-                ))}
               </View>
             </View>
-          )}
+          ) : (
+            <>
+              {/* Active Triage Score Row */}
+              <View style={styles.mlScoreRow}>
+                <View
+                  style={[
+                    styles.mlScoreCircle,
+                    mlRisk.level === "CRITICAL" && styles.mlScoreCircleCritical,
+                    mlRisk.level === "HIGH" && styles.mlScoreCircleHigh,
+                    mlRisk.level === "MODERATE" && { backgroundColor: "#FEF3C7", borderColor: "#FDE68A", borderWidth: 1.5 },
+                    mlRisk.level === "LOW" && { backgroundColor: "#DCFCE7", borderColor: "#BBF7D0", borderWidth: 1.5 },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.mlScore,
+                      mlRisk.level === "CRITICAL" && { color: "#DC2626" },
+                      mlRisk.level === "HIGH" && { color: "#E11D48" },
+                      mlRisk.level === "MODERATE" && { color: "#D97706" },
+                      mlRisk.level === "LOW" && { color: "#059669" },
+                    ]}
+                  >
+                    {mlRisk.score}
+                  </Text>
+                  <Text style={styles.mlScoreLabel}>/100</Text>
+                </View>
+                <View style={styles.mlScoreContent}>
+                  <Text
+                    style={[
+                      styles.mlPriority,
+                      mlRisk.level === "CRITICAL" && { color: "#DC2626" },
+                      mlRisk.level === "HIGH" && { color: "#E11D48" },
+                      mlRisk.level === "MODERATE" && { color: "#D97706" },
+                      mlRisk.level === "LOW" && { color: "#059669" },
+                    ]}
+                  >
+                    {mlRisk.priority === "EMERGENCY_108"
+                      ? "🚨 Priority: Emergency (108)"
+                      : mlRisk.priority === "URGENT_REVIEW"
+                      ? "🔴 Priority: Urgent PHC Review"
+                      : mlRisk.priority === "FOLLOW_UP"
+                      ? "🟡 Priority: Follow-up (3-5d)"
+                      : "🟢 Priority: Routine Care"}
+                  </Text>
+                  <Text style={styles.mlExplanation}>
+                    {mlRisk.primaryDriver}
+                  </Text>
+                  {mlRisk.shockIndex ? (
+                    <View style={styles.shockIndexChip}>
+                      <Text style={styles.shockIndexText}>
+                        Shock Index: {mlRisk.shockIndex} {mlRisk.shockIndex >= 0.9 ? "⚠️ Elevated" : "• Normal"}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
 
-          <View style={styles.mlDisclaimer}>
-            <Ionicons name="information-circle-outline" size={16} color={colors.inkSoft} />
-            <Text style={styles.mlDisclaimerText}>{mlRisk.disclaimer}</Text>
-          </View>
+              {/* Cloud Diagnostic Indicators */}
+              {cloudDisease && cloudDisease.predicted_disease && cloudDisease.predicted_disease !== "Undetermined" && (
+                <View style={styles.cloudMlTag}>
+                  <Ionicons name="medical" size={13} color="#0D9488" />
+                  <Text style={styles.cloudMlTagText}>
+                    Clinical Suggestion: <Text style={{ fontWeight: "800" }}>{cloudDisease.predicted_disease}</Text> ({Math.round(cloudDisease.confidence * 100)}% match)
+                  </Text>
+                </View>
+              )}
+
+              {cloudMaternal && (
+                <View style={[styles.cloudMlTag, { borderColor: "#FBCFE8", backgroundColor: "#FDF2F8" }]}>
+                  <Ionicons name="heart" size={13} color="#DB2777" />
+                  <Text style={[styles.cloudMlTagText, { color: "#9D174D" }]}>
+                    Maternal Care: <Text style={{ fontWeight: "800" }}>{cloudMaternal.risk_level} Risk</Text> ({cloudMaternal.risk_score}/100)
+                  </Text>
+                </View>
+              )}
+
+              {/* Action Protocol Alert Card */}
+              <View
+                style={[
+                  styles.mlProtocolBox,
+                  mlRisk.level === "CRITICAL"
+                    ? styles.mlProtocolBoxCritical
+                    : mlRisk.level === "HIGH"
+                    ? styles.mlProtocolBoxHigh
+                    : mlRisk.level === "MODERATE"
+                    ? styles.mlProtocolBoxModerate
+                    : styles.mlProtocolBoxLow,
+                ]}
+              >
+                <Ionicons
+                  name={
+                    mlRisk.level === "CRITICAL"
+                      ? "warning"
+                      : mlRisk.level === "HIGH"
+                      ? "alert-circle"
+                      : mlRisk.level === "MODERATE"
+                      ? "information-circle"
+                      : "shield-checkmark"
+                  }
+                  size={18}
+                  color={
+                    mlRisk.level === "CRITICAL"
+                      ? "#DC2626"
+                      : mlRisk.level === "HIGH"
+                      ? "#E11D48"
+                      : mlRisk.level === "MODERATE"
+                      ? "#D97706"
+                      : "#059669"
+                  }
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.mlProtocolText}>
+                    {mlRisk.actionProtocol}
+                  </Text>
+                  <Text style={styles.mlProtocolTextHi}>
+                    {mlRisk.actionProtocolHi}
+                  </Text>
+                </View>
+              </View>
+
+              {/* 1-Tap Emergency Call Button for Critical Cases */}
+              {mlRisk.emergencyDial108 && (
+                <TouchableOpacity
+                  style={styles.emergencyDialBtn}
+                  onPress={() => Linking.openURL("tel:108")}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="call" size={16} color="#FFFFFF" />
+                  <Text style={styles.emergencyDialBtnText}>
+                    डायल 108 एम्बुलेंस (Call 108 Emergency)
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              {mlRisk.factors.length > 0 && (
+                <View style={styles.factorWrap}>
+                  <Text style={styles.factorTitle}>
+                    Contributing Factors ({mlRisk.factors.length})
+                  </Text>
+                  <View style={styles.factorList}>
+                    {mlRisk.factors.slice(0, 6).map((factor, fIdx) => (
+                      <View key={fIdx} style={styles.factorChip}>
+                        <Ionicons
+                          name="alert-circle-outline"
+                          size={13}
+                          color={
+                            mlRisk.level === "CRITICAL"
+                              ? "#DC2626"
+                              : colors.inkSoft
+                          }
+                        />
+                        <Text style={styles.factorText}>{factor}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              <View style={styles.mlFooterNote}>
+                <Ionicons name="shield-checkmark-outline" size={12} color="#94A3B8" />
+                <Text style={styles.mlFooterNoteText}>MoHFW Clinical Decision Support Guidelines</Text>
+              </View>
+            </>
+          )}
         </View>
 
         {/* Health indicators */}
@@ -3074,41 +3122,89 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.lg,
     padding: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: 18,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.violetSoft,
+    borderColor: "#E2E8F0",
     ...shadow.card,
   },
   mlHeader: { flexDirection: "row", alignItems: "center" },
   mlIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: colors.violetSoft,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  mlHeaderText: { flex: 1, marginLeft: spacing.md },
-  mlTitle: { color: colors.ink, fontSize: 14, fontWeight: "800" },
-  mlSubtitle: { color: colors.inkSoft, fontSize: 11, marginTop: 3 },
-  mlLevelBadge: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: radius.pill },
+  mlIconAwaiting: {
+    backgroundColor: "#F0FDFA",
+  },
+  mlIconLow: {
+    backgroundColor: "#DCFCE7",
+  },
+  mlIconModerate: {
+    backgroundColor: "#FEF3C7",
+  },
+  mlIconHigh: {
+    backgroundColor: "#FFE4E6",
+  },
+  mlIconCritical: {
+    backgroundColor: "#FEE2E2",
+  },
+  mlHeaderText: { flex: 1, marginLeft: 12 },
+  mlTitle: { color: colors.ink, fontSize: 15, fontWeight: "800" },
+  mlSubtitle: { color: colors.inkSoft, fontSize: 11, marginTop: 2 },
+  mlLevelBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
   mlAwaitingBadge: { backgroundColor: "#F1F5F9" },
-  mlAwaitingBadgeText: { color: "#64748B", fontSize: 10, fontWeight: "800" },
-  mlHigh: { backgroundColor: colors.dangerSoft },
-  mlModerate: { backgroundColor: colors.accentSoft },
-  mlLow: { backgroundColor: colors.greenSoft },
+  mlAwaitingBadgeText: { color: "#64748B", fontSize: 10, fontWeight: "800", letterSpacing: 0.3 },
+  mlHigh: { backgroundColor: "#FFE4E6" },
+  mlModerate: { backgroundColor: "#FEF3C7" },
+  mlLow: { backgroundColor: "#DCFCE7" },
   mlCritical: { backgroundColor: "#DC2626" },
   mlCriticalText: { color: "#FFFFFF" },
-  mlScoreCircleAwaiting: { backgroundColor: "#F8FAFC", borderWidth: 1.5, borderColor: "#E2E8F0" },
-  mlScoreAwaiting: { color: "#94A3B8" },
-  mlScoreCircleCritical: { backgroundColor: "#FEE2E2" },
-  mlScoreCircleHigh: { backgroundColor: "#FFE4E6" },
-  mlShockIndex: {
+  mlAwaitingContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#F1F5F9",
+  },
+  mlScoreCircleAwaiting: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: "#E2E8F0",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mlScoreLabelAwaiting: {
+    color: "#94A3B8",
+    fontSize: 9.5,
+    fontWeight: "700",
+    marginTop: 2,
+  },
+  mlAwaitingTextWrap: { flex: 1, marginLeft: 12 },
+  mlAwaitingTitle: { fontSize: 13, fontWeight: "700", color: colors.ink },
+  mlAwaitingSub: { fontSize: 11.5, color: colors.inkSoft, marginTop: 2, lineHeight: 16 },
+  mlScoreCircleCritical: { backgroundColor: "#FEE2E2", borderColor: "#FECACA", borderWidth: 1.5 },
+  mlScoreCircleHigh: { backgroundColor: "#FFE4E6", borderColor: "#FECDD3", borderWidth: 1.5 },
+  shockIndexChip: {
+    alignSelf: "flex-start",
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginTop: 4,
+  },
+  shockIndexText: {
     fontSize: 10.5,
     fontWeight: "700",
-    color: colors.inkSoft,
-    marginTop: 3,
+    color: "#92400E",
   },
   cloudMlTag: {
     flexDirection: "row",
@@ -3120,7 +3216,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: radius.pill,
     alignSelf: "flex-start",
-    marginTop: 6,
+    marginTop: 8,
     gap: 5,
   },
   cloudMlTagText: {
@@ -3131,15 +3227,11 @@ const styles = StyleSheet.create({
   mlProtocolBox: {
     flexDirection: "row",
     alignItems: "flex-start",
-    padding: 10,
+    padding: 11,
     borderRadius: radius.md,
     marginTop: spacing.md,
     gap: 8,
     borderWidth: 1,
-  },
-  mlProtocolBoxAwaiting: {
-    backgroundColor: "#F8FAFC",
-    borderColor: "#E2E8F0",
   },
   mlProtocolBoxCritical: {
     backgroundColor: "#FEF2F2",
@@ -3189,16 +3281,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
-  mlLevelText: { color: colors.ink, fontSize: 10, fontWeight: "900" },
+  mlLevelText: { fontSize: 10, fontWeight: "900" },
   mlScoreRow: { flexDirection: "row", alignItems: "center", marginTop: spacing.md },
   mlScoreCircle: {
-    width: 72, height: 72, borderRadius: 36,
+    width: 64, height: 64, borderRadius: 32,
     backgroundColor: colors.surfaceTint, alignItems: "center", justifyContent: "center",
   },
-  mlScore: { color: colors.primaryDark, fontSize: 25, fontWeight: "900" },
-  mlScoreLabel: { color: colors.inkFaint, fontSize: 9, fontWeight: "700", marginTop: -2 },
+  mlScore: { fontSize: 24, fontWeight: "900" },
+  mlScoreLabel: { color: colors.inkFaint, fontSize: 9.5, fontWeight: "700", marginTop: -2 },
   mlScoreContent: { flex: 1, marginLeft: spacing.md },
-  mlPriority: { color: colors.ink, fontSize: 13, fontWeight: "800" },
+  mlPriority: { fontSize: 13, fontWeight: "800" },
   mlExplanation: { color: colors.inkSoft, fontSize: 11, lineHeight: 16, marginTop: 4 },
   factorWrap: { marginTop: spacing.md },
   factorTitle: { color: colors.ink, fontSize: 12, fontWeight: "800", marginBottom: 8 },
@@ -3208,12 +3300,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border,
   },
   factorText: { color: colors.inkSoft, fontSize: 10, fontWeight: "700", marginLeft: 4 },
-  mlEmpty: { color: colors.inkSoft, fontSize: 11, lineHeight: 16, marginTop: spacing.md },
-  mlDisclaimer: {
-    flexDirection: "row", alignItems: "flex-start", marginTop: spacing.md,
-    padding: 10, borderRadius: radius.md, backgroundColor: colors.bg,
+  mlFooterNote: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
   },
-  mlDisclaimerText: { flex: 1, color: colors.inkSoft, fontSize: 10, lineHeight: 15, marginLeft: 7 },
+  mlFooterNoteText: {
+    fontSize: 10.5,
+    color: "#94A3B8",
+    fontWeight: "600",
+  },
   proofCard: {
     flexDirection: "row",
     alignItems: "center",
