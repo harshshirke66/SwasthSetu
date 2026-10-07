@@ -44,6 +44,7 @@ type CaseItem = {
   id: string | number;
   name: string;
   shortCode?: string;
+  status?: string;
   reason: string;
   location: string;
   priority: 'HIGH' | 'NORMAL';
@@ -104,8 +105,9 @@ export default function DashboardScreen() {
       setPatients(localPatients);
       setVisits(localVisits);
 
-      // Build cases display list with clean names and shortcodes
+      // Build cases display list with clean names, deduplication, and shortcodes
       const displayCases: CaseItem[] = [];
+      const seenPatientMap = new Map<string, number>();
 
       if (assignedAppointments && assignedAppointments.length > 0) {
         for (const appt of assignedAppointments) {
@@ -130,10 +132,11 @@ export default function DashboardScreen() {
           const patLat = matchedPatient?.latitude ?? appt.patient?.latitude ?? appt.householdLatitude ?? null;
           const patLng = matchedPatient?.longitude ?? appt.patient?.longitude ?? appt.householdLongitude ?? null;
 
-          displayCases.push({
+          const item: CaseItem = {
             id: appt.id,
             name: resolvedName,
             shortCode,
+            status: appt.status,
             reason: (appt.requestedServices && appt.requestedServices.length > 0)
               ? appt.requestedServices.join(', ')
               : 'General Vitals Screening',
@@ -151,7 +154,19 @@ export default function DashboardScreen() {
             latitude: patLat,
             longitude: patLng,
             phone: matchedPatient?.phone || appt.patient?.phone || undefined,
-          });
+          };
+
+          const dedupeKey = resolvedName.trim().toLowerCase();
+          if (seenPatientMap.has(dedupeKey)) {
+            const existingIdx = seenPatientMap.get(dedupeKey)!;
+            // Prefer completed status so completed cases are accurately reflected
+            if (appt.status === 'COMPLETED' && displayCases[existingIdx].status !== 'COMPLETED') {
+              displayCases[existingIdx] = item;
+            }
+          } else {
+            seenPatientMap.set(dedupeKey, displayCases.length);
+            displayCases.push(item);
+          }
         }
       } else if (localPatients && localPatients.length > 0) {
         for (const p of localPatients.slice(0, 5)) {
@@ -531,30 +546,37 @@ export default function DashboardScreen() {
 
                 {/* Card Direct Action Buttons */}
                 <View style={styles.caseActionRow}>
-                  <TouchableOpacity
-                    style={styles.btnStartVisit}
-                    activeOpacity={0.85}
-                    onPress={() => {
-                      router.push({
-                        pathname: '/visit-form',
-                        params: {
-                          id: c.patientId ? c.patientId.toString() : '',
-                          name: c.name,
-                          age: c.age ? String(c.age) : '32',
-                          gender: c.gender || 'Male',
-                          location: c.location,
-                          shortCode: c.shortCode,
-                          appointmentId: c.appointmentId || undefined,
-                          lat: c.latitude != null ? String(c.latitude) : undefined,
-                          lng: c.longitude != null ? String(c.longitude) : undefined,
-                          phone: (c as any).phone || undefined,
-                        },
-                      });
-                    }}
-                  >
-                    <Ionicons name="play" size={13} color="#FFFFFF" />
-                    <Text style={styles.btnStartVisitText}>Start Visit</Text>
-                  </TouchableOpacity>
+                  {c.status === 'COMPLETED' ? (
+                    <View style={styles.btnCompletedStatus}>
+                      <Ionicons name="checkmark-done-circle" size={15} color="#0D9488" />
+                      <Text style={styles.btnCompletedStatusText}>Visit Completed ✓</Text>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={styles.btnStartVisit}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        router.push({
+                          pathname: '/visit-form',
+                          params: {
+                            id: c.patientId ? c.patientId.toString() : '',
+                            name: c.name,
+                            age: c.age ? String(c.age) : '32',
+                            gender: c.gender || 'Male',
+                            location: c.location,
+                            shortCode: c.shortCode,
+                            appointmentId: c.appointmentId || undefined,
+                            lat: c.latitude != null ? String(c.latitude) : undefined,
+                            lng: c.longitude != null ? String(c.longitude) : undefined,
+                            phone: (c as any).phone || undefined,
+                          },
+                        });
+                      }}
+                    >
+                      <Ionicons name="play" size={13} color="#FFFFFF" />
+                      <Text style={styles.btnStartVisitText}>Start Visit</Text>
+                    </TouchableOpacity>
+                  )}
 
                   <TouchableOpacity
                     style={styles.btnDetails}
@@ -1208,6 +1230,24 @@ const styles = StyleSheet.create({
   btnStartVisitText: {
     color: '#FFFFFF',
     fontSize: 12,
+    fontWeight: '800',
+  },
+  btnCompletedStatus: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#CCFBF1',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  btnCompletedStatusText: {
+    color: '#0F766E',
+    fontSize: 12.5,
     fontWeight: '800',
   },
   btnDetails: {

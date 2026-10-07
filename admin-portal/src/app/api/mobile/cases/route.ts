@@ -78,7 +78,9 @@ export async function GET(request: Request) {
     const deduplicatedMap = new Map<string, (typeof appointments)[0]>();
 
     for (const app of appointments) {
-      const key = app.familyMemberId || app.familyMember?.fullName?.trim().toLowerCase() || app.id;
+      const nameKey = (app.familyMember?.fullName || '').trim().toLowerCase();
+      const villageKey = (app.user?.village || app.serviceArea || '').trim().toLowerCase();
+      const key = nameKey ? `${nameKey}::${villageKey}` : (app.familyMemberId || app.id);
       const existing = deduplicatedMap.get(key);
 
       if (!existing) {

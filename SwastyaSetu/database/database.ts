@@ -555,12 +555,9 @@ export async function getAssignedAppointments(): Promise<AppointmentRequest[]> {
       const uniqueCasesMap = new Map<string, any>();
 
       for (const item of remoteCases) {
-        const key = String(
-          item.patientId ||
-          item.patient?.id ||
-          item.patient?.fullName?.trim().toLowerCase() ||
-          item.id
-        );
+        const nameKey = (item.patient?.fullName || '').trim().toLowerCase();
+        const villageKey = (item.patient?.village || item.serviceArea || '').trim().toLowerCase();
+        const key = nameKey ? `${nameKey}::${villageKey}` : String(item.patientId || item.patient?.id || item.id);
 
         // If local visit exists for this appointment or it was marked completed, ensure status is COMPLETED
         const isLocallyCompleted =
