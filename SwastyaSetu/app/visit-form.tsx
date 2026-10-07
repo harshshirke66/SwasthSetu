@@ -15,6 +15,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -2222,8 +2223,10 @@ export default function VisitForm() {
         visible={showLiveCameraModal}
         animationType="slide"
         presentationStyle="fullScreen"
+        statusBarTranslucent={true}
         onRequestClose={() => setShowLiveCameraModal(false)}
       >
+        <StatusBar barStyle="light-content" backgroundColor="#000000" translucent />
         <View style={styles.cameraScreenContainer}>
           <CameraView
             ref={liveCameraRef}
@@ -2235,57 +2238,80 @@ export default function VisitForm() {
           {/* Sibling HUD and Controls Overlay positioned on top of CameraView */}
           <View style={[StyleSheet.absoluteFill, { justifyContent: 'space-between' }]} pointerEvents="box-none">
             {/* Top Bar with HUD */}
-            <View style={[styles.cameraTopBar, { paddingTop: Math.max(insets.top + 10, 40) }]}>
-              <TouchableOpacity
-                style={styles.cameraHeaderBtn}
-                onPress={() => setShowLiveCameraModal(false)}
-              >
-                <Ionicons name="close" size={24} color="#FFFFFF" />
-              </TouchableOpacity>
-
-              <View style={styles.cameraHudPill}>
-                <View style={styles.liveRecordDot} />
-                <Text style={styles.cameraHudPillText}>LIVE GEO-CAMERA ONLY</Text>
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 10 }}>
+            <LinearGradient
+              colors={["rgba(0,0,0,0.92)", "rgba(0,0,0,0.65)", "transparent"]}
+              style={[styles.cameraTopSection, { paddingTop: Math.max(insets.top + 8, 38) }]}
+            >
+              <View style={styles.cameraTopBar}>
                 <TouchableOpacity
                   style={styles.cameraHeaderBtn}
-                  onPress={() => setCameraFlash(cameraFlash === "off" ? "on" : "off")}
+                  onPress={() => setShowLiveCameraModal(false)}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons
-                    name={cameraFlash === "on" ? "flash" : "flash-off"}
-                    size={20}
-                    color={cameraFlash === "on" ? "#FBBF24" : "#FFFFFF"}
-                  />
+                  <Ionicons name="close" size={22} color="#FFFFFF" />
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.cameraHeaderBtn}
-                  onPress={() => setCameraFacing(cameraFacing === "back" ? "front" : "back")}
-                >
-                  <Ionicons name="camera-reverse" size={22} color="#FFFFFF" />
-                </TouchableOpacity>
+                <View style={styles.cameraHudPill}>
+                  <View style={styles.liveRecordDot} />
+                  <Text style={styles.cameraHudPillText}>GEO-TAGGED CAMERA</Text>
+                </View>
+
+                <View style={styles.cameraTopActions}>
+                  <TouchableOpacity
+                    style={styles.cameraHeaderBtn}
+                    onPress={() => setCameraFlash(cameraFlash === "off" ? "on" : "off")}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
+                    <Ionicons
+                      name={cameraFlash === "on" ? "flash" : "flash-off"}
+                      size={19}
+                      color={cameraFlash === "on" ? "#FBBF24" : "#FFFFFF"}
+                    />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.cameraHeaderBtn}
+                    onPress={() => setCameraFacing(cameraFacing === "back" ? "front" : "back")}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                  >
+                    <Ionicons name="camera-reverse" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
 
-            {/* Live Watermark Overlay (Floating on Viewfinder) */}
-            <View style={styles.liveHudOverlay}>
+              {/* Live Geotag HUD Card */}
               <View style={styles.liveHudBox}>
                 <View style={styles.liveHudHeader}>
-                  <Ionicons name="location" size={13} color="#5EEAD4" />
-                  <Text style={styles.liveHudLocation}>
-                    {checkInLatitude ? checkInLatitude.toFixed(4) : "19.3504"}° N, {checkInLongitude ? checkInLongitude.toFixed(4) : "72.9170"}° E (±{checkInAccuracy ? Math.round(checkInAccuracy) : 12}m)
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flex: 1 }}>
+                    <Ionicons name="location" size={13} color="#2DD4BF" />
+                    <Text style={styles.liveHudLocation} numberOfLines={1}>
+                      {checkInLatitude ? checkInLatitude.toFixed(4) : "19.3504"}° N, {checkInLongitude ? checkInLongitude.toFixed(4) : "72.9170"}° E
+                    </Text>
+                  </View>
+                  <View style={styles.liveAccuracyPill}>
+                    <Text style={styles.liveAccuracyText}>
+                      ±{checkInAccuracy ? Math.round(checkInAccuracy) : 12}m GPS
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.liveHudMetaRow}>
+                  <Text style={styles.liveHudMeta} numberOfLines={1}>
+                    Citizen: <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>{displayName}</Text>
+                  </Text>
+                  <Text style={styles.liveHudDist}>
+                    {distanceFromHousehold != null ? `${Math.round(distanceFromHousehold)}m away` : "Verified Presence"}
                   </Text>
                 </View>
-                <Text style={styles.liveHudMeta} numberOfLines={1}>
-                  Citizen: {displayName} · Dist: {distanceFromHousehold != null ? `${Math.round(distanceFromHousehold)}m` : "Verified"}
-                </Text>
-                <Text style={styles.liveHudTime}>
-                  Live: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                </Text>
+
+                <View style={styles.liveHudTimeRow}>
+                  <Ionicons name="time-outline" size={11} color="#94A3B8" />
+                  <Text style={styles.liveHudTime}>
+                    {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} • {new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </Text>
+                </View>
               </View>
-            </View>
+            </LinearGradient>
 
             {/* Center Framing Reticle */}
             <View style={styles.cameraReticleContainer} pointerEvents="none">
@@ -2323,6 +2349,7 @@ export default function VisitForm() {
         visible={showAbhaScanModal}
         animationType="slide"
         presentationStyle="pageSheet"
+        statusBarTranslucent={true}
         onRequestClose={() => setShowAbhaScanModal(false)}
       >
         <View style={styles.qrModalContainer}>
@@ -3894,80 +3921,113 @@ const styles = StyleSheet.create({
   /* 📸 Fullscreen Live Camera Modal Styles */
   cameraScreenContainer: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#000000",
+  },
+  cameraTopSection: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    zIndex: 10,
   },
   cameraTopBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    zIndex: 10,
   },
   cameraHeaderBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(0,0,0,0.4)",
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
     alignItems: "center",
     justifyContent: "center",
+  },
+  cameraTopActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
   cameraHudPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(15, 118, 110, 0.8)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    backgroundColor: "rgba(13, 148, 136, 0.85)",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: radius.pill,
     gap: 6,
+    borderWidth: 1,
+    borderColor: "rgba(45, 212, 191, 0.4)",
   },
   liveRecordDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: "#EF4444",
+    backgroundColor: "#10B981",
   },
   cameraHudPillText: {
     color: "#FFFFFF",
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: "800",
-    letterSpacing: 0.6,
-  },
-  liveHudOverlay: {
-    position: "absolute",
-    top: 110,
-    left: 16,
-    right: 16,
-    zIndex: 9,
+    letterSpacing: 0.5,
   },
   liveHudBox: {
-    backgroundColor: "rgba(4, 47, 44, 0.82)",
-    borderRadius: radius.md,
-    padding: 10,
+    marginTop: 10,
+    backgroundColor: "rgba(15, 23, 42, 0.82)",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderWidth: 1,
-    borderColor: "rgba(94, 234, 212, 0.35)",
+    borderColor: "rgba(45, 212, 191, 0.35)",
   },
   liveHudHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    justifyContent: "space-between",
   },
   liveHudLocation: {
-    color: "#5EEAD4",
-    fontSize: 11,
+    color: "#2DD4BF",
+    fontSize: 11.5,
     fontWeight: "700",
   },
+  liveAccuracyPill: {
+    backgroundColor: "rgba(45, 212, 191, 0.15)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  liveAccuracyText: {
+    color: "#5EEAD4",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  liveHudMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 3,
+  },
   liveHudMeta: {
-    color: "#FFFFFF",
+    color: "#E2E8F0",
     fontSize: 11.5,
+    fontWeight: "500",
+    flex: 1,
+  },
+  liveHudDist: {
+    color: "#67E8F9",
+    fontSize: 11,
     fontWeight: "600",
-    marginTop: 2,
+    marginLeft: 8,
+  },
+  liveHudTimeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
   },
   liveHudTime: {
     color: "#94A3B8",
     fontSize: 10,
-    marginTop: 2,
   },
   cameraReticleContainer: {
     flex: 1,
