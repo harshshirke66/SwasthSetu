@@ -382,14 +382,25 @@ export default function VisitForm() {
   const patientAge = Number(displayAge || 32);
 
   const parseBloodPressure = (value: string) => {
-    const match = value.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
-    if (!match) {
+    const trimmed = value.trim();
+    if (!trimmed) {
       return { systolicBP: undefined, diastolicBP: undefined };
     }
-    return {
-      systolicBP: Number(match[1]),
-      diastolicBP: Number(match[2]),
-    };
+    const pairMatch = trimmed.match(/(\d{2,3})\s*[\/\-\s,]\s*(\d{2,3})/);
+    if (pairMatch) {
+      return {
+        systolicBP: Number(pairMatch[1]),
+        diastolicBP: Number(pairMatch[2]),
+      };
+    }
+    const singleMatch = trimmed.match(/^(\d{2,3})/);
+    if (singleMatch) {
+      return {
+        systolicBP: Number(singleMatch[1]),
+        diastolicBP: undefined,
+      };
+    }
+    return { systolicBP: undefined, diastolicBP: undefined };
   };
 
   const bpValues = parseBloodPressure(bp);
@@ -1611,12 +1622,12 @@ export default function VisitForm() {
                 {!hasEnteredObservations
                   ? "AWAITING VITALS"
                   : mlRisk.level === "CRITICAL"
-                  ? "CRITICAL"
+                  ? "● Critical"
                   : mlRisk.level === "HIGH"
-                  ? "HIGH RISK"
+                  ? "● High Risk"
                   : mlRisk.level === "MODERATE"
-                  ? "MODERATE"
-                  : "STABLE"}
+                  ? "● Moderate"
+                  : "● Stable"}
               </Text>
             </View>
           </View>
@@ -1672,12 +1683,12 @@ export default function VisitForm() {
                     ]}
                   >
                     {mlRisk.priority === "EMERGENCY_108"
-                      ? "🚨 Priority: Emergency (108)"
+                      ? "Emergency Referral (108)"
                       : mlRisk.priority === "URGENT_REVIEW"
-                      ? "🔴 Priority: Urgent PHC Review"
+                      ? "Urgent PHC Review (24h)"
                       : mlRisk.priority === "FOLLOW_UP"
-                      ? "🟡 Priority: Follow-up (3-5d)"
-                      : "🟢 Priority: Routine Care"}
+                      ? "Follow-up (3-5 Days)"
+                      : "Routine Health Care"}
                   </Text>
                   <Text style={styles.mlExplanation}>
                     {mlRisk.primaryDriver}
@@ -1724,35 +1735,53 @@ export default function VisitForm() {
                     : styles.mlProtocolBoxLow,
                 ]}
               >
-                <Ionicons
-                  name={
-                    mlRisk.level === "CRITICAL"
-                      ? "warning"
+                <View style={styles.protocolHeader}>
+                  <Ionicons
+                    name={
+                      mlRisk.level === "CRITICAL"
+                        ? "warning"
+                        : mlRisk.level === "HIGH"
+                        ? "alert-circle"
+                        : mlRisk.level === "MODERATE"
+                        ? "information-circle"
+                        : "shield-checkmark"
+                    }
+                    size={17}
+                    color={
+                      mlRisk.level === "CRITICAL"
+                        ? "#DC2626"
+                        : mlRisk.level === "HIGH"
+                        ? "#E11D48"
+                        : mlRisk.level === "MODERATE"
+                        ? "#D97706"
+                        : "#059669"
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.protocolHeaderTitle,
+                      mlRisk.level === "CRITICAL" && { color: "#DC2626" },
+                      mlRisk.level === "HIGH" && { color: "#E11D48" },
+                      mlRisk.level === "MODERATE" && { color: "#D97706" },
+                      mlRisk.level === "LOW" && { color: "#059669" },
+                    ]}
+                  >
+                    {mlRisk.level === "CRITICAL"
+                      ? "Emergency Action Protocol"
                       : mlRisk.level === "HIGH"
-                      ? "alert-circle"
+                      ? "Clinical Referral Plan"
                       : mlRisk.level === "MODERATE"
-                      ? "information-circle"
-                      : "shield-checkmark"
-                  }
-                  size={18}
-                  color={
-                    mlRisk.level === "CRITICAL"
-                      ? "#DC2626"
-                      : mlRisk.level === "HIGH"
-                      ? "#E11D48"
-                      : mlRisk.level === "MODERATE"
-                      ? "#D97706"
-                      : "#059669"
-                  }
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.mlProtocolText}>
-                    {mlRisk.actionProtocol}
-                  </Text>
-                  <Text style={styles.mlProtocolTextHi}>
-                    {mlRisk.actionProtocolHi}
+                      ? "Monitoring & Follow-up Plan"
+                      : "Routine Care Protocol"}
                   </Text>
                 </View>
+
+                <Text style={styles.mlProtocolText}>
+                  {mlRisk.actionProtocol}
+                </Text>
+                <Text style={styles.mlProtocolTextHi}>
+                  {mlRisk.actionProtocolHi}
+                </Text>
               </View>
 
               {/* 1-Tap Emergency Call Button for Critical Cases */}
@@ -1772,19 +1801,22 @@ export default function VisitForm() {
               {mlRisk.factors.length > 0 && (
                 <View style={styles.factorWrap}>
                   <Text style={styles.factorTitle}>
-                    Contributing Factors ({mlRisk.factors.length})
+                    Key Clinical Factors ({mlRisk.factors.length})
                   </Text>
                   <View style={styles.factorList}>
                     {mlRisk.factors.slice(0, 6).map((factor, fIdx) => (
                       <View key={fIdx} style={styles.factorChip}>
-                        <Ionicons
-                          name="alert-circle-outline"
-                          size={13}
-                          color={
+                        <View
+                          style={[
+                            styles.factorDot,
                             mlRisk.level === "CRITICAL"
-                              ? "#DC2626"
-                              : colors.inkSoft
-                          }
+                              ? { backgroundColor: "#DC2626" }
+                              : mlRisk.level === "HIGH"
+                              ? { backgroundColor: "#E11D48" }
+                              : mlRisk.level === "MODERATE"
+                              ? { backgroundColor: "#D97706" }
+                              : { backgroundColor: "#059669" },
+                          ]}
                         />
                         <Text style={styles.factorText}>{factor}</Text>
                       </View>
@@ -3266,13 +3298,28 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   mlProtocolBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    padding: 11,
-    borderRadius: radius.md,
+    flexDirection: "column",
+    padding: 12,
+    borderRadius: 14,
     marginTop: spacing.md,
-    gap: 8,
     borderWidth: 1,
+  },
+  protocolHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 5,
+  },
+  protocolHeaderTitle: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  factorDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 4,
   },
   mlProtocolBoxCritical: {
     backgroundColor: "#FEF2F2",
@@ -3291,16 +3338,16 @@ const styles = StyleSheet.create({
     borderColor: "#DCFCE7",
   },
   mlProtocolText: {
-    fontSize: 11.5,
-    fontWeight: "700",
+    fontSize: 12,
+    fontWeight: "600",
     color: colors.ink,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   mlProtocolTextHi: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: colors.inkSoft,
-    marginTop: 3,
-    lineHeight: 15,
+    marginTop: 4,
+    lineHeight: 16,
   },
   emergencyDialBtn: {
     flexDirection: "row",

@@ -199,16 +199,18 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
   }
 
   // 3. Oxygen Saturation (SpO2)
-  if (input.spo2 !== undefined && input.spo2 > 0) {
-    if (input.spo2 < 90) {
-      logit += 2.6;
-      factors.push(`Critical hypoxemia (SpO2 ${input.spo2}%) - Severe respiratory distress`);
-    } else if (input.spo2 <= 93) {
-      logit += 1.35;
-      factors.push(`Low oxygen saturation (SpO2 ${input.spo2}%)`);
-    } else if (input.spo2 <= 95) {
-      logit += 0.45;
-      factors.push(`Borderline oxygen saturation (SpO2 ${input.spo2}%)`);
+  const rawSpo2 = input.spo2;
+  const effectiveSpo2 = rawSpo2 !== undefined && rawSpo2 > 0 ? Math.min(rawSpo2, 100) : undefined;
+  if (effectiveSpo2 !== undefined) {
+    if (effectiveSpo2 < 90) {
+      logit += 2.8;
+      factors.push(`Critical hypoxemia (SpO2 ${effectiveSpo2}%) - Severe respiratory distress`);
+    } else if (effectiveSpo2 <= 93) {
+      logit += 1.5;
+      factors.push(`Low oxygen saturation (SpO2 ${effectiveSpo2}%)`);
+    } else if (effectiveSpo2 <= 95) {
+      logit += 0.65;
+      factors.push(`Borderline oxygen saturation (SpO2 ${effectiveSpo2}%)`);
     }
   }
 
@@ -220,36 +222,39 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
   let hasStage1Hypertension = false;
   let hasHypotension = false;
 
-  if (sys !== undefined && dia !== undefined && sys > 0 && dia > 0) {
+  const bpDisplay = sys && dia ? `${sys}/${dia} mmHg` : sys ? `${sys} mmHg` : dia ? `/${dia} mmHg` : "";
+
+  if ((sys !== undefined && sys > 0) || (dia !== undefined && dia > 0)) {
+    const s = sys || 0;
+    const d = dia || 0;
+
     if (isChildUnder5) {
-      // Pediatric normal systolic is 80-105 mmHg
-      if (sys < 70 || dia < 45) {
+      if ((s > 0 && s < 70) || (d > 0 && d < 45)) {
         hasHypotension = true;
         logit += 1.3;
-        factors.push(`Pediatric Hypotension (${sys}/${dia} mmHg)`);
-      } else if (sys >= 115 || dia >= 75) {
-        hasStage2Hypertension = true;
-        logit += 1.2;
-        factors.push(`Pediatric High Blood Pressure (${sys}/${dia} mmHg)`);
-      }
-    } else {
-      // Adult AHA / ICMR thresholds
-      if (sys >= 180 || dia >= 110) {
-        hasHypertensiveCrisis = true;
-        logit += 2.4;
-        factors.push(`Hypertensive Crisis (${sys}/${dia} mmHg) - Immediate Stroke/Organ Risk`);
-      } else if (sys >= 140 || dia >= 90) {
+        factors.push(`Pediatric Hypotension (${bpDisplay})`);
+      } else if (s >= 115 || d >= 75) {
         hasStage2Hypertension = true;
         logit += 1.25;
-        factors.push(`Stage 2 Hypertension (${sys}/${dia} mmHg)`);
-      } else if (sys >= 130 || dia >= 80) {
+        factors.push(`Pediatric High Blood Pressure (${bpDisplay})`);
+      }
+    } else {
+      if (s >= 180 || d >= 110) {
+        hasHypertensiveCrisis = true;
+        logit += 2.6;
+        factors.push(`Hypertensive Crisis (${bpDisplay}) - Immediate Stroke/Organ Risk`);
+      } else if (s >= 140 || d >= 90) {
+        hasStage2Hypertension = true;
+        logit += 1.35;
+        factors.push(`Stage 2 Hypertension (${bpDisplay})`);
+      } else if (s >= 130 || d >= 80) {
         hasStage1Hypertension = true;
-        logit += 0.65;
-        factors.push(`Elevated blood pressure (${sys}/${dia} mmHg)`);
-      } else if (sys < 90 || dia < 60) {
+        logit += 0.7;
+        factors.push(`Elevated blood pressure (${bpDisplay})`);
+      } else if ((s > 0 && s < 90) || (d > 0 && d < 60)) {
         hasHypotension = true;
-        logit += 1.2;
-        factors.push(`Hypotension / Low Blood Pressure (${sys}/${dia} mmHg)`);
+        logit += 1.25;
+        factors.push(`Hypotension / Low Blood Pressure (${bpDisplay})`);
       }
     }
   }
@@ -258,7 +263,6 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
   let computedShockIndex: number | null = null;
   if (input.pulse !== undefined && input.pulse > 0) {
     if (isChildUnder5) {
-      // Pediatric heart rate is naturally higher (normal: 90-135 bpm)
       if (input.pulse >= 160) {
         logit += 1.4;
         factors.push(`Pediatric severe tachycardia (Pulse ${input.pulse} bpm)`);
@@ -274,15 +278,17 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
         }
       }
     } else {
-      // Adult normal heart rate (60-100 bpm)
       if (input.pulse >= 130) {
-        logit += 1.4;
+        logit += 1.5;
         factors.push(`Severe tachycardia (Pulse ${input.pulse} bpm)`);
-      } else if (input.pulse >= 105) {
-        logit += 0.65;
-        factors.push(`Elevated pulse (Pulse ${input.pulse} bpm)`);
-      } else if (input.pulse <= 48) {
-        logit += 1.2;
+      } else if (input.pulse >= 110) {
+        logit += 0.95;
+        factors.push(`Tachycardia / Elevated pulse (Pulse ${input.pulse} bpm)`);
+      } else if (input.pulse >= 100) {
+        logit += 0.55;
+        factors.push(`Mildly elevated pulse (Pulse ${input.pulse} bpm)`);
+      } else if (input.pulse <= 50) {
+        logit += 1.25;
         factors.push(`Severe bradycardia (Pulse ${input.pulse} bpm)`);
       }
 
@@ -417,18 +423,18 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
   let actionProtocolHi = "14-30 दिनों में नियमित आशा कार्यकर्ता फॉलो-अप। संतुलित पोषण बनाए रखें।";
 
   // Check critical life-threatening triggers:
-  if (input.spo2 !== undefined && input.spo2 < 90) {
+  if (effectiveSpo2 !== undefined && effectiveSpo2 < 90) {
     isCriticalEmergency = true;
     score = Math.max(score, 94);
-    primaryDriver = `Severe Hypoxia (SpO2 ${input.spo2}%): Immediate Oxygen & 108 Emergency`;
+    primaryDriver = `Severe Hypoxia (SpO2 ${effectiveSpo2}%): Immediate Oxygen & 108 Emergency`;
   } else if (hasHypertensiveCrisis) {
     isCriticalEmergency = true;
     score = Math.max(score, 92);
-    primaryDriver = `Hypertensive Crisis (${sys}/${dia}): Acute Stroke Risk`;
+    primaryDriver = `Hypertensive Crisis (${bpDisplay}): Acute Stroke Risk`;
   } else if (isPreEclampsiaAlert) {
     isCriticalEmergency = true;
     score = Math.max(score, 95);
-    primaryDriver = `Suspected Pre-eclampsia / Eclampsia: Immediate Emergency Hospital Referral`;
+    primaryDriver = `Suspected Pre-eclampsia / Eclampsia: Emergency Referral Required`;
   } else if (isMaternalEmergency) {
     isCriticalEmergency = true;
     score = Math.max(score, 96);
@@ -445,6 +451,26 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
     isCriticalEmergency = true;
     score = Math.max(score, 88);
     primaryDriver = `Circulatory Shock Alert (Shock Index ${computedShockIndex}): Suspected Sepsis/Internal Bleed`;
+  } else if (hasStage2Hypertension) {
+    score = Math.max(score, 68);
+    if (primaryDriver === "Routine General Health Screening") {
+      primaryDriver = `Stage 2 Hypertension (${bpDisplay}): Needs PHC Medical Review`;
+    }
+  } else if (tempF !== undefined && tempF >= 102.5) {
+    score = Math.max(score, 66);
+    if (primaryDriver === "Routine General Health Screening") {
+      primaryDriver = `High Fever (${tempF.toFixed(1)}°F): Clinical Review Advised`;
+    }
+  } else if (effectiveSpo2 !== undefined && effectiveSpo2 <= 93) {
+    score = Math.max(score, 72);
+    if (primaryDriver === "Routine General Health Screening") {
+      primaryDriver = `Low Oxygen Saturation (SpO2 ${effectiveSpo2}%): Respiratory Distress`;
+    }
+  } else if (input.pulse !== undefined && input.pulse >= 130) {
+    score = Math.max(score, 70);
+    if (primaryDriver === "Routine General Health Screening") {
+      primaryDriver = `Severe Tachycardia (Pulse ${input.pulse} bpm): Cardiac Strain`;
+    }
   }
 
   // Determine Level and Action Protocol
@@ -455,12 +481,12 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
     level = "CRITICAL";
     priority = "EMERGENCY_108";
     if (primaryDriver === "Routine General Health Screening") {
-      primaryDriver = "Critical Multi-Organ Risk Burden";
+      primaryDriver = "Critical Multi-Factor Clinical Risk";
     }
     actionProtocol =
-      "🚨 IMMEDIATE ACTION: Dial 108 Emergency Ambulance. Keep patient calm, position on left side if pregnant, alert Medical Officer.";
+      "Immediate Action: Dial 108 emergency ambulance. Keep patient calm, position on left side if pregnant, alert Medical Officer.";
     actionProtocolHi =
-      "🚨 तत्काल कार्रवाई: तुरंत 108 एम्बुलेंस बुलाएं। गर्भवती है तो बाईं करवट लिटाएं, चिकित्सा अधिकारी को सूचित करें।";
+      "तत्काल कार्रवाई: तुरंत 108 एम्बुलेंस बुलाएं। गर्भवती है तो बाईं करवट लिटाएं, चिकित्सा अधिकारी को सूचित करें।";
   } else if (score >= 65) {
     level = "HIGH";
     priority = "URGENT_REVIEW";
@@ -468,9 +494,9 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
       primaryDriver = factors[0] || "Significant Clinical Risk Detected";
     }
     actionProtocol =
-      "🔴 HIGH PRIORITY: Refer to Primary Health Centre (PHC) Medical Officer within 24 hours. Daily ASHA monitoring.";
+      "High Priority: Refer to Primary Health Centre (PHC) Medical Officer within 24 hours. Daily ASHA monitoring.";
     actionProtocolHi =
-      "🔴 उच्च प्राथमिकता: 24 घंटे के भीतर प्राथमिक स्वास्थ्य केंद्र (PHC) डॉक्टर को दिखाएं। दैनिक आशा निगरानी।";
+      "उच्च प्राथमिकता: 24 घंटे के भीतर प्राथमिक स्वास्थ्य केंद्र (PHC) डॉक्टर को दिखाएं। दैनिक आशा निगरानी।";
   } else if (score >= 36) {
     level = "MODERATE";
     priority = "FOLLOW_UP";
@@ -478,17 +504,17 @@ export function predictHealthRisk(input: HealthRiskInput): HealthRiskResult {
       primaryDriver = factors[0] || "Moderate Symptoms Requiring Attention";
     }
     actionProtocol =
-      "🟡 MODERATE RISK: Schedule ASHA re-visit in 3 to 5 days. Provide dietary counseling, ORS/IFA as needed.";
+      "Moderate Risk: Schedule ASHA re-visit in 3 to 5 days. Provide dietary counseling, ORS/IFA as needed.";
     actionProtocolHi =
-      "🟡 मध्यम जोखिम: 3 से 5 दिनों में आशा कार्यकर्ता की दोबारा भेंट। पोषण परामर्श और ओआरएस/आयरन गोली दें।";
+      "मध्यम जोखिम: 3 से 5 दिनों में आशा कार्यकर्ता की दोबारा भेंट। पोषण परामर्श और ओआरएस/आयरन गोली दें।";
   } else {
     level = "LOW";
     priority = "ROUTINE";
     primaryDriver = "Normal Stable Vitals";
     actionProtocol =
-      "🟢 LOW RISK: Stable health observations. Routine maternal/child health visit in 14-30 days.";
+      "Low Risk: Stable health observations. Routine maternal/child health visit in 14-30 days.";
     actionProtocolHi =
-      "🟢 कम जोखिम: सभी जांच सामान्य। 14 से 30 दिनों में नियमित स्वास्थ्य भेंट जारी रखें।";
+      "कम जोखिम: सभी जांच सामान्य। 14 से 30 दिनों में नियमित स्वास्थ्य भेंट जारी रखें।";
   }
 
   return {
