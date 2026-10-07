@@ -2182,7 +2182,10 @@ export default function VisitForm() {
             style={StyleSheet.absoluteFill}
             facing={cameraFacing}
             enableTorch={cameraFlash === "on"}
-          >
+          />
+
+          {/* Sibling HUD and Controls Overlay positioned on top of CameraView */}
+          <View style={[StyleSheet.absoluteFill, { justifyContent: 'space-between' }]} pointerEvents="box-none">
             {/* Top Bar with HUD */}
             <View style={[styles.cameraTopBar, { paddingTop: Math.max(insets.top + 10, 40) }]}>
               <TouchableOpacity
@@ -2237,7 +2240,7 @@ export default function VisitForm() {
             </View>
 
             {/* Center Framing Reticle */}
-            <View style={styles.cameraReticleContainer}>
+            <View style={styles.cameraReticleContainer} pointerEvents="none">
               <View style={styles.cameraReticleFrame}>
                 <Text style={styles.reticleGuideText}>Frame Citizen or Medical Kit</Text>
               </View>
@@ -2263,7 +2266,7 @@ export default function VisitForm() {
                 </View>
               </TouchableOpacity>
             </View>
-          </CameraView>
+          </View>
         </View>
       </Modal>
 
