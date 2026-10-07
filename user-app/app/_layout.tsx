@@ -1,11 +1,14 @@
 import { Stack, router, useSegments } from 'expo-router';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StatusBar, View } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { colors } from '../constants/theme';
 import { AuthProvider, useAuth } from '../lib/auth';
 import { LanguageProvider } from '../lib/i18n';
-import { setupNotificationChannels, requestNotificationPermissions } from '../lib/notifications';
+import {
+  setupNotificationChannels,
+  requestNotificationPermissions,
+  addUserNotificationResponseListener,
+} from '../lib/notifications';
 
 function RootLayoutNav() {
   const { user, loading } = useAuth();
@@ -17,8 +20,8 @@ function RootLayoutNav() {
     requestNotificationPermissions();
 
     // Listen for notification tap
-    const responseSub = Notifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data;
+    const responseSub = addUserNotificationResponseListener(response => {
+      const data = response?.notification?.request?.content?.data;
       if (data?.type === 'medicine_reminder' || data?.type === 'medicines_scheduled') {
         router.push('/prescription-scanner' as any);
       }

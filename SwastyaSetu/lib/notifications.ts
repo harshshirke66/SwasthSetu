@@ -1,22 +1,41 @@
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 
-// Configure foreground notification behavior for ASHA Worker
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+// In Expo SDK 53+, Android remote push was removed from Expo Go client.
+// We lazily load expo-notifications only when NOT running in Expo Go on Android.
+const isExpoGoAndroid = isRunningInExpoGo() && Platform.OS === 'android';
+
+let Notifications: typeof import('expo-notifications') | null = null;
+
+if (!isExpoGoAndroid) {
+  try {
+    Notifications = require('expo-notifications');
+    // Configure foreground notification behavior for ASHA Worker
+    Notifications?.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch (err) {
+    console.warn('[Notifications] Could not load expo-notifications module:', err);
+  }
+} else {
+  console.log(
+    '[SwasthyaSetu] Running in Expo Go on Android. Native push notifications are disabled here and will activate in standalone APK builds.'
+  );
+}
 
 /**
  * Initialize Android notification channels for ASHA Worker App
  */
 export async function setupWorkerNotificationChannels(): Promise<void> {
-  if (Platform.OS === 'android') {
+  if (!Notifications || isExpoGoAndroid || Platform.OS !== 'android') return;
+
+  try {
     await Notifications.setNotificationChannelAsync('high-risk-alerts', {
       name: 'गंभीर मरीज अलर्ट (High-Risk Patient Alerts)',
       importance: Notifications.AndroidImportance.MAX,
@@ -36,6 +55,8 @@ export async function setupWorkerNotificationChannels(): Promise<void> {
       enableVibrate: true,
       showBadge: true,
     });
+  } catch (err) {
+    console.warn('Failed to setup worker channels:', err);
   }
 }
 
@@ -43,6 +64,8 @@ export async function setupWorkerNotificationChannels(): Promise<void> {
  * Request notification permissions from worker
  */
 export async function requestWorkerNotificationPermissions(): Promise<boolean> {
+  if (!Notifications || isExpoGoAndroid) return false;
+
   try {
     await setupWorkerNotificationChannels();
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
@@ -64,6 +87,8 @@ export async function requestWorkerNotificationPermissions(): Promise<boolean> {
  * Retrieve Expo Push Token for ASHA Worker
  */
 export async function getWorkerExpoPushToken(): Promise<string | null> {
+  if (!Notifications || isExpoGoAndroid) return null;
+
   try {
     const permitted = await requestWorkerNotificationPermissions();
     if (!permitted) return null;
@@ -90,6 +115,11 @@ export async function triggerHighRiskAlertNotification(
   reason: string,
   extraData?: Record<string, unknown>
 ): Promise<string | null> {
+  if (!Notifications || isExpoGoAndroid) {
+    console.log(`[High-Risk Alert (Expo Go Emulated)]: ${patientName} - ${reason}`);
+    return null;
+  }
+
   try {
     await requestWorkerNotificationPermissions();
     return await Notifications.scheduleNotificationAsync({
@@ -120,6 +150,8 @@ export async function scheduleDailySyncReminder(
   hour: number = 18,
   minute: number = 0
 ): Promise<string | null> {
+  if (!Notifications || isExpoGoAndroid) return null;
+
   try {
     const permitted = await requestWorkerNotificationPermissions();
     if (!permitted) return null;
@@ -150,6 +182,10 @@ export async function scheduleDailySyncReminder(
  * Test push alert for ASHA worker (fires in 2 seconds)
  */
 export async function testWorkerNotification(): Promise<boolean> {
+  if (!Notifications || isExpoGoAndroid) {
+    return false;
+  }
+
   try {
     const permitted = await requestWorkerNotificationPermissions();
     if (!permitted) return false;
@@ -171,5 +207,21 @@ export async function testWorkerNotification(): Promise<boolean> {
   } catch (err) {
     console.warn('Test worker notification failed:', err);
     return false;
+  }
+}
+
+/**
+ * Safe listener helper so root layout doesn't need to import expo-notifications directly
+ */
+export function addWorkerNotificationResponseListener(
+  callback: (response: any) => void
+): { remove: () => void } {
+  if (!Notifications || isExpoGoAndroid) {
+    return { remove: () => {} };
+  }
+  try {
+    return Notifications.addNotificationResponseReceivedListener(callback);
+  } catch {
+    return { remove: () => {} };
   }
 }

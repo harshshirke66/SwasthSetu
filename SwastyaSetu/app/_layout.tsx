@@ -1,11 +1,11 @@
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'react-native';
 import React, { useEffect } from 'react';
-import * as Notifications from 'expo-notifications';
 import {
   setupWorkerNotificationChannels,
   requestWorkerNotificationPermissions,
   scheduleDailySyncReminder,
+  addWorkerNotificationResponseListener,
 } from '../lib/notifications';
 
 export default function RootLayout() {
@@ -16,8 +16,8 @@ export default function RootLayout() {
     scheduleDailySyncReminder(18, 0);
 
     // Notification tap handler
-    const sub = Notifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data;
+    const sub = addWorkerNotificationResponseListener(response => {
+      const data = response?.notification?.request?.content?.data;
       if (data?.type === 'high_risk_alert') {
         router.push('/(tabs)/cases' as any);
       }

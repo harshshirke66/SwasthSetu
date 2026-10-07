@@ -1,22 +1,41 @@
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import { isRunningInExpoGo } from 'expo';
 
-// 1. Configure foreground notification behavior
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+// In Expo SDK 53+, Android remote push was removed from Expo Go client.
+// We lazily load expo-notifications only when NOT running in Expo Go on Android.
+const isExpoGoAndroid = isRunningInExpoGo() && Platform.OS === 'android';
+
+let Notifications: typeof import('expo-notifications') | null = null;
+
+if (!isExpoGoAndroid) {
+  try {
+    Notifications = require('expo-notifications');
+    // Configure foreground notification behavior
+    Notifications?.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch (err) {
+    console.warn('[Notifications] Could not load expo-notifications:', err);
+  }
+} else {
+  console.log(
+    '[SwasthyaSetu User] Running in Expo Go on Android. Push notifications are disabled in Expo Go and will activate in standalone APK builds.'
+  );
+}
 
 /**
  * Initialize Android channels
  */
 export async function setupNotificationChannels(): Promise<void> {
-  if (Platform.OS === 'android') {
+  if (!Notifications || isExpoGoAndroid || Platform.OS !== 'android') return;
+
+  try {
     await Notifications.setNotificationChannelAsync('medicine-reminders', {
       name: 'दवाई अलार्म (Medicine Reminders)',
       importance: Notifications.AndroidImportance.MAX,
@@ -36,6 +55,8 @@ export async function setupNotificationChannels(): Promise<void> {
       enableVibrate: true,
       showBadge: true,
     });
+  } catch (err) {
+    console.warn('Failed to setup notification channels:', err);
   }
 }
 
@@ -43,6 +64,8 @@ export async function setupNotificationChannels(): Promise<void> {
  * Request notification permissions from user
  */
 export async function requestNotificationPermissions(): Promise<boolean> {
+  if (!Notifications || isExpoGoAndroid) return false;
+
   try {
     await setupNotificationChannels();
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
@@ -64,6 +87,8 @@ export async function requestNotificationPermissions(): Promise<boolean> {
  * Retrieve Expo Push Token for remote cloud notifications
  */
 export async function getExpoPushTokenAsync(): Promise<string | null> {
+  if (!Notifications || isExpoGoAndroid) return null;
+
   try {
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) return null;
@@ -111,6 +136,11 @@ export async function scheduleMedicineReminders(medicine: {
   scheduledTimes?: string[];
   instructions?: string;
 }): Promise<string[]> {
+  if (!Notifications || isExpoGoAndroid) {
+    console.log(`[Medicine Reminder (Expo Go Emulated)]: ${medicine.name} scheduled`);
+    return [];
+  }
+
   try {
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) {
@@ -168,6 +198,8 @@ export async function scheduleMedicineReminders(medicine: {
  * Cancel all alarms for a specific medicine
  */
 export async function cancelMedicineReminders(medicineId: string): Promise<void> {
+  if (!Notifications || isExpoGoAndroid) return;
+
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     for (const item of all) {
@@ -192,6 +224,11 @@ export async function triggerInstantNotification(
   data?: Record<string, unknown>,
   channelId: 'medicine-reminders' | 'health-alerts' = 'health-alerts'
 ): Promise<string | null> {
+  if (!Notifications || isExpoGoAndroid) {
+    console.log(`[Instant Notification (Expo Go Emulated)]: ${title} - ${body}`);
+    return null;
+  }
+
   try {
     await requestNotificationPermissions();
     return await Notifications.scheduleNotificationAsync({
@@ -214,6 +251,10 @@ export async function triggerInstantNotification(
  * Quick diagnostic test notification (fires in 2 seconds)
  */
 export async function testPushNotification(): Promise<boolean> {
+  if (!Notifications || isExpoGoAndroid) {
+    return false;
+  }
+
   try {
     const permitted = await requestNotificationPermissions();
     if (!permitted) return false;
@@ -235,5 +276,21 @@ export async function testPushNotification(): Promise<boolean> {
   } catch (err) {
     console.warn('Test notification failed:', err);
     return false;
+  }
+}
+
+/**
+ * Safe listener helper so root layout doesn't need to import expo-notifications directly
+ */
+export function addUserNotificationResponseListener(
+  callback: (response: any) => void
+): { remove: () => void } {
+  if (!Notifications || isExpoGoAndroid) {
+    return { remove: () => {} };
+  }
+  try {
+    return Notifications.addNotificationResponseReceivedListener(callback);
+  } catch {
+    return { remove: () => {} };
   }
 }
