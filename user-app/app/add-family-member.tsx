@@ -231,9 +231,10 @@ export default function AddFamilyMemberScreen() {
               style={styles.input}
               placeholder="e.g. 9876543210"
               placeholderTextColor={colors.inkFaint}
-              keyboardType="phone-pad"
+              keyboardType="number-pad"
+              maxLength={10}
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(val) => setPhone(val.replace(/\D/g, '').slice(0, 10))}
             />
           </View>
         </View>

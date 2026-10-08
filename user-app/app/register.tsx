@@ -101,9 +101,23 @@ export default function RegisterScreen() {
   };
 
   const handleRegister = async () => {
-    if (!fullName.trim() || !phone.trim() || !address.trim() || !village.trim()) {
-      Alert.alert('Missing Details', 'Please fill in your name, phone number, address, and locality.');
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!fullName.trim() || !cleanPhone || !address.trim() || !village.trim()) {
+      Alert.alert('Missing Details', 'Please fill in your name, 10-digit mobile number, address, and locality.');
       return;
+    }
+
+    if (cleanPhone.length !== 10) {
+      Alert.alert('10-Digit Mobile Required', 'Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    if (emergencyContact.trim()) {
+      const cleanEmergency = emergencyContact.replace(/\D/g, '');
+      if (cleanEmergency.length !== 10) {
+        Alert.alert('Invalid Emergency Contact', 'Emergency contact must be a valid 10-digit mobile number.');
+        return;
+      }
     }
 
     if (!consentGiven) {
@@ -115,14 +129,14 @@ export default function RegisterScreen() {
     try {
       const res = await registerCitizen({
         fullName: fullName.trim(),
-        phone: phone.trim(),
+        phone: cleanPhone,
         password: password.trim() || 'user123',
         email: email.trim() || undefined,
         address: address.trim(),
         village: village.trim(),
         serviceArea: village.trim(),
         pincode: pincode.trim() || undefined,
-        emergencyContact: emergencyContact.trim() || undefined,
+        emergencyContact: emergencyContact.trim() ? emergencyContact.replace(/\D/g, '').slice(0, 10) : undefined,
         latitude,
         longitude,
         locationAccuracy,
@@ -203,9 +217,10 @@ export default function RegisterScreen() {
                     style={[styles.input, { textAlign: 'center' }]}
                     placeholder="e.g. 28"
                     placeholderTextColor={colors.inkFaint}
-                    keyboardType="numeric"
+                    keyboardType="number-pad"
+                    maxLength={3}
                     value={age}
-                    onChangeText={setAge}
+                    onChangeText={(val) => setAge(val.replace(/\D/g, '').slice(0, 3))}
                   />
                 </View>
               </View>
@@ -237,17 +252,39 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Mobile Number *</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons name="call-outline" size={17} color={colors.icon} style={styles.inputIcon} />
+              <View style={styles.labelRow}>
+                <Text style={styles.inputLabel}>Mobile Number *</Text>
+                <View style={[styles.digitBadge, phone.length === 10 ? styles.digitBadgeSuccess : null]}>
+                  <Text style={[styles.digitBadgeText, phone.length === 10 ? styles.digitBadgeTextSuccess : null]}>
+                    {phone.length}/10
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.inputWrapper, phone.length === 10 && styles.inputWrapperValid]}>
+                <View style={styles.prefixContainer}>
+                  <Text style={styles.prefixFlag}>🇮🇳</Text>
+                  <Text style={styles.prefixText}>+91</Text>
+                  <View style={styles.prefixDivider} />
+                </View>
                 <TextInput
                   style={styles.input}
                   placeholder="10-digit mobile number"
                   placeholderTextColor={colors.inkFaint}
-                  keyboardType="phone-pad"
+                  keyboardType="number-pad"
+                  maxLength={10}
                   value={phone}
-                  onChangeText={setPhone}
+                  onChangeText={(val) => {
+                    const digits = val.replace(/\D/g, '').slice(0, 10);
+                    setPhone(digits);
+                  }}
                 />
+                {phone.length === 10 ? (
+                  <Ionicons name="checkmark-circle" size={19} color="#059669" style={{ marginLeft: 6 }} />
+                ) : phone.length > 0 ? (
+                  <TouchableOpacity onPress={() => setPhone('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={17} color={colors.inkFaint} />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
 
@@ -325,9 +362,10 @@ export default function RegisterScreen() {
                     style={styles.input}
                     placeholder="e.g. 400069"
                     placeholderTextColor={colors.inkFaint}
-                    keyboardType="numeric"
+                    keyboardType="number-pad"
+                    maxLength={6}
                     value={pincode}
-                    onChangeText={setPincode}
+                    onChangeText={(val) => setPincode(val.replace(/\D/g, '').slice(0, 6))}
                   />
                 </View>
               </View>
@@ -366,17 +404,41 @@ export default function RegisterScreen() {
             </TouchableOpacity>
 
             <View style={[styles.inputGroup, { marginTop: spacing.md }]}>
-              <Text style={styles.inputLabel}>Emergency Contact (Optional)</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons name="shield-outline" size={17} color={colors.icon} style={styles.inputIcon} />
+              <View style={styles.labelRow}>
+                <Text style={styles.inputLabel}>Emergency Contact (Optional)</Text>
+                {emergencyContact.length > 0 && (
+                  <View style={[styles.digitBadge, emergencyContact.length === 10 ? styles.digitBadgeSuccess : null]}>
+                    <Text style={[styles.digitBadgeText, emergencyContact.length === 10 ? styles.digitBadgeTextSuccess : null]}>
+                      {emergencyContact.length}/10
+                    </Text>
+                  </View>
+                )}
+              </View>
+              <View style={[styles.inputWrapper, emergencyContact.length === 10 && styles.inputWrapperValid]}>
+                <View style={styles.prefixContainer}>
+                  <Text style={styles.prefixFlag}>🇮🇳</Text>
+                  <Text style={styles.prefixText}>+91</Text>
+                  <View style={styles.prefixDivider} />
+                </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="Relative or neighbor phone"
+                  placeholder="10-digit emergency number"
                   placeholderTextColor={colors.inkFaint}
-                  keyboardType="phone-pad"
+                  keyboardType="number-pad"
+                  maxLength={10}
                   value={emergencyContact}
-                  onChangeText={setEmergencyContact}
+                  onChangeText={(val) => {
+                    const digits = val.replace(/\D/g, '').slice(0, 10);
+                    setEmergencyContact(digits);
+                  }}
                 />
+                {emergencyContact.length === 10 ? (
+                  <Ionicons name="checkmark-circle" size={19} color="#059669" style={{ marginLeft: 6 }} />
+                ) : emergencyContact.length > 0 ? (
+                  <TouchableOpacity onPress={() => setEmergencyContact('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={17} color={colors.inkFaint} />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
           </View>
@@ -532,11 +594,33 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: 12,
   },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
   inputLabel: {
     fontSize: 11,
     fontWeight: '700',
     color: colors.inkSoft,
-    marginBottom: 5,
+  },
+  digitBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: radius.pill,
+  },
+  digitBadgeSuccess: {
+    backgroundColor: '#D1FAE5',
+  },
+  digitBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#64748B',
+  },
+  digitBadgeTextSuccess: {
+    color: '#065F46',
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -547,6 +631,31 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: 10,
     height: 44,
+  },
+  inputWrapperValid: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
+  prefixContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 6,
+  },
+  prefixFlag: {
+    fontSize: 13,
+    marginRight: 3,
+  },
+  prefixText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.ink,
+    letterSpacing: 0.2,
+  },
+  prefixDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: '#CBD5E1',
+    marginLeft: 6,
   },
   inputIcon: {
     marginRight: 6,

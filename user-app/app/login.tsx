@@ -28,8 +28,13 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
-    if (!phone.trim()) {
-      Alert.alert('Required', 'Please enter your registered mobile number or email.');
+    const cleanPhone = phone.replace(/\D/g, '');
+    if (!cleanPhone) {
+      Alert.alert('Required', 'Please enter your registered 10-digit mobile number.');
+      return;
+    }
+    if (cleanPhone.length !== 10) {
+      Alert.alert('10-Digit Mobile Required', 'Please enter a valid 10-digit mobile number.');
       return;
     }
     if (!password.trim()) {
@@ -39,7 +44,7 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      const res = await loginCitizen(phone.trim(), password.trim());
+      const res = await loginCitizen(cleanPhone, password.trim());
       if (res.success && res.user) {
         await login(res.user, (res as any).token);
         router.replace('/(tabs)');
@@ -102,18 +107,40 @@ export default function LoginScreen() {
           {/* Form Card */}
           <View style={styles.formContainer}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Mobile Number / Email</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons name="call-outline" size={18} color={colors.icon} style={styles.inputIcon} />
+              <View style={styles.labelRow}>
+                <Text style={styles.inputLabel}>10-Digit Mobile Number</Text>
+                <View style={[styles.digitBadge, phone.length === 10 ? styles.digitBadgeSuccess : null]}>
+                  <Text style={[styles.digitBadgeText, phone.length === 10 ? styles.digitBadgeTextSuccess : null]}>
+                    {phone.length}/10
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.inputWrapper, phone.length === 10 && styles.inputWrapperValid]}>
+                <View style={styles.prefixContainer}>
+                  <Text style={styles.prefixFlag}>🇮🇳</Text>
+                  <Text style={styles.prefixText}>+91</Text>
+                  <View style={styles.prefixDivider} />
+                </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. 9876543210"
+                  placeholder="Enter 10-digit mobile number"
                   placeholderTextColor={colors.inkFaint}
-                  keyboardType="phone-pad"
+                  keyboardType="number-pad"
                   autoCapitalize="none"
+                  maxLength={10}
                   value={phone}
-                  onChangeText={setPhone}
+                  onChangeText={(val) => {
+                    const digits = val.replace(/\D/g, '').slice(0, 10);
+                    setPhone(digits);
+                  }}
                 />
+                {phone.length === 10 ? (
+                  <Ionicons name="checkmark-circle" size={20} color="#059669" style={{ marginLeft: 6 }} />
+                ) : phone.length > 0 ? (
+                  <TouchableOpacity onPress={() => setPhone('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                    <Ionicons name="close-circle" size={18} color={colors.inkFaint} />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
 
@@ -305,11 +332,33 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: 14,
   },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
   inputLabel: {
     fontSize: 11,
     fontWeight: '700',
     color: colors.inkSoft,
-    marginBottom: 6,
+  },
+  digitBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  digitBadgeSuccess: {
+    backgroundColor: '#D1FAE5',
+  },
+  digitBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748B',
+  },
+  digitBadgeTextSuccess: {
+    color: '#065F46',
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -320,6 +369,31 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: 12,
     height: 48,
+  },
+  inputWrapperValid: {
+    borderColor: '#10B981',
+    backgroundColor: '#F0FDF4',
+  },
+  prefixContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  prefixFlag: {
+    fontSize: 14,
+    marginRight: 4,
+  },
+  prefixText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+    letterSpacing: 0.2,
+  },
+  prefixDivider: {
+    width: 1,
+    height: 18,
+    backgroundColor: '#CBD5E1',
+    marginLeft: 8,
   },
   inputIcon: {
     marginRight: 8,
