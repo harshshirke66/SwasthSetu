@@ -211,7 +211,10 @@ export async function POST(request: Request) {
     let familyMember = await prisma.familyMember.findFirst({
       where: {
         userId: user.id,
-        fullName: { equals: fullName.trim(), mode: 'insensitive' },
+        OR: [
+          { fullName: { equals: fullName.trim(), mode: 'insensitive' } },
+          { relationship: { equals: 'Self', mode: 'insensitive' } },
+        ],
       },
     });
 

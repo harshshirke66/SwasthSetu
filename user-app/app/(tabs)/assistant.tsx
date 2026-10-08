@@ -89,6 +89,24 @@ export default function AssistantScreen() {
 
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
+  // Dynamically update initial greeting message when language changes
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length <= 1 && prev[0]?.id.startsWith('welcome')) {
+        return [
+          {
+            id: 'welcome-1',
+            sender: 'bot',
+            text: getGreeting(language),
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            isRealAi: true,
+          },
+        ];
+      }
+      return prev;
+    });
+  }, [language]);
+
   // Monitor keyboard visibility for optimal chat height and smooth UX
   useEffect(() => {
     const showSub = Keyboard.addListener(
@@ -249,7 +267,7 @@ export default function AssistantScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 0}
+      keyboardVerticalOffset={0}
       style={styles.container}
     >
       <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />

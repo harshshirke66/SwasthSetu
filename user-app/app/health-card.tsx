@@ -27,7 +27,7 @@ import { useLanguage } from '../lib/i18n';
 export default function HealthCardScreen() {
   const insets = useSafeAreaInsets();
   const { memberId } = useLocalSearchParams<{ memberId?: string }>();
-  const { language } = useLanguage();
+  const { t, tName, language } = useLanguage();
 
   const [user, setUser] = useState<UserProfile | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
@@ -62,6 +62,7 @@ export default function HealthCardScreen() {
 
   const handleShare = async () => {
     if (!selectedMember) return;
+    const memberName = tName(selectedMember.fullName);
     try {
       setIsCapturing(true);
 
@@ -77,7 +78,7 @@ export default function HealthCardScreen() {
         if (isAvailable) {
           await Sharing.shareAsync(uri, {
             mimeType: 'image/png',
-            dialogTitle: `Ayushman Bharat Health Card - ${selectedMember.fullName}`,
+            dialogTitle: `Ayushman Bharat Health Card - ${memberName}`,
             UTI: 'public.png',
           });
           return;
@@ -94,17 +95,20 @@ export default function HealthCardScreen() {
     const abhaAddr = generateAbhaAddress(selectedMember);
 
     const message = `🩺 Ayushman Bharat Digital Health ID (ABHA)
-Name: ${selectedMember.fullName}
+Name: ${memberName}
 ABHA Number: ${abhaNum}
 ABHA Address: ${abhaAddr}
-Verified Certificate: https://swasthyasetu-ml.onrender.com/verify/abha?num=${abhaNum}&name=${encodeURIComponent(selectedMember.fullName)}
+Verified Certificate: https://swasthyasetu-ml.onrender.com/verify/abha?num=${abhaNum}&name=${encodeURIComponent(memberName)}
 Registered with SwasthyaSetu Public Digital Health Platform.`;
 
     try {
       await Share.share({ message });
     } catch (e) {
       Clipboard.setString(message);
-      Alert.alert('Copied!', 'Health ID details copied to clipboard.');
+      Alert.alert(
+        language === 'mr' ? 'कॉपी केले!' : language === 'hi' ? 'कॉपी किया गया!' : 'Copied!',
+        language === 'mr' ? 'आरोग्य ओळखपत्र तपशील क्लिपबोर्डवर कॉपी केले.' : language === 'hi' ? 'स्वास्थ्य आईडी विवरण क्लिपबोर्ड पर कॉपी हो गया।' : 'Health ID details copied to clipboard.'
+      );
     }
   };
 
@@ -190,7 +194,7 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
                   <Text
                     style={[styles.memberTabText, isSelected && styles.memberTabTextActive]}
                   >
-                    {m.fullName}
+                    {tName(m.fullName)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -224,18 +228,30 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
             <View style={styles.advisoryCard}>
               <View style={styles.advisoryHeader}>
                 <Ionicons name="shield-checkmark" size={18} color="#0F766E" />
-                <Text style={styles.advisoryTitle}>Official Verification Standards</Text>
+                <Text style={styles.advisoryTitle}>
+                  {language === 'mr' ? 'अधिकृत पडताळणी मानके' : language === 'hi' ? 'आधिकारिक सत्यापन मानक' : 'Official Verification Standards'}
+                </Text>
               </View>
               <Text style={styles.advisoryText}>
-                • This Digital Health Card is linked to the Government of India ABDM ecosystem.
+                {language === 'mr'
+                  ? '• हे डिजिटल आरोग्य कार्ड भारत सरकारच्या ABDM परिसंस्थेशी जोडलेले आहे.'
+                  : language === 'hi'
+                  ? '• यह डिजिटल स्वास्थ्य कार्ड भारत सरकार के ABDM इकोसिस्टम से जुड़ा है।'
+                  : '• This Digital Health Card is linked to the Government of India ABDM ecosystem.'}
               </Text>
               <Text style={styles.advisoryText}>
-                • ASHA and ANM field health workers can scan the embedded QR code to retrieve
-                immunization history, prenatal vitals, and family medical records without internet.
+                {language === 'mr'
+                  ? '• आशा आणि एएनएम आरोग्य सेविका इंटरनेटशिवाय लसीकरण इतिहास, प्रसूतीपूर्व तपासणी आणि वैद्यकीय नोंदी मिळवण्यासाठी हा QR स्कॅन करू शकतात.'
+                  : language === 'hi'
+                  ? '• आशा और एएनएम स्वास्थ्य कार्यकर्ता बिना इंटरनेट टीकाकरण इतिहास, प्रसवपूर्व जांच और मेडिकल रिकॉर्ड देखने के लिए क्यूआर स्कैन कर सकती हैं।'
+                  : '• ASHA and ANM field health workers can scan the embedded QR code to retrieve immunization history, prenatal vitals, and family medical records without internet.'}
               </Text>
               <Text style={styles.advisoryText}>
-                • Keep your ABHA number handy during Primary Health Centre (PHC) visits and
-                vaccination camps.
+                {language === 'mr'
+                  ? '• प्राथमिक आरोग्य केंद्र (PHC) भेट आणि लसीकरण शिबिरांमध्ये आपला आभा क्रमांक जवळ ठेवा.'
+                  : language === 'hi'
+                  ? '• प्राथमिक स्वास्थ्य केंद्र (PHC) विजिट और टीकाकरण शिविरों के दौरान अपना आभा नंबर पास रखें।'
+                  : '• Keep your ABHA number handy during Primary Health Centre (PHC) visits and vaccination camps.'}
               </Text>
             </View>
 
@@ -253,7 +269,9 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
                   <Ionicons name="image-outline" size={19} color="#0F766E" />
                 )}
                 <Text style={styles.shareBigBtnText}>
-                  {isCapturing ? 'Capturing Card Photo...' : 'Share Card Photo / Image'}
+                  {isCapturing
+                    ? (language === 'mr' ? 'कार्ड फोटो काढत आहे...' : language === 'hi' ? 'कार्ड फोटो खींचा जा रहा है...' : 'Capturing Card Photo...')
+                    : (language === 'mr' ? 'कार्ड फोटो / इमेज शेअर करा' : language === 'hi' ? 'कार्ड फोटो / इमेज शेयर करें' : 'Share Card Photo / Image')}
                 </Text>
               </TouchableOpacity>
 
@@ -263,13 +281,21 @@ Registered with SwasthyaSetu Public Digital Health Platform.`;
                 activeOpacity={0.85}
               >
                 <Ionicons name="sparkles" size={18} color="#FFFFFF" />
-                <Text style={styles.triageBtnText}>Run AI Health Triage for this Member</Text>
+                <Text style={styles.triageBtnText}>
+                  {language === 'mr'
+                    ? 'या सदस्यासाठी AI आरोग्य तपासणी करा'
+                    : language === 'hi'
+                    ? 'इस सदस्य के लिए AI स्वास्थ्य जांच चलाएं'
+                    : 'Run AI Health Triage for this Member'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <View style={[styles.center, { padding: 40 }]}>
-            <Text style={{ color: colors.inkSoft }}>No family members registered.</Text>
+            <Text style={{ color: colors.inkSoft }}>
+              {language === 'mr' ? 'कोणतेही कुटुंब सदस्य नोंदवलेले नाहीत.' : language === 'hi' ? 'कोई परिवार सदस्य पंजीकृत नहीं है।' : 'No family members registered.'}
+            </Text>
           </View>
         )}
       </ScrollView>

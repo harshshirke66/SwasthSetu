@@ -8,7 +8,10 @@
     "scheme": "swasthyasetuuser",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "SwasthyaSetu needs the microphone so you can ask health questions to the AI assistant by speaking."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,6 +21,8 @@
       "package": "com.swasthyasetu.user",
       "googleServicesFile": "./google-services.json",
       "permissions": [
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
         "POST_NOTIFICATIONS",
         "SCHEDULE_EXACT_ALARM"
       ]
@@ -52,6 +57,12 @@
         {
           "icon": "./assets/images/icon.png",
           "color": "#0D9488"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow SwasthyaSetu to access the microphone for AI voice consultation."
         }
       ]
     ],

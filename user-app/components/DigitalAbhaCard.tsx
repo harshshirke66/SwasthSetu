@@ -21,6 +21,7 @@ import {
   generateAbhaAddress,
   getAbhaQrCodeUrl,
 } from '../lib/abha';
+import { useLanguage, translateGender, translateLocation } from '../lib/i18n';
 
 function formatPhoneNumber(raw?: string | null): string {
   if (!raw || !raw.trim()) return '+91 108';
@@ -52,6 +53,7 @@ export function DigitalAbhaCard({
   showActions = true,
   cardRef,
 }: DigitalAbhaCardProps) {
+  const { t, tName, language } = useLanguage();
   const [isFlipped, setIsFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -60,8 +62,9 @@ export function DigitalAbhaCard({
   const qrPayload = buildAbhaQrPayload(member, user);
   const qrUrl = getAbhaQrCodeUrl(qrPayload);
 
-  const initials = member.fullName
-    ? member.fullName
+  const displayName = tName(member.fullName);
+  const initials = displayName
+    ? displayName
         .split(' ')
         .map((w) => w[0])
         .slice(0, 2)
@@ -73,7 +76,10 @@ export function DigitalAbhaCard({
     Clipboard.setString(abhaNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    Alert.alert('Copied!', `ABHA Number ${abhaNumber} copied to clipboard.`);
+    Alert.alert(
+      language === 'mr' ? 'कॉपी केले!' : language === 'hi' ? 'कॉपी किया गया!' : 'Copied!',
+      `${t.abhaNumber} ${abhaNumber} ${language === 'mr' ? 'क्लिपबोर्डवर सेव्ह केले.' : language === 'hi' ? 'क्लिपबोर्ड पर कॉपी किया गया।' : 'copied to clipboard.'}`
+    );
   };
 
   const rawVillage = user?.village || user?.serviceArea || 'Virar East, Ward 4';
@@ -106,7 +112,7 @@ export function DigitalAbhaCard({
               <View style={styles.emblemIconCircle}>
                 <Ionicons name="medical" size={13} color="#5EEAD4" />
               </View>
-              <Text style={styles.cardIssuerGovt}>NATIONAL DIGITAL HEALTH MISSION</Text>
+              <Text style={styles.cardIssuerGovt}>{t.nationalHealthMission}</Text>
             </View>
           </View>
 
@@ -126,7 +132,7 @@ export function DigitalAbhaCard({
 
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <Text style={styles.cardMemberName} numberOfLines={1}>
-                        {member.fullName}
+                        {displayName}
                       </Text>
                       <Text style={styles.cardAbhaAddress} numberOfLines={1}>
                         {abhaAddress}
@@ -136,7 +142,7 @@ export function DigitalAbhaCard({
 
                   {/* 14-Digit ABHA Number Display - Clean Single Line with Copy Action */}
                   <View style={styles.abhaNumberBox}>
-                    <Text style={styles.abhaNumberLabel}>ABHA NUMBER</Text>
+                    <Text style={styles.abhaNumberLabel}>{t.abhaNumber}</Text>
                     <View style={styles.abhaNumberValueRow}>
                       <Text
                         style={styles.abhaNumberValue}
@@ -157,7 +163,11 @@ export function DigitalAbhaCard({
                           size={13}
                           color={copied ? '#34D399' : '#5EEAD4'}
                         />
-                        {copied && <Text style={styles.copiedMiniText}>Copied</Text>}
+                        {copied && (
+                          <Text style={styles.copiedMiniText}>
+                            {language === 'mr' ? 'कॉपी केले' : language === 'hi' ? 'कॉपी हुआ' : 'Copied'}
+                          </Text>
+                        )}
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -165,17 +175,21 @@ export function DigitalAbhaCard({
                   {/* Demographics Strip */}
                   <View style={styles.demographicsGrid}>
                     <View style={styles.demoItem}>
-                      <Text style={styles.demoLabel}>GENDER</Text>
-                      <Text style={styles.demoValue}>{member.gender || 'Female'}</Text>
+                      <Text style={styles.demoLabel}>{t.gender}</Text>
+                      <Text style={styles.demoValue}>{translateGender(member.gender || 'Female', language)}</Text>
                     </View>
 
                     <View style={styles.demoItem}>
-                      <Text style={styles.demoLabel}>AGE</Text>
-                      <Text style={styles.demoValue}>{member.age || '26'} Yrs</Text>
+                      <Text style={styles.demoLabel}>{t.age}</Text>
+                      <Text style={styles.demoValue}>
+                        {member.age || '26'} {language === 'hi' ? 'वर्ष' : language === 'mr' ? 'वर्षे' : 'Yrs'}
+                      </Text>
                     </View>
 
                     <View style={styles.demoItem}>
-                      <Text style={styles.demoLabel}>BLOOD</Text>
+                      <Text style={styles.demoLabel}>
+                        {language === 'mr' ? 'रक्तगट' : language === 'hi' ? 'रक्त समूह' : 'Blood'}
+                      </Text>
                       <Text style={styles.demoValue}>
                         {member.bloodGroup ? member.bloodGroup : 'O+'}
                       </Text>
@@ -183,7 +197,9 @@ export function DigitalAbhaCard({
 
                     {member.pregnant && (
                       <View style={styles.demoItem}>
-                        <Text style={[styles.demoLabel, { color: '#F472B6' }]}>CARE</Text>
+                        <Text style={[styles.demoLabel, { color: '#F472B6' }]}>
+                          {language === 'mr' ? 'काळजी' : language === 'hi' ? 'देखभाल' : 'Care'}
+                        </Text>
                         <Text style={[styles.demoValue, { color: '#FBCFE8' }]}>ANC</Text>
                       </View>
                     )}
@@ -208,7 +224,9 @@ export function DigitalAbhaCard({
                     onPress={() => Linking.openURL(qrPayload)}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.qrScanText}>Scan or Tap to Verify ↗</Text>
+                    <Text style={styles.qrScanText}>
+                      {language === 'mr' ? 'तपासण्यासाठी टॅप करा ↗' : language === 'hi' ? 'सत्यापित करने हेतु टैप करें ↗' : 'Scan or Tap to Verify ↗'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -216,9 +234,11 @@ export function DigitalAbhaCard({
               {/* Bottom Hologram Security Strip */}
               <View style={styles.hologramBar}>
                 <View style={styles.hologramLeft}>
-                  <Text style={styles.hologramText}>SECURE HEALTH ID • GOI-NDHM-VERIFIED</Text>
+                  <Text style={styles.hologramText}>{t.secureHealthId}</Text>
                 </View>
-                <Text style={styles.validThruText}>VALID LIFETIME</Text>
+                <Text style={styles.validThruText}>
+                  {language === 'mr' ? 'आजीवन वैध' : language === 'hi' ? 'आजीवन मान्य' : 'VALID LIFETIME'}
+                </Text>
               </View>
             </View>
           ) : (
@@ -227,27 +247,31 @@ export function DigitalAbhaCard({
               <View style={styles.backHeader}>
                 <Ionicons name="medkit" size={14} color="#5EEAD4" />
                 <Text style={styles.backHeaderText}>
-                  EMERGENCY & HOUSEHOLD CLINICAL DOSSIER
+                  {t.healthDossier}
                 </Text>
               </View>
 
               <View style={styles.backInfoGrid}>
                 <View style={styles.backInfoRow}>
-                  <Text style={styles.backInfoLabel}>Head of Family:</Text>
+                  <Text style={styles.backInfoLabel}>{t.headOfHousehold}:</Text>
                   <Text style={styles.backInfoVal} numberOfLines={1}>
-                    {user?.fullName || member.fullName || 'Self'}
+                    {tName(user?.fullName || member.fullName || 'Self')}
                   </Text>
                 </View>
 
                 <View style={styles.backInfoRow}>
-                  <Text style={styles.backInfoLabel}>Registered Village/Ward:</Text>
+                  <Text style={styles.backInfoLabel}>
+                    {language === 'mr' ? 'नोंदणीकृत गाव/प्रभाग:' : language === 'hi' ? 'पंजीकृत गांव/वार्ड:' : 'Registered Village/Ward:'}
+                  </Text>
                   <Text style={styles.backInfoVal} numberOfLines={1}>
-                    {displayVillage}
+                    {translateLocation(displayVillage, language)}
                   </Text>
                 </View>
 
                 <View style={styles.backInfoRow}>
-                  <Text style={styles.backInfoLabel}>Emergency Contact:</Text>
+                  <Text style={styles.backInfoLabel}>
+                    {language === 'mr' ? 'तातडीचा संपर्क:' : language === 'hi' ? 'आपातकालीन संपर्क:' : 'Emergency Contact:'}
+                  </Text>
                   <Text
                     style={[styles.backInfoVal, { color: '#5EEAD4', fontWeight: '800' }]}
                     numberOfLines={1}
@@ -257,12 +281,18 @@ export function DigitalAbhaCard({
                 </View>
 
                 <View style={styles.backInfoRow}>
-                  <Text style={styles.backInfoLabel}>Universal Immunization:</Text>
-                  <Text style={styles.backInfoVal}>UIP Tracked</Text>
+                  <Text style={styles.backInfoLabel}>
+                    {language === 'mr' ? 'सार्वत्रिक लसीकरण:' : language === 'hi' ? 'सार्वभौमिक टीकाकरण:' : 'Universal Immunization:'}
+                  </Text>
+                  <Text style={styles.backInfoVal}>
+                    {language === 'mr' ? 'ट्रॅक केले' : language === 'hi' ? 'ट्रैक किया गया' : 'UIP Tracked'}
+                  </Text>
                 </View>
 
                 <View style={styles.backInfoRow}>
-                  <Text style={styles.backInfoLabel}>24/7 Helpline:</Text>
+                  <Text style={styles.backInfoLabel}>
+                    {language === 'mr' ? '२४/७ हेल्पलाइन:' : language === 'hi' ? '24/7 हेल्पलाइन:' : '24/7 Helpline:'}
+                  </Text>
                   <Text
                     style={[styles.backInfoVal, { color: '#F87171', fontWeight: '800' }]}
                     numberOfLines={1}
@@ -274,9 +304,11 @@ export function DigitalAbhaCard({
 
               <View style={styles.backNoticeBox}>
                 <Text style={styles.backNoticeText}>
-                  This card facilitates seamless, paperless doorstep healthcare delivery under
-                  National Health Mission protocols. Authorized ASHA workers can scan the QR to
-                  synchronize offline vitals with district servers.
+                  {language === 'mr'
+                    ? 'हे कार्ड राष्ट्रीय आरोग्य अभियानांतर्गत अखंड, कागदविरहित घरोघरी आरोग्य सेवा सुलभ करते. अधिकृत आशा सेविका ऑफलाइन तपासणी डेटा जिल्हा सर्व्हरशी समक्रमित करण्यासाठी हा QR स्कॅन करू शकतात.'
+                    : language === 'hi'
+                    ? 'यह कार्ड राष्ट्रीय स्वास्थ्य मिशन प्रोटोकॉल के तहत निर्बाध, पेपरलेस डोरस्टेप स्वास्थ्य सेवा वितरण की सुविधा प्रदान करता है। अधिकृत आशा कार्यकर्ता ऑफ़लाइन महत्वपूर्ण डेटा को जिला सर्वर के साथ सिंक करने के लिए क्यूआर स्कैन कर सकती हैं।'
+                    : 'This card facilitates seamless, paperless doorstep healthcare delivery under National Health Mission protocols. Authorized ASHA workers can scan the QR to synchronize offline vitals with district servers.'}
                 </Text>
               </View>
 
@@ -311,11 +343,17 @@ export function DigitalAbhaCard({
         <View style={styles.liveWebVerifyLeft}>
           <Ionicons name="shield-checkmark" size={15} color="#0D9488" />
           <Text style={styles.liveWebVerifyText}>
-            NDHM Verified Record • Tap to open Live Certificate
+            {language === 'mr'
+              ? 'NDHM प्रमाणित रेकॉर्ड • थेट प्रमाणपत्र पाहण्यासाठी टॅप करा'
+              : language === 'hi'
+              ? 'NDHM सत्यापित रिकॉर्ड • लाइव प्रमाणपत्र देखने के लिए टैप करें'
+              : 'NDHM Verified Record • Tap to open Live Certificate'}
           </Text>
         </View>
         <View style={styles.liveWebVerifyBtn}>
-          <Text style={styles.liveWebVerifyBtnText}>Open ↗</Text>
+          <Text style={styles.liveWebVerifyBtnText}>
+            {language === 'mr' ? 'उघडा ↗' : language === 'hi' ? 'खोलें ↗' : 'Open ↗'}
+          </Text>
         </View>
       </TouchableOpacity>
 
@@ -331,7 +369,9 @@ export function DigitalAbhaCard({
             >
               <Ionicons name="repeat" size={15} color="#0F766E" />
               <Text style={styles.utilityBtnText}>
-                {isFlipped ? 'View Front Side' : 'Flip to Back'}
+                {isFlipped
+                  ? (language === 'mr' ? 'पुढील बाजू पहा' : language === 'hi' ? 'आगे का भाग देखें' : 'View Front Side')
+                  : (language === 'mr' ? 'मागील बाजू पहा' : language === 'hi' ? 'पीछे का भाग पलटें' : 'Flip to Back')}
               </Text>
             </TouchableOpacity>
 
@@ -346,7 +386,9 @@ export function DigitalAbhaCard({
                 color={copied ? '#10B981' : '#0F766E'}
               />
               <Text style={[styles.utilityBtnText, copied && { color: '#10B981' }]}>
-                {copied ? 'Copied!' : 'Copy ABHA'}
+                {copied
+                  ? (language === 'mr' ? 'कॉपी केले!' : language === 'hi' ? 'कॉपी किया गया!' : 'Copied!')
+                  : (language === 'mr' ? 'आभा कॉपी करा' : language === 'hi' ? 'आभा कॉपी करें' : 'Copy ABHA')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -364,7 +406,9 @@ export function DigitalAbhaCard({
             activeOpacity={0.85}
           >
             <Ionicons name="calendar" size={15} color="#FFFFFF" />
-            <Text style={styles.primaryCtaText}>Book Doorstep Checkup</Text>
+            <Text style={styles.primaryCtaText}>
+              {language === 'mr' ? 'घरोघरी तपासणी बुक करा' : language === 'hi' ? 'घर पर जांच बुक करें' : 'Book Doorstep Checkup'}
+            </Text>
           </TouchableOpacity>
         </View>
       )}

@@ -151,7 +151,7 @@ const POPULAR_SYMPTOMS = [
 
 export default function AiTriageScreen() {
   const insets = useSafeAreaInsets();
-  const { language, t } = useLanguage();
+  const { language, t, tName } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<'maternal' | 'disease'>('maternal');
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -542,7 +542,7 @@ export default function AiTriageScreen() {
                       <Text
                         style={[styles.memberChipText, isSelected && styles.memberChipTextSelected]}
                       >
-                        {m.fullName} {m.pregnant ? '(ANC)' : ''}
+                        {tName(m.fullName)} {m.pregnant ? '(ANC)' : ''}
                       </Text>
                     </TouchableOpacity>
                   );

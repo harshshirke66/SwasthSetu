@@ -1,7 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from 'expo-audio';
+import { EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
 import * as Speech from 'expo-speech';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Modal,
   Platform,
@@ -12,6 +20,7 @@ import {
   View,
 } from 'react-native';
 import { colors, radius, shadow, spacing } from '../constants/theme';
+import { getApiBaseUrl } from '../lib/api';
 import { Language } from '../lib/i18n';
 
 interface UserVoiceModalProps {
@@ -89,12 +98,17 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
 }) => {
   const [selectedLang, setSelectedLang] = useState<Language>(initialLanguage);
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [recognitionError, setRecognitionError] = useState<string | null>(null);
 
+  // Modern Native Audio Recorder via expo-audio
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const usingNativeRef = useRef(false);
+  const webRecognitionRef = useRef<any>(null);
+
   // Animation for recording pulse
   const pulseAnim = useRef(new Animated.Value(1)).current;
-  const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
     setSelectedLang(initialLanguage);
@@ -121,22 +135,34 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
     }
   }, [isListening, pulseAnim]);
 
-  // Cleanup speech & recognition when modal hides
+  // Auto-start recording when modal opens, and clean up when modal hides
   useEffect(() => {
-    if (!visible) {
-      stopListening();
+    let timer: any;
+    if (visible) {
+      setRecognitionError(null);
+      setTranscript('');
+      timer = setTimeout(() => {
+        void startListening();
+      }, 400);
+    } else {
+      void stopListening(false);
       Speech.stop();
       setTranscript('');
       setRecognitionError(null);
+      setIsTranscribing(false);
     }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [visible]);
 
   const currentLangConfig = LANG_CONFIG[selectedLang] || LANG_CONFIG.hi;
 
-  const startListening = () => {
+  const startListening = async () => {
     setRecognitionError(null);
     Speech.stop();
 
+    // 1. Web Speech API fallback for browser testing
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const SpeechRecognition =
         (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -148,10 +174,7 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
           recognition.interimResults = true;
           recognition.lang = currentLangConfig.code;
 
-          recognition.onstart = () => {
-            setIsListening(true);
-          };
-
+          recognition.onstart = () => setIsListening(true);
           recognition.onresult = (event: any) => {
             let current = '';
             for (let i = 0; i < event.results.length; i++) {
@@ -161,27 +184,15 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
               setTranscript(current.trim());
             }
           };
-
           recognition.onerror = (event: any) => {
             console.warn('Speech recognition error:', event.error);
-            if (event.error !== 'no-speech') {
-              setRecognitionError(
-                selectedLang === 'mr'
-                  ? 'मायक्रोफोन परवानगी तपासा किंवा खालील प्रश्नांमधून निवडा.'
-                  : selectedLang === 'hi'
-                  ? 'माइक अनुमति जांचें या नीचे दिए गए प्रश्नों में से चुनें।'
-                  : 'Check microphone permissions or select a sample question below.'
-              );
-            }
             setIsListening(false);
           };
+          recognition.onend = () => setIsListening(false);
 
-          recognition.onend = () => {
-            setIsListening(false);
-          };
-
-          recognitionRef.current = recognition;
+          webRecognitionRef.current = recognition;
           recognition.start();
+          setIsListening(true);
           return;
         } catch (e) {
           console.warn('Web speech recognition start error:', e);
@@ -189,30 +200,180 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
       }
     }
 
-    // Fallback or native placeholder state
-    setIsListening(true);
-    setTimeout(() => {
+    // 2. Native iOS & Android High-Quality Voice Recording (expo-audio)
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        setRecognitionError(
+          selectedLang === 'mr'
+            ? 'कृपया मायक्रोफोन परवानगी द्या.'
+            : selectedLang === 'hi'
+            ? 'कृपया माइक अनुमति दें।'
+            : 'Please grant microphone permissions.'
+        );
+        setIsListening(false);
+        return;
+      }
+
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+
+      if (recorder.isRecording) {
+        try {
+          await recorder.stop();
+        } catch {}
+      }
+
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      usingNativeRef.current = true;
+      setIsListening(true);
+    } catch (err: any) {
+      console.warn('Audio start recording error:', err);
+      setRecognitionError(
+        selectedLang === 'mr'
+          ? 'माइक सुरू करताना अडचण आली. पुन्हा प्रयत्न करा.'
+          : selectedLang === 'hi'
+          ? 'माइक शुरू करने में समस्या आई। पुनः प्रयास करें।'
+          : 'Could not access microphone. Please try again.'
+      );
       setIsListening(false);
-    }, 4000);
+    }
   };
 
-  const stopListening = () => {
-    if (recognitionRef.current) {
+  const stopListening = async (shouldTranscribe: boolean = true) => {
+    if (webRecognitionRef.current) {
       try {
-        recognitionRef.current.stop();
-      } catch {
-        // no-op
-      }
-      recognitionRef.current = null;
+        webRecognitionRef.current.stop();
+      } catch {}
+      webRecognitionRef.current = null;
     }
+
     setIsListening(false);
+
+    if (!usingNativeRef.current) return;
+    usingNativeRef.current = false;
+
+    if (!shouldTranscribe) {
+      try {
+        if (recorder.isRecording) await recorder.stop();
+      } catch {}
+      try {
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      } catch {}
+      return;
+    }
+
+    setIsTranscribing(true);
+
+    try {
+      await recorder.stop();
+      await new Promise((r) => setTimeout(r, 200));
+
+      const uri = recorder.uri;
+      try {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        });
+      } catch {}
+
+      if (!uri) {
+        setIsTranscribing(false);
+        return;
+      }
+
+      // Convert local audio file to Base64 (supporting both native and web blob)
+      let audioBase64 = '';
+      if (Platform.OS === 'web' && uri.startsWith('blob:')) {
+        const blobRes = await fetch(uri);
+        const blob = await blobRes.blob();
+        audioBase64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const dataUrl = reader.result as string;
+            const b64 = dataUrl.split(',')[1] || '';
+            resolve(b64);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      } else {
+        audioBase64 = await readAsStringAsync(uri, {
+          encoding: EncodingType.Base64,
+        });
+      }
+
+      if (!audioBase64 || audioBase64.length < 100) {
+        setIsTranscribing(false);
+        setRecognitionError(
+          selectedLang === 'mr'
+            ? 'आवाज स्पष्ट ऐकू आला नाही. कृपया माइक दाबून पुन्हा बोला.'
+            : selectedLang === 'hi'
+            ? 'आवाज स्पष्ट नहीं आई। कृपया माइक दबाकर पुनः बोलें।'
+            : 'No voice detected. Please speak clearly.'
+        );
+        return;
+      }
+
+      function guessMime(u: string) {
+        const name = u.split('?')[0].toLowerCase();
+        if (name.endsWith('.webm')) return { mimeType: 'audio/webm', filename: 'recording.webm' };
+        if (name.endsWith('.wav')) return { mimeType: 'audio/wav', filename: 'recording.wav' };
+        return { mimeType: 'audio/mp4', filename: 'recording.m4a' };
+      }
+
+      const { mimeType, filename } = guessMime(uri);
+
+      // Transcribe using Groq Whisper API
+      const baseUrl = getApiBaseUrl();
+      const response = await fetch(`${baseUrl}/api/mobile/transcribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64,
+          language: selectedLang,
+          mimeType,
+          filename,
+        }),
+      });
+
+      const data = await response.json();
+      if (data && data.success && data.text) {
+        setTranscript(data.text.trim());
+        setRecognitionError(null);
+      } else {
+        setRecognitionError(
+          data?.error ||
+          (selectedLang === 'mr'
+            ? 'आवाज ओळखता आला नाही. पुन्हा बोला किंवा खालील प्रश्न निवडा.'
+            : selectedLang === 'hi'
+            ? 'आवाज समझ नहीं आई। पुनः बोलें या नीचे से प्रश्न चुनें।'
+            : 'Could not transcribe speech. Please try again.')
+        );
+      }
+    } catch (err: any) {
+      console.warn('Transcribe voice error:', err);
+      setRecognitionError(
+        selectedLang === 'mr'
+          ? 'इंटरनेट किंवा ट्रान्सक्रिप्शन त्रुटी.'
+          : selectedLang === 'hi'
+          ? 'इंटरनेट या सर्वर कनेक्शन समस्या।'
+          : 'Network error. Please try again.'
+      );
+    } finally {
+      setIsTranscribing(false);
+    }
   };
 
   const handleToggleMic = () => {
+    if (isTranscribing) return;
     if (isListening) {
-      stopListening();
+      void stopListening(true);
     } else {
-      startListening();
+      void startListening();
     }
   };
 
@@ -230,7 +391,7 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
   const handleSend = () => {
     if (!transcript.trim()) return;
     Speech.stop();
-    stopListening();
+    void stopListening(false);
     onSendVoiceQuery(transcript.trim(), selectedLang);
     onClose();
   };
@@ -315,20 +476,33 @@ export const UserVoiceModal: React.FC<UserVoiceModalProps> = ({
               ]}
             >
               <TouchableOpacity
-                style={[styles.micButton, isListening && styles.micButtonListening]}
+                style={[
+                  styles.micButton,
+                  isListening && styles.micButtonListening,
+                  isTranscribing && { backgroundColor: '#0F766E' },
+                ]}
                 onPress={handleToggleMic}
+                disabled={isTranscribing}
                 activeOpacity={0.8}
               >
-                <Ionicons
-                  name={isListening ? 'radio' : 'mic'}
-                  size={36}
-                  color="#FFFFFF"
-                />
+                {isTranscribing ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons
+                    name={isListening ? 'stop' : 'mic'}
+                    size={36}
+                    color="#FFFFFF"
+                  />
+                )}
               </TouchableOpacity>
             </Animated.View>
 
             <Text style={[styles.micStatusText, isListening && styles.micStatusListening]}>
-              {isListening ? currentLangConfig.listeningText : currentLangConfig.idleText}
+              {isTranscribing
+                ? (selectedLang === 'mr' ? 'AI आवाज ओळखत आहे...' : selectedLang === 'hi' ? 'AI आवाज पहचान रहा है...' : 'Transcribing voice...')
+                : isListening
+                ? (selectedLang === 'mr' ? 'ऐकत आहे... बोला (थांबवण्यासाठी पुन्हा दाबा)' : selectedLang === 'hi' ? 'सुन रहे हैं... बोलिए (रोकने के लिए दोबारा दबाएं)' : 'Listening... speak now (tap to stop)')
+                : currentLangConfig.idleText}
             </Text>
           </View>
 

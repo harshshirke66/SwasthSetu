@@ -142,9 +142,7 @@ export default function VaccinesScreen() {
                   : { color: '#92400E' },
               ]}
             >
-              {activeTab === 'GOVERNMENT'
-                ? 'Government vaccinations are 100% FREE. Administered by certified ASHA/ANM health workers at your doorstep or primary health centre.'
-                : 'Private optional vaccines are indicative estimates and vary by private hospital or clinic charges.'}
+              {activeTab === 'GOVERNMENT' ? t.govtNotice : t.pvtNotice}
             </Text>
           </View>
 
@@ -181,7 +179,7 @@ export default function VaccinesScreen() {
                       v.isGovernment ? { color: '#065F46' } : { color: '#4338CA' },
                     ]}
                   >
-                    {v.isGovernment ? (language === 'mr' ? 'मोफत' : language === 'hi' ? 'निःशुल्क' : 'FREE') : v.cost}
+                    {v.isGovernment ? t.freeBadge : v.cost}
                   </Text>
                 </View>
               </View>
@@ -217,7 +215,7 @@ export default function VaccinesScreen() {
                     activeOpacity={0.8}
                     onPress={() => router.push('/book-service')}
                   >
-                    <Text style={styles.bookDoseBtnText}>{language === 'mr' ? 'डोस विनंती' : language === 'hi' ? 'टीका अनुरोध' : 'Request Dose'}</Text>
+                    <Text style={styles.bookDoseBtnText}>{t.requestDose}</Text>
                     <Ionicons name="arrow-forward" size={12} color="#0F766E" />
                   </TouchableOpacity>
                 )}

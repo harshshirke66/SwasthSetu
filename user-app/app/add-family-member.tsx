@@ -17,12 +17,14 @@ import {
 } from 'react-native';
 import { colors, radius, shadow, spacing } from '../constants/theme';
 import { addFamilyMember, getStoredUser } from '../lib/api';
+import { useLanguage, translateRelationship, translateGender } from '../lib/i18n';
 import StatusModal from '../components/StatusModal';
 
 const RELATIONSHIPS = ['Child', 'Spouse', 'Mother', 'Father', 'Grandmother', 'Grandfather', 'Sibling', 'Other'];
 const BLOOD_GROUPS = ['A+', 'B+', 'AB+', 'O+', 'A-', 'B-', 'AB-', 'O-', 'Unknown'];
 
 export default function AddFamilyMemberScreen() {
+  const { t, tName, language } = useLanguage();
   const [fullName, setFullName] = useState('');
   const [age, setAge] = useState('');
   const [gender, setGender] = useState('Female');
@@ -42,7 +44,14 @@ export default function AddFamilyMemberScreen() {
 
   const handleSubmit = async () => {
     if (!fullName.trim() || !age.trim()) {
-      Alert.alert('Required Fields', 'Please provide the family member’s full name and age.');
+      Alert.alert(
+        language === 'mr' ? 'आवश्यक माहिती' : language === 'hi' ? 'आवश्यक फ़ील्ड' : 'Required Fields',
+        language === 'mr'
+          ? 'कृपया कुटुंब सदस्याचे पूर्ण नाव आणि वय प्रविष्ट करा.'
+          : language === 'hi'
+          ? 'कृपया परिवार के सदस्य का पूरा नाम और उम्र दर्ज करें।'
+          : 'Please provide the family member’s full name and age.'
+      );
       return;
     }
 
@@ -52,6 +61,14 @@ export default function AddFamilyMemberScreen() {
       if (!user) {
         Alert.alert('Session Expired', 'Please log in again.');
         router.replace('/login');
+        return;
+      }
+
+      if (user.fullName && fullName.trim().toLowerCase() === user.fullName.trim().toLowerCase()) {
+        Alert.alert(
+          'Already Registered',
+          `You (${user.fullName}) are already registered as the primary household member. Please enter the name of the relative you wish to add (e.g., Child, Spouse, Parent).`
+        );
         return;
       }
 
@@ -94,23 +111,21 @@ export default function AddFamilyMemberScreen() {
           <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
             <Ionicons name="close" size={22} color={colors.ink} />
           </TouchableOpacity>
-          <Text style={styles.navTitle}>Add Family Member</Text>
+          <Text style={styles.navTitle}>{t.addMemberTitle}</Text>
           <View style={{ width: 40 }} />
         </View>
 
-        <Text style={styles.headerSubtitle}>
-          Register an infant, child, expecting mother, or elderly relative to schedule preventive ASHA visits and track immunization.
-        </Text>
+        <Text style={styles.headerSubtitle}>{t.addMemberSubtitle}</Text>
 
         {/* Basic Demographics */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Demographics</Text>
+          <Text style={styles.sectionTitle}>{t.demographics}</Text>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Full Name *</Text>
+            <Text style={styles.inputLabel}>{t.fullNameLabel}</Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. Aarav Kumar"
+              placeholder={language === 'mr' ? 'उदा. आरव कुमार' : language === 'hi' ? 'उदा. आरव कुमार' : 'e.g. Aarav Kumar'}
               placeholderTextColor={colors.inkFaint}
               value={fullName}
               onChangeText={setFullName}
@@ -119,7 +134,7 @@ export default function AddFamilyMemberScreen() {
 
           <View style={styles.row}>
             <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-              <Text style={styles.inputLabel}>Age (Years) *</Text>
+              <Text style={styles.inputLabel}>{t.ageYearsLabel}</Text>
               <TextInput
                 style={styles.input}
                 placeholder="e.g. 2"
@@ -131,7 +146,7 @@ export default function AddFamilyMemberScreen() {
             </View>
 
             <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-              <Text style={styles.inputLabel}>Gender *</Text>
+              <Text style={styles.inputLabel}>{t.genderLabel}</Text>
               <View style={styles.genderRow}>
                 {['Female', 'Male'].map((g) => (
                   <TouchableOpacity
@@ -148,7 +163,7 @@ export default function AddFamilyMemberScreen() {
                         gender === g && styles.chipTextActive,
                       ]}
                     >
-                      {g}
+                      {translateGender(g, language)}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -158,7 +173,7 @@ export default function AddFamilyMemberScreen() {
 
           {/* Relationship Selector */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Relationship to Household Head *</Text>
+            <Text style={styles.inputLabel}>{t.relationshipLabel}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalChips}>
               {RELATIONSHIPS.map((rel) => (
                 <TouchableOpacity
@@ -175,7 +190,7 @@ export default function AddFamilyMemberScreen() {
                       relationship === rel && styles.chipTextActive,
                     ]}
                   >
-                    {rel}
+                    {translateRelationship(rel, language)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -184,7 +199,7 @@ export default function AddFamilyMemberScreen() {
 
           {/* Blood Group */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Blood Group</Text>
+            <Text style={styles.inputLabel}>{t.bloodGroupLabel}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalChips}>
               {BLOOD_GROUPS.map((bg) => (
                 <TouchableOpacity
@@ -209,10 +224,12 @@ export default function AddFamilyMemberScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Personal Phone Number (Optional)</Text>
+            <Text style={styles.inputLabel}>
+              {language === 'mr' ? 'वैयक्तिक फोन नंबर (ऐच्छिक)' : language === 'hi' ? 'व्यक्तिगत फोन नंबर (वैकल्पिक)' : 'Personal Phone Number (Optional)'}
+            </Text>
             <TextInput
               style={styles.input}
-              placeholder="e.g. 9876543210 (Leave blank if child)"
+              placeholder="e.g. 9876543210"
               placeholderTextColor={colors.inkFaint}
               keyboardType="phone-pad"
               value={phone}
@@ -223,13 +240,15 @@ export default function AddFamilyMemberScreen() {
 
         {/* Clinical Flags */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Maternal & Clinical Indicators</Text>
+          <Text style={styles.sectionTitle}>
+            {language === 'mr' ? 'मातृ काळजी व विशेष वैद्यकीय नोंदी' : language === 'hi' ? 'मातृ देखभाल व चिकित्सीय संकेतक' : 'Maternal & Clinical Indicators'}
+          </Text>
 
           <View style={styles.toggleRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.toggleTitle}>Pregnant / Antenatal Care</Text>
+              <Text style={styles.toggleTitle}>{t.isPregnant}</Text>
               <Text style={styles.toggleDesc}>
-                Enables maternal checkup scheduling, TT vaccinations, and trimester tracking.
+                {language === 'mr' ? 'मातृ तपासणी, टीटी लसीकरण आणि तिमाही ट्रॅकिंग सुरू करते.' : language === 'hi' ? 'मातृ स्वास्थ्य जांच, टीटी टीकाकरण और तिमाही ट्रैकिंग सक्षम करता है।' : 'Enables maternal checkup scheduling, TT vaccinations, and trimester tracking.'}
               </Text>
             </View>
             <Switch
@@ -242,10 +261,8 @@ export default function AddFamilyMemberScreen() {
 
           <View style={[styles.toggleRow, { borderTopWidth: 1, borderTopColor: colors.borderSoft, paddingTop: 12, marginTop: 12 }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.toggleTitle}>High-Risk Medical Watch</Text>
-              <Text style={styles.toggleDesc}>
-                Prioritizes this person in field health worker allocation (e.g. severe hypertension, diabetes, pre-term baby).
-              </Text>
+              <Text style={styles.toggleTitle}>{t.highRiskProfile}</Text>
+              <Text style={styles.toggleDesc}>{t.isHighRisk}</Text>
             </View>
             <Switch
               value={highRisk}
@@ -258,10 +275,14 @@ export default function AddFamilyMemberScreen() {
 
         {/* Health ID & Notes */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>ABHA Health ID & Medical History</Text>
+          <Text style={styles.sectionTitle}>
+            {language === 'mr' ? 'आभा ओळखपत्र व वैद्यकीय इतिहास' : language === 'hi' ? 'आभा स्वास्थ्य पहचान पत्र व मेडिकल इतिहास' : 'ABHA Health ID & Medical History'}
+          </Text>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>ABHA Number / ABHA Address (Optional)</Text>
+            <Text style={styles.inputLabel}>
+              {language === 'mr' ? 'आभा क्रमांक / आभा पत्ता (ऐच्छिक)' : language === 'hi' ? 'आभा नंबर / आभा पता (वैकल्पिक)' : 'ABHA Number / ABHA Address (Optional)'}
+            </Text>
             <TextInput
               style={styles.input}
               placeholder="e.g. 14-digit Ayushman Bharat ID"
@@ -272,7 +293,7 @@ export default function AddFamilyMemberScreen() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Known Allergies or Medical Conditions</Text>
+            <Text style={styles.inputLabel}>{t.chronicConditions}</Text>
             <TextInput
               style={[styles.input, { height: 72, textAlignVertical: 'top', paddingTop: 8 }]}
               placeholder="e.g. Penicillin allergy, Asthma, Asthma history, Previous complications"
@@ -301,7 +322,7 @@ export default function AddFamilyMemberScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.submitBtnText}>Save Family Member</Text>
+                <Text style={styles.submitBtnText}>{t.btnAddToRoster}</Text>
                 <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
               </>
             )}
@@ -313,15 +334,23 @@ export default function AddFamilyMemberScreen() {
       <StatusModal
         visible={successModalVisible}
         type="success"
-        badgeTag="FAMILY ROSTER UPDATED"
-        title="Member Registered!"
-        message={`${fullName} has been successfully added to your household health roster.`}
+        badgeTag={language === 'mr' ? 'कुटुंब यादी अद्यतनित' : language === 'hi' ? 'परिवार सूची अपडेट' : 'FAMILY ROSTER UPDATED'}
+        title={language === 'mr' ? 'सदस्य नोंदवला! 🎉' : language === 'hi' ? 'सदस्य पंजीकृत! 🎉' : 'Member Registered!'}
+        message={
+          language === 'mr'
+            ? `${tName(fullName)} कुटुंब आरोग्य नोंदवहीत यशस्वीरित्या जोडले गेले.`
+            : language === 'hi'
+            ? `${tName(fullName)} को आपके परिवार के स्वास्थ्य रोस्टर में सफलतापूर्वक जोड़ दिया गया है।`
+            : `${fullName} has been successfully added to your household health roster.`
+        }
         bulletPoints={[
-          `Relationship: ${relationship} (${age} yrs)`,
-          pregnant ? 'Maternal & Antenatal care tracking active' : 'ABHA profile linked',
-          'Eligible for verified doorstep ASHA visits',
+          `${language === 'mr' ? 'नाते:' : language === 'hi' ? 'नाता:' : 'Relationship:'} ${translateRelationship(relationship, language)} (${age} ${language === 'mr' ? 'वर्षे' : language === 'hi' ? 'वर्ष' : 'yrs'})`,
+          pregnant
+            ? (language === 'mr' ? 'मातृ आणि प्रसूतीपूर्व काळजी ट्रॅकिंग सक्रिय' : language === 'hi' ? 'मातृ व प्रसवपूर्व देखभाल ट्रैकिंग सक्रिय' : 'Maternal & Antenatal care tracking active')
+            : (language === 'mr' ? 'आभा प्रोफाइल जोडले' : language === 'hi' ? 'आभा प्रोफाइल संबद्ध' : 'ABHA profile linked'),
+          language === 'mr' ? 'घरोघरी आशा भेटीसाठी पात्र' : language === 'hi' ? 'डोरस्टेप आशा भेंट के लिए पात्र' : 'Eligible for verified doorstep ASHA visits',
         ]}
-        primaryButtonText="Done"
+        primaryButtonText={language === 'mr' ? 'पूर्ण' : language === 'hi' ? 'पूर्ण' : 'Done'}
         onPrimaryPress={() => {
           setSuccessModalVisible(false);
           router.back();

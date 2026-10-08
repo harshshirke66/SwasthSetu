@@ -29,9 +29,11 @@ import {
   toggleMedicineReminder,
 } from '../lib/api';
 import { testPushNotification } from '../lib/notifications';
+import { useLanguage } from '../lib/i18n';
 
 export default function PrescriptionScannerScreen() {
   const insets = useSafeAreaInsets();
+  const { t, language } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<'scan' | 'active'>('scan');
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -238,8 +240,10 @@ export default function PrescriptionScannerScreen() {
             <Ionicons name="arrow-back" size={22} color={colors.ink} />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
-            <Text style={styles.headerTitle}>Prescription Scanner</Text>
-            <Text style={styles.headerSubtitle}>AI OCR · Neon S3 · Daily Alarms</Text>
+            <Text style={styles.headerTitle}>{t.prescriptionScannerTitle}</Text>
+            <Text style={styles.headerSubtitle}>
+              {language === 'mr' ? 'AI OCR · सुरक्षित S3 · दैनंदिन अलार्म' : language === 'hi' ? 'AI OCR · सुरक्षित S3 · दैनिक अलार्म' : 'AI OCR · Neon S3 · Daily Alarms'}
+            </Text>
           </View>
         </View>
 
@@ -255,7 +259,7 @@ export default function PrescriptionScannerScreen() {
               color={activeTab === 'scan' ? '#0F766E' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'scan' && styles.tabTextActive]}>
-              Scan Prescription
+              {t.scanNew || (language === 'mr' ? 'चिठ्ठी स्कॅन करा' : language === 'hi' ? 'पर्ची स्कैन करें' : 'Scan Prescription')}
             </Text>
           </TouchableOpacity>
 
@@ -269,7 +273,7 @@ export default function PrescriptionScannerScreen() {
               color={activeTab === 'active' ? '#0F766E' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'active' && styles.tabTextActive]}>
-              Active Alarms ({savedAlarms.length})
+              {language === 'mr' ? `सक्रिय अलार्म (${savedAlarms.length})` : language === 'hi' ? `सक्रिय अलार्म (${savedAlarms.length})` : `Active Alarms (${savedAlarms.length})`}
             </Text>
           </TouchableOpacity>
         </View>
@@ -285,9 +289,11 @@ export default function PrescriptionScannerScreen() {
                     <Ionicons name="document-text" size={22} color="#0F766E" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.cardTitle}>Doctor's Prescription Slip</Text>
+                    <Text style={styles.cardTitle}>
+                      {language === 'mr' ? 'डॉक्टरांची औषध चिठ्ठी' : language === 'hi' ? 'डॉक्टर की पर्ची' : "Doctor's Prescription Slip"}
+                    </Text>
                     <Text style={styles.cardSubtitle}>
-                      Take a clear photo of doctor's handwritten or printed parchi
+                      {t.scanInstructions}
                     </Text>
                   </View>
                 </View>
@@ -304,15 +310,19 @@ export default function PrescriptionScannerScreen() {
                       }}
                     >
                       <Ionicons name="refresh" size={16} color="#FFFFFF" />
-                      <Text style={styles.retakeBtnText}>Change Photo</Text>
+                      <Text style={styles.retakeBtnText}>
+                        {language === 'mr' ? 'फोटो बदला' : language === 'hi' ? 'फोटो बदलें' : 'Change Photo'}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 ) : (
                   <View style={styles.uploadPlaceholder}>
                     <Ionicons name="cloud-upload-outline" size={44} color="#94A3B8" />
-                    <Text style={styles.uploadPrompt}>No prescription photo selected</Text>
+                    <Text style={styles.uploadPrompt}>
+                      {language === 'mr' ? 'कोणतीही औषध चिठ्ठी निवडलेली नाही' : language === 'hi' ? 'कोई पर्ची फोटो नहीं चुना' : 'No prescription photo selected'}
+                    </Text>
                     <Text style={styles.uploadSub}>
-                      Make sure medicine names and dosing (1-0-1) are clearly visible
+                      {language === 'mr' ? 'औषधांची नावे आणि डोस (1-0-1) स्पष्ट दिसतील याची खात्री करा' : language === 'hi' ? 'दवाइयों के नाम और खुराक (1-0-1) स्पष्ट दिखाई देनी चाहिए' : 'Make sure medicine names and dosing (1-0-1) are clearly visible'}
                     </Text>
 
                     <View style={styles.uploadActionRow}>
@@ -322,7 +332,9 @@ export default function PrescriptionScannerScreen() {
                         activeOpacity={0.85}
                       >
                         <Ionicons name="camera" size={18} color="#FFFFFF" />
-                        <Text style={styles.btnCameraText}>Take Photo</Text>
+                        <Text style={styles.btnCameraText}>
+                          {t.takePhoto || (language === 'mr' ? 'फोटो काढा' : language === 'hi' ? 'फोटो खींचें' : 'Take Photo')}
+                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -331,7 +343,9 @@ export default function PrescriptionScannerScreen() {
                         activeOpacity={0.85}
                       >
                         <Ionicons name="images-outline" size={18} color="#0F766E" />
-                        <Text style={styles.btnGalleryText}>From Gallery</Text>
+                        <Text style={styles.btnGalleryText}>
+                          {t.uploadGallery || (language === 'mr' ? 'गॅलरीतून निवडा' : language === 'hi' ? 'गैलरी से चुनें' : 'From Gallery')}
+                        </Text>
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -349,13 +363,15 @@ export default function PrescriptionScannerScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                         <ActivityIndicator size="small" color="#FFFFFF" />
                         <Text style={styles.btnAnalyzeText}>
-                          Analyzing Prescription (Gemini 3.8 Flash)...
+                          {language === 'mr' ? 'चिठ्ठी तपासत आहे (Gemini AI)...' : language === 'hi' ? 'पर्ची की जांच जारी है (Gemini AI)...' : 'Analyzing Prescription (Gemini 3.8 Flash)...'}
                         </Text>
                       </View>
                     ) : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Ionicons name="sparkles" size={18} color="#FFFFFF" />
-                        <Text style={styles.btnAnalyzeText}>Analyze Prescription with AI</Text>
+                        <Text style={styles.btnAnalyzeText}>
+                          {language === 'mr' ? 'AI द्वारे चिठ्ठी तपासा' : language === 'hi' ? 'AI द्वारा पर्ची का विश्लेषण करें' : 'Analyze Prescription with AI'}
+                        </Text>
                       </View>
                     )}
                   </TouchableOpacity>
@@ -368,10 +384,15 @@ export default function PrescriptionScannerScreen() {
                 <View style={styles.safetyWarningBox}>
                   <Ionicons name="shield-checkmark" size={24} color="#D97706" />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.safetyWarningTitle}>Safety Check: Review Before Confirming</Text>
+                    <Text style={styles.safetyWarningTitle}>
+                      {language === 'mr' ? 'सुरक्षा तपासणी: खात्री करून पुष्टी करा' : language === 'hi' ? 'सुरक्षा जांच: पुष्टि करने से पहले जांचें' : 'Safety Check: Review Before Confirming'}
+                    </Text>
                     <Text style={styles.safetyWarningText}>
-                      Doctor ki parchi se dawaiyon ke naam aur time ka milan karein. Sahi hone par hi
-                      "Confirm & Set Alarms" dabayein.
+                      {language === 'mr'
+                        ? 'डॉक्टरांच्या चिठ्ठीशी औषधांची नावे आणि वेळेचे मिलान करा. योग्य असल्यास "अलार्म सेट करा" दाबा.'
+                        : language === 'hi'
+                        ? 'डॉक्टर की पर्ची से दवाइयों के नाम और समय का मिलान करें। सही होने पर ही "अलार्म सेट करें" दबाएं।'
+                        : 'Doctor ki parchi se dawaiyon ke naam aur time ka milan karein. Sahi hone par hi "Confirm & Set Alarms" dabayein.'}
                     </Text>
                   </View>
                 </View>
@@ -392,11 +413,13 @@ export default function PrescriptionScannerScreen() {
                 <View style={styles.medicinesContainer}>
                   <View style={styles.medsHeaderRow}>
                     <Text style={styles.medsSectionTitle}>
-                      Detected Medicines ({extractedMedicines.length})
+                      {language === 'mr' ? `ओळखलेली औषधे (${extractedMedicines.length})` : language === 'hi' ? `पहचानी गई दवाइयां (${extractedMedicines.length})` : `Detected Medicines (${extractedMedicines.length})`}
                     </Text>
                     <TouchableOpacity style={styles.addMedBtn} onPress={handleAddMedicine}>
                       <Ionicons name="add" size={16} color="#0F766E" />
-                      <Text style={styles.addMedBtnText}>Add Medicine</Text>
+                      <Text style={styles.addMedBtnText}>
+                        {language === 'mr' ? 'औषध जोडा' : language === 'hi' ? 'दवा जोड़ें' : 'Add Medicine'}
+                      </Text>
                     </TouchableOpacity>
                   </View>
 
@@ -410,7 +433,7 @@ export default function PrescriptionScannerScreen() {
                           style={styles.medNameInput}
                           value={med.name}
                           onChangeText={(val) => handleUpdateMedicine(index, 'name', val)}
-                          placeholder="Medicine Name (e.g. Paracetamol 650mg)"
+                          placeholder={language === 'mr' ? 'औषधाचे नाव' : language === 'hi' ? 'दवा का नाम' : 'Medicine Name (e.g. Paracetamol 650mg)'}
                           placeholderTextColor="#94A3B8"
                         />
                         <TouchableOpacity
@@ -424,7 +447,9 @@ export default function PrescriptionScannerScreen() {
                       {/* Dosage, Frequency & Food Row */}
                       <View style={styles.medDetailsGrid}>
                         <View style={styles.medDetailItem}>
-                          <Text style={styles.medDetailLabel}>Dosage</Text>
+                          <Text style={styles.medDetailLabel}>
+                            {language === 'mr' ? 'डोस' : language === 'hi' ? 'खुराक' : 'Dosage'}
+                          </Text>
                           <TextInput
                             style={styles.medDetailInput}
                             value={med.dosage}
@@ -434,7 +459,9 @@ export default function PrescriptionScannerScreen() {
                         </View>
 
                         <View style={styles.medDetailItem}>
-                          <Text style={styles.medDetailLabel}>Frequency</Text>
+                          <Text style={styles.medDetailLabel}>
+                            {language === 'mr' ? 'वारंवारता' : language === 'hi' ? 'आवृत्ति (1-0-1)' : 'Frequency'}
+                          </Text>
                           <TextInput
                             style={styles.medDetailInput}
                             value={med.frequency}
@@ -444,7 +471,9 @@ export default function PrescriptionScannerScreen() {
                         </View>
 
                         <View style={styles.medDetailItem}>
-                          <Text style={styles.medDetailLabel}>Meal Instruction</Text>
+                          <Text style={styles.medDetailLabel}>
+                            {language === 'mr' ? 'जेवणाचे नियम' : language === 'hi' ? 'भोजन निर्देश' : 'Meal Instruction'}
+                          </Text>
                           <TextInput
                             style={styles.medDetailInput}
                             value={med.foodRelation}
@@ -457,7 +486,9 @@ export default function PrescriptionScannerScreen() {
                       {/* Alarm Schedule Chips */}
                       <View style={styles.alarmTimesRow}>
                         <Ionicons name="alarm-outline" size={15} color="#0F766E" />
-                        <Text style={styles.alarmTimesLabel}>Alarm Times:</Text>
+                        <Text style={styles.alarmTimesLabel}>
+                          {language === 'mr' ? 'अलार्म वेळ:' : language === 'hi' ? 'अलार्म समय:' : 'Alarm Times:'}
+                        </Text>
                         {(med.scheduledTimes || []).map((t, tIdx) => (
                           <View key={tIdx} style={styles.timeChip}>
                             <Text style={styles.timeChipText}>{t}</Text>
@@ -475,14 +506,18 @@ export default function PrescriptionScannerScreen() {
                   activeOpacity={0.88}
                 >
                   <Ionicons name="notifications-circle" size={24} color="#FFFFFF" />
-                  <Text style={styles.btnConfirmAlarmsText}>Confirm & Set Daily Alarms</Text>
+                  <Text style={styles.btnConfirmAlarmsText}>
+                    {language === 'mr' ? 'खात्री करा व दैनंदिन अलार्म सेट करा' : language === 'hi' ? 'पुष्टि करें और दैनिक अलार्म लगाएं' : 'Confirm & Set Daily Alarms'}
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={styles.btnCancelVerify}
                   onPress={() => setIsVerifiedStep(false)}
                 >
-                  <Text style={styles.btnCancelVerifyText}>Back to Photo</Text>
+                  <Text style={styles.btnCancelVerifyText}>
+                    {language === 'mr' ? 'मागे जा' : language === 'hi' ? 'फोटो पर वापस जाएं' : 'Back to Photo'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -499,9 +534,11 @@ export default function PrescriptionScannerScreen() {
                   <Ionicons name="notifications" size={18} color="#0D9488" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={styles.notificationBannerTitle}>Push Alarms Active</Text>
+                  <Text style={styles.notificationBannerTitle}>
+                    {language === 'mr' ? 'पुश अलार्म सक्रिय' : language === 'hi' ? 'पुश अलार्म सक्रिय' : 'Push Alarms Active'}
+                  </Text>
                   <Text style={styles.notificationBannerSub}>
-                    Daily repeating reminders with sound & vibration
+                    {language === 'mr' ? 'आवाज आणि कंपनासह दररोज स्मरणपत्र' : language === 'hi' ? 'आवाज और कंपन के साथ दैनिक अनुस्मारक' : 'Daily repeating reminders with sound & vibration'}
                   </Text>
                 </View>
               </View>
@@ -511,7 +548,9 @@ export default function PrescriptionScannerScreen() {
                 activeOpacity={0.7}
               >
                 <Ionicons name="play" size={13} color="#FFFFFF" />
-                <Text style={styles.notificationTestBtnText}>Test Alarm</Text>
+                <Text style={styles.notificationTestBtnText}>
+                  {language === 'mr' ? 'अलार्म चाचणी' : language === 'hi' ? 'अलार्म टेस्ट' : 'Test Alarm'}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -520,13 +559,21 @@ export default function PrescriptionScannerScreen() {
             ) : savedAlarms.length === 0 ? (
               <View style={styles.emptyAlarmsCard}>
                 <Ionicons name="alarm-outline" size={48} color="#94A3B8" />
-                <Text style={styles.emptyAlarmsTitle}>No Active Medicine Alarms</Text>
+                <Text style={styles.emptyAlarmsTitle}>
+                  {language === 'mr' ? 'कोणतेही सक्रिय औषध अलार्म नाहीत' : language === 'hi' ? 'कोई सक्रिय दवा अलार्म नहीं' : 'No Active Medicine Alarms'}
+                </Text>
                 <Text style={styles.emptyAlarmsSub}>
-                  Scan a doctor's prescription slip to automatically configure daily medicine reminders.
+                  {language === 'mr'
+                    ? 'दैनंदिन औषध अलार्म आपोआप सेट करण्यासाठी डॉक्टरांची चिठ्ठी स्कॅन करा.'
+                    : language === 'hi'
+                    ? 'दैनिक दवा अलार्म स्वचालित रूप से सेट करने के लिए डॉक्टर की पर्ची स्कैन करें।'
+                    : "Scan a doctor's prescription slip to automatically configure daily medicine reminders."}
                 </Text>
                 <TouchableOpacity style={styles.btnScanNow} onPress={() => setActiveTab('scan')}>
                   <Ionicons name="camera" size={18} color="#FFFFFF" />
-                  <Text style={styles.btnScanNowText}>Scan Prescription Now</Text>
+                  <Text style={styles.btnScanNowText}>
+                    {language === 'mr' ? 'आता चिठ्ठी स्कॅन करा' : language === 'hi' ? 'अभी पर्ची स्कैन करें' : 'Scan Prescription Now'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -553,7 +600,9 @@ export default function PrescriptionScannerScreen() {
 
                     <View style={styles.activeAlarmTimesRow}>
                       <Ionicons name="time-outline" size={14} color="#64748B" />
-                      <Text style={styles.activeAlarmTimeLabel}>Scheduled Daily At:</Text>
+                      <Text style={styles.activeAlarmTimeLabel}>
+                        {language === 'mr' ? 'दररोज या वेळेस:' : language === 'hi' ? 'दैनिक समय:' : 'Scheduled Daily At:'}
+                      </Text>
                       {(item.scheduledTimes || []).map((time, idx) => (
                         <View key={idx} style={styles.activeTimePill}>
                           <Text style={styles.activeTimePillText}>{time}</Text>

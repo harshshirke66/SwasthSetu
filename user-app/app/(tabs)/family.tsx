@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -16,8 +17,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing } from '../../constants/theme';
-import { FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../../lib/api';
-import { translateGender, translateRelationship, useLanguage } from '../../lib/i18n';
+import { deleteFamilyMember, FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../../lib/api';
+import { translateGender, translateRelationship, translateRelationshipBadge, useLanguage } from '../../lib/i18n';
 
 function getInitials(name?: string | null): string {
   if (!name || !name.trim()) return 'U';
@@ -28,12 +29,62 @@ function getInitials(name?: string | null): string {
 
 export default function FamilyScreen() {
   const insets = useSafeAreaInsets();
-  const { language, t } = useLanguage();
+  const { language, t, tName } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const confirmDeleteMember = (member: FamilyMember) => {
+    const isSelf = member.relationship.trim().toLowerCase() === 'self';
+    if (isSelf) {
+      Alert.alert('Notice', t.cannotDeleteSelf);
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      if (
+        typeof window !== 'undefined' &&
+        window.confirm(`${t.deleteMemberConfirmTitle}\n\n${tName(member.fullName)} (${translateRelationship(member.relationship, language)})`)
+      ) {
+        handleDeleteMember(member.id, member.fullName);
+      }
+      return;
+    }
+
+    Alert.alert(
+      t.deleteMemberConfirmTitle,
+      `${t.deleteMemberConfirmMsg}\n\n• ${tName(member.fullName)} (${translateRelationship(member.relationship, language)})`,
+      [
+        { text: t.cancel, style: 'cancel' },
+        {
+          text: t.deleteMember,
+          style: 'destructive',
+          onPress: () => handleDeleteMember(member.id, member.fullName),
+        },
+      ]
+    );
+  };
+
+  const handleDeleteMember = async (memberId: string, memberName: string) => {
+    if (!user) return;
+    setDeletingId(memberId);
+    try {
+      const res = await deleteFamilyMember(memberId, user.id);
+      if (res.success) {
+        setFamilyMembers((prev) => prev.filter((m) => m.id !== memberId));
+        Alert.alert('Success', `${tName(memberName)} - ${t.deleteMemberSuccess}`);
+      } else {
+        Alert.alert('Error', res.error || 'Failed to remove member.');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Network error.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const loadFamily = useCallback(async () => {
     try {
@@ -42,7 +93,17 @@ export default function FamilyScreen() {
       setUser(stored);
 
       const members = await fetchFamilyMembers(stored.id);
-      setFamilyMembers(members);
+      // Ensure unique members list (no duplicate profiles)
+      const uniqueMembers = members.filter(
+        (m, idx, arr) =>
+          arr.findIndex(
+            (x) =>
+              x.id === m.id ||
+              (x.fullName.trim().toLowerCase() === m.fullName.trim().toLowerCase() &&
+                x.relationship.trim().toLowerCase() === m.relationship.trim().toLowerCase())
+          ) === idx
+      );
+      setFamilyMembers(uniqueMembers);
     } catch (err) {
       console.warn('Family fetch error:', err);
     } finally {
@@ -138,13 +199,19 @@ export default function FamilyScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.abhaBannerTitle}>Digital ABHA Health Cards</Text>
+                    <Text style={styles.abhaBannerTitle}>
+                      {language === 'mr' ? 'डिजिटल आभा आरोग्य कार्ड' : language === 'hi' ? 'डिजिटल आभा स्वास्थ्य कार्ड' : 'Digital ABHA Health Cards'}
+                    </Text>
                     <View style={styles.abhaBannerBadge}>
                       <Text style={styles.abhaBannerBadgeText}>ABDM</Text>
                     </View>
                   </View>
                   <Text style={styles.abhaBannerSub}>
-                    Official digital health cards with scannable QR codes for all members.
+                    {language === 'mr'
+                      ? 'सर्व सदस्यांसाठी QR कोड असलेले अधिकृत डिजिटल आरोग्य कार्ड.'
+                      : language === 'hi'
+                      ? 'सभी सदस्यों के लिए QR कोड युक्त आधिकारिक डिजिटल स्वास्थ्य कार्ड।'
+                      : 'Official digital health cards with scannable QR codes for all members.'}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#5EEAD4" />
@@ -158,12 +225,22 @@ export default function FamilyScreen() {
                 <Ionicons name="people-outline" size={36} color={colors.primary} />
               </View>
               <Text style={styles.emptyTitle}>
-                {searchQuery ? 'No Matching Members Found' : 'No Family Members Registered'}
+                {searchQuery
+                  ? (language === 'mr' ? 'कोणतेही जुळणारे सदस्य आढळले नाहीत' : language === 'hi' ? 'कोई मेल खाते सदस्य नहीं मिले' : 'No Matching Members Found')
+                  : (language === 'mr' ? 'कुटुंब सदस्य नोंदणीकृत नाहीत' : language === 'hi' ? 'कोई परिवार सदस्य पंजीकृत नहीं है' : 'No Family Members Registered')}
               </Text>
               <Text style={styles.emptySub}>
                 {searchQuery
-                  ? `No family members matched "${searchQuery}". Try searching for another name or relationship.`
-                  : 'Add your children, spouse, expecting mothers, or parents to schedule free doorstep checkups and track immunizations.'}
+                  ? (language === 'mr'
+                      ? `"${searchQuery}" साठी कोणताही सदस्य आढळला नाही. कृपया इतर नाव शोधा.`
+                      : language === 'hi'
+                      ? `"${searchQuery}" के लिए कोई सदस्य नहीं मिला। कृपया अन्य नाम खोजें।`
+                      : `No family members matched "${searchQuery}". Try searching for another name or relationship.`)
+                  : (language === 'mr'
+                      ? 'मोफत घरपोच तपासणी व लसीकरणासाठी आपली मुले, जोडीदार, गर्भवती माता किंवा पालकांची नोंदणी करा.'
+                      : language === 'hi'
+                      ? 'निःशुल्क गृह स्वास्थ्य जांच व टीकाकरण के लिए अपने बच्चों, जीवनसाथी, गर्भवती महिलाओं या माता-पिता को जोड़ें।'
+                      : 'Add your children, spouse, expecting mothers, or parents to schedule free doorstep checkups and track immunizations.')}
               </Text>
               {!searchQuery && (
                 <TouchableOpacity
@@ -172,14 +249,18 @@ export default function FamilyScreen() {
                   onPress={() => router.push('/add-family-member')}
                 >
                   <Ionicons name="add-circle" size={18} color="#FFFFFF" />
-                  <Text style={styles.addMemberEmptyBtnText}>+ Register Family Member</Text>
+                  <Text style={styles.addMemberEmptyBtnText}>
+                    {language === 'mr' ? '+ कुटुंब सदस्याची नोंदणी करा' : language === 'hi' ? '+ परिवार सदस्य पंजीकृत करें' : '+ Register Family Member'}
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>
           ) : (
             filteredMembers.map((member) => {
-              const relBadge = translateRelationship(member.relationship, language);
+              const relBadge = translateRelationshipBadge(member.relationship, language);
               const initials = getInitials(member.fullName);
+              const isSelf = member.relationship.trim().toLowerCase() === 'self';
+              const isDeleting = deletingId === member.id;
 
               return (
                 <TouchableOpacity
@@ -204,7 +285,7 @@ export default function FamilyScreen() {
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                         <Text style={styles.memberName} numberOfLines={1}>
-                          {member.fullName}
+                          {tName(member.fullName)}
                         </Text>
                         <View style={[styles.relationChip, { backgroundColor: relBadge.bg }]}>
                           <Text style={[styles.relationChipText, { color: relBadge.color }]}>
@@ -229,8 +310,28 @@ export default function FamilyScreen() {
                       </View>
                     </View>
 
-                    <View style={styles.chevronBox}>
-                      <Ionicons name="chevron-forward" size={16} color={colors.inkSoft} />
+                    <View style={styles.cardTopActions}>
+                      {!isSelf && (
+                        <TouchableOpacity
+                          style={styles.deleteMemberBtn}
+                          activeOpacity={0.7}
+                          disabled={isDeleting}
+                          onPress={(e) => {
+                            e.stopPropagation?.();
+                            confirmDeleteMember(member);
+                          }}
+                          accessibilityLabel={`Delete ${tName(member.fullName)}`}
+                        >
+                          {isDeleting ? (
+                            <ActivityIndicator size="small" color="#DC2626" />
+                          ) : (
+                            <Ionicons name="trash-outline" size={15} color="#DC2626" />
+                          )}
+                        </TouchableOpacity>
+                      )}
+                      <View style={styles.chevronBox}>
+                        <Ionicons name="chevron-forward" size={16} color={colors.inkSoft} />
+                      </View>
                     </View>
                   </View>
 
@@ -263,8 +364,8 @@ export default function FamilyScreen() {
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardFooterText} numberOfLines={1}>
                         {member.visits && member.visits.length > 0
-                          ? `Last visit: ${new Date(member.visits[0].createdAt).toLocaleDateString()}`
-                          : 'No doorstep visits recorded yet'}
+                          ? `${language === 'mr' ? 'शेवटची भेट: ' : language === 'hi' ? 'अंतिम भेंट: ' : 'Last visit: '}${new Date(member.visits[0].createdAt).toLocaleDateString()}`
+                          : t.noVisitsRecorded}
                       </Text>
                     </View>
 
@@ -280,7 +381,9 @@ export default function FamilyScreen() {
                         }
                       >
                         <Ionicons name="card-outline" size={13} color="#0F766E" />
-                        <Text style={styles.abhaCardBtnText}>ABHA Card</Text>
+                        <Text style={styles.abhaCardBtnText}>
+                          {language === 'mr' ? 'आभा कार्ड' : language === 'hi' ? 'आभा कार्ड' : 'ABHA Card'}
+                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -289,11 +392,13 @@ export default function FamilyScreen() {
                         onPress={() => router.push('/book-service')}
                       >
                         <Ionicons name="calendar-outline" size={13} color="#0F766E" />
-                        <Text style={styles.bookCheckupBtnText}>Book Visit</Text>
+                        <Text style={styles.bookCheckupBtnText}>{t.bookVisitAction}</Text>
                       </TouchableOpacity>
 
                       <View style={styles.dossierBtn}>
-                        <Text style={styles.viewRecordsText}>Dossier</Text>
+                        <Text style={styles.viewRecordsText}>
+                          {language === 'mr' ? 'आरोग्य नोंद' : language === 'hi' ? 'स्वास्थ्य विवरण' : 'Dossier'}
+                        </Text>
                         <Ionicons name="arrow-forward" size={12} color={colors.primary} />
                       </View>
                     </View>
@@ -318,7 +423,7 @@ export default function FamilyScreen() {
           style={styles.fabGradient}
         >
           <Ionicons name="person-add" size={18} color="#FFFFFF" />
-          <Text style={styles.fabText}>Add Member</Text>
+          <Text style={styles.fabText}>{t.addMember}</Text>
         </LinearGradient>
       </TouchableOpacity>
     </View>
@@ -470,6 +575,21 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     color: '#065F46',
+  },
+  cardTopActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  deleteMemberBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   chevronBox: {
     width: 30,

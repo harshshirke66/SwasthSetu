@@ -24,7 +24,7 @@ import {
   getStoredUser,
   UserProfile,
 } from '../../lib/api';
-import { translateRelationship, useLanguage } from '../../lib/i18n';
+import { translateRelationshipBadge, translateService, translateStatus, useLanguage } from '../../lib/i18n';
 
 const SERVICE_CARDS = [
   {
@@ -67,7 +67,7 @@ const SERVICE_CARDS = [
 
 export default function AppointmentsScreen() {
   const insets = useSafeAreaInsets();
-  const { language, t } = useLanguage();
+  const { language, t, tName } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
 
   const localizedServiceCards = [
@@ -278,29 +278,29 @@ export default function AppointmentsScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>
                   {filterTab === 'ALL'
-                    ? 'No Visit Requests'
+                    ? t.noVisitRequests
                     : filterTab === 'ACTIVE'
-                    ? 'No Active Visits'
-                    : 'No Past Visits'}
+                    ? t.noActiveVisitsTitle
+                    : t.noPastVisitsTitle}
                 </Text>
                 <Text style={styles.emptySub}>
                   {filterTab === 'ALL'
-                    ? 'Schedule a certified ASHA worker to your doorstep for child immunization, maternal antenatal checkups, or general health screening.'
+                    ? t.noVisitRequestsSub
                     : filterTab === 'ACTIVE'
-                    ? 'You have no visits currently pending or in-progress.'
-                    : 'No completed visit records found in your household history.'}
+                    ? t.noActiveVisitsSub
+                    : t.noPastVisitsSub}
                 </Text>
 
                 {/* Service Highlights */}
                 <View style={styles.highlightPillsRow}>
                   <View style={styles.highlightPill}>
-                    <Text style={styles.highlightPillText}>🏠 At Doorstep</Text>
+                    <Text style={styles.highlightPillText}>{t.atDoorstep}</Text>
                   </View>
                   <View style={styles.highlightPill}>
-                    <Text style={styles.highlightPillText}>🛡️ Verified ASHA</Text>
+                    <Text style={styles.highlightPillText}>{t.verifiedAsha}</Text>
                   </View>
                   <View style={styles.highlightPill}>
-                    <Text style={styles.highlightPillText}>✨ 100% Free</Text>
+                    <Text style={styles.highlightPillText}>{t.free100Percent}</Text>
                   </View>
                 </View>
 
@@ -316,7 +316,7 @@ export default function AppointmentsScreen() {
                     style={styles.bookEmptyGradient}
                   >
                     <Ionicons name="calendar-outline" size={17} color="#FFFFFF" />
-                    <Text style={styles.bookEmptyBtnText}>Schedule Healthcare Visit</Text>
+                    <Text style={styles.bookEmptyBtnText}>{t.scheduleHealthcareVisit}</Text>
                   </LinearGradient>
                 </TouchableOpacity>
               </View>
@@ -370,7 +370,7 @@ export default function AppointmentsScreen() {
             </View>
           ) : (
             filtered.map((item) => {
-              const relBadge = translateRelationship(item.relationship, language);
+              const relBadge = translateRelationshipBadge(item.relationship, language);
               const statusConfig = {
                 COMPLETED: {
                   bg: '#D1FAE5',
@@ -405,14 +405,14 @@ export default function AppointmentsScreen() {
                   <View style={styles.cardHeader}>
                     <View style={{ flex: 1, paddingRight: 8 }}>
                       <View style={styles.patientRow}>
-                        <Text style={styles.patientName}>{item.familyMemberName}</Text>
+                        <Text style={styles.patientName}>{tName(item.familyMemberName)}</Text>
                         <View style={[styles.relBadge, { backgroundColor: relBadge.bg }]}>
                           <Text style={[styles.relBadgeText, { color: relBadge.color }]}>{relBadge.label}</Text>
                         </View>
                       </View>
                       <View style={styles.serviceTagsRow}>
                         <Ionicons name="medkit-outline" size={12} color="#0F766E" />
-                        <Text style={styles.serviceTags}>{item.requestedServices.join(' · ')}</Text>
+                        <Text style={styles.serviceTags}>{item.requestedServices.map((s) => translateService(s, language)).join(' · ')}</Text>
                       </View>
                     </View>
 
@@ -442,12 +442,12 @@ export default function AppointmentsScreen() {
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Ionicons name="shield-checkmark" size={15} color="#34D399" />
                           <Text style={styles.workerSecurityHeaderTitle}>
-                            ASSIGNED HEALTH WORKER
+                            {t.assignedHealthWorker}
                           </Text>
                         </View>
                         <View style={styles.verifiedTag}>
                           <Ionicons name="checkmark" size={11} color="#064E3B" />
-                          <Text style={styles.verifiedTagText}>Verified</Text>
+                          <Text style={styles.verifiedTagText}>{t.tagVerified}</Text>
                         </View>
                       </LinearGradient>
 
@@ -464,10 +464,10 @@ export default function AppointmentsScreen() {
 
                           <View style={{ flex: 1 }}>
                             <Text style={styles.workerFullName}>
-                              {item.assignedWorker.fullName}
+                              {tName(item.assignedWorker.fullName)}
                             </Text>
                             <Text style={styles.workerIdDisplay}>
-                              Worker ID: <Text style={styles.workerIdBold}>{item.assignedWorker.workerId}</Text>
+                              {t.workerIdLabel} <Text style={styles.workerIdBold}>{item.assignedWorker.workerId}</Text>
                             </Text>
                             <Text style={styles.workerRole}>
                               {item.assignedWorker.designation} · {item.assignedWorker.serviceArea}
@@ -488,7 +488,7 @@ export default function AppointmentsScreen() {
                         <View style={styles.verificationNotice}>
                           <Ionicons name="information-circle" size={14} color="#0F766E" />
                           <Text style={styles.verificationNoticeText}>
-                            Dispatched by Public Health Administration. Please verify Worker ID (<Text style={{ fontWeight: '700' }}>{item.assignedWorker.workerId}</Text>) upon arrival.
+                            {t.dispatchedNotice} (<Text style={{ fontWeight: '700' }}>{item.assignedWorker.workerId}</Text>)
                           </Text>
                         </View>
                       </View>
@@ -497,9 +497,9 @@ export default function AppointmentsScreen() {
                     <View style={styles.unassignedBox}>
                       <Ionicons name="hourglass-outline" size={18} color="#D97706" />
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.unassignedTitle}>Matching ASHA Health Worker...</Text>
+                        <Text style={styles.unassignedTitle}>{t.matchingAsha}</Text>
                         <Text style={styles.unassignedSub}>
-                          The allocation engine is assigning an authorized ASHA worker from your locality. You will receive notification upon confirmation.
+                          {t.matchingWorker}
                         </Text>
                       </View>
                     </View>

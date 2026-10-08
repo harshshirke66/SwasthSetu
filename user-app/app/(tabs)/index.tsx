@@ -29,7 +29,7 @@ import {
   UserProfile,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { translateGender, translateRelationship, useLanguage } from '../../lib/i18n';
+import { translateGender, translateLocation, translateRelationshipBadge, translateService, useLanguage } from '../../lib/i18n';
 
 function formatLocation(loc?: string | null): string {
   if (!loc || !loc.trim()) return 'Registered Ward';
@@ -51,7 +51,7 @@ function getInitials(name?: string | null): string {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { logout } = useAuth();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, tName } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
@@ -210,7 +210,7 @@ export default function HomeScreen() {
               <Text style={styles.greetingText}>{t.namaste} 🙏</Text>
               <View style={styles.nameRow}>
                 <Text style={styles.householdName} numberOfLines={1}>
-                  {user?.fullName || 'Household'}
+                  {tName(user?.fullName || 'Household')}
                 </Text>
                 <Ionicons name="checkmark-circle" size={17} color="#5EEAD4" />
               </View>
@@ -218,7 +218,7 @@ export default function HomeScreen() {
               <View style={styles.locationChip}>
                 <Ionicons name="location-sharp" size={12} color="#99F6E4" />
                 <Text style={styles.locationChipText} numberOfLines={1}>
-                  {formattedLocation}
+                  {translateLocation(formattedLocation, language)}
                 </Text>
               </View>
             </View>
@@ -346,7 +346,7 @@ export default function HomeScreen() {
               </View>
 
               <Text style={styles.activeCardTitle}>
-                {activeAppointment.familyMemberName} · {activeAppointment.requestedServices.join(', ')}
+                {tName(activeAppointment.familyMemberName)} · {activeAppointment.requestedServices.map((s) => translateService(s, language)).join(', ')}
               </Text>
             </View>
 
@@ -360,7 +360,7 @@ export default function HomeScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <Text style={styles.workerName}>{activeAppointment.assignedWorker.fullName}</Text>
+                    <Text style={styles.workerName}>{tName(activeAppointment.assignedWorker.fullName)}</Text>
                     <Ionicons name="checkmark-circle" size={15} color={colors.primary} />
                   </View>
                   <Text style={styles.workerIdTag}>
@@ -665,7 +665,7 @@ export default function HomeScreen() {
         ) : (
           <View style={styles.familyList}>
             {familyMembers.map((member) => {
-              const relBadge = translateRelationship(member.relationship, language);
+              const relBadge = translateRelationshipBadge(member.relationship, language);
               const initials = getInitials(member.fullName);
 
               return (
@@ -690,7 +690,7 @@ export default function HomeScreen() {
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                       <Text style={styles.memberName} numberOfLines={1}>
-                        {member.fullName}
+                        {tName(member.fullName)}
                       </Text>
 
                       <View style={[styles.relTag, { backgroundColor: relBadge.bg }]}>
@@ -823,12 +823,12 @@ export default function HomeScreen() {
                   <Text style={styles.abhaCardLabel}>{t.digitalHealthId}</Text>
                   <Ionicons name="shield-checkmark" size={16} color="#5EEAD4" />
                 </View>
-                <Text style={styles.abhaCardCitizenName}>{user?.fullName}</Text>
+                <Text style={styles.abhaCardCitizenName}>{tName(user?.fullName)}</Text>
                 <Text style={styles.abhaCardNumber}>
                   ID: {user?.id.slice(0, 8).toUpperCase()}-XXXX
                 </Text>
                 <View style={styles.abhaCardBottom}>
-                  <Text style={styles.abhaCardWard}>📍 {formattedLocation}</Text>
+                  <Text style={styles.abhaCardWard}>📍 {translateLocation(formattedLocation, language)}</Text>
                   <Text style={styles.abhaCardStatus}>{t.tagVerifiedActive}</Text>
                 </View>
               </LinearGradient>
@@ -839,11 +839,11 @@ export default function HomeScreen() {
               </View>
               <View style={styles.profileDetail}>
                 <Text style={styles.profileLabel}>{t.doorstepAddress}</Text>
-                <Text style={styles.profileValue}>{user?.address || t.notSpecified}</Text>
+                <Text style={styles.profileValue}>{translateLocation(user?.address, language) || t.notSpecified}</Text>
               </View>
               <View style={styles.profileDetail}>
                 <Text style={styles.profileLabel}>{t.healthcareWard}</Text>
-                <Text style={styles.profileValue}>{formattedLocation}</Text>
+                <Text style={styles.profileValue}>{translateLocation(formattedLocation, language)}</Text>
               </View>
 
               {/* Regional Language Switcher */}

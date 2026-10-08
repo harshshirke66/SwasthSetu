@@ -22,14 +22,60 @@ import {
   getStoredUser,
   UserProfile,
 } from '../lib/api';
+import { useLanguage, translateLocation, translateService, translateRelationship } from '../lib/i18n';
 
-const SERVICES_CATALOG = [
+export const SERVICES_CATALOG = [
   { id: 'vaccination', title: 'Child Vaccination', icon: 'shield-checkmark', desc: 'Govt UIP immunization doses & growth check' },
   { id: 'antenatal', title: 'Antenatal / Pregnancy Care', icon: 'heart', desc: 'Maternal health, blood pressure, TT booster' },
   { id: 'vitals', title: 'General Vitals Screening', icon: 'pulse', desc: 'BP, SpO2, pulse, and temperature monitoring' },
   { id: 'nutrition', title: 'Nutrition & Diet Guidance', icon: 'nutrition', desc: 'Infant weaning advice, IFA supplements' },
   { id: 'followup', title: 'Follow-up / Medication Review', icon: 'repeat', desc: 'Routine recovery check after treatment' },
   { id: 'elderly', title: 'Elderly Geriatric Checkup', icon: 'person', desc: 'Chronic hypertension & mobility assessment' },
+];
+
+export const getLocalizedServices = (lang: string) => [
+  {
+    id: 'vaccination',
+    title: lang === 'mr' ? 'बाल लसीकरण' : lang === 'hi' ? 'बाल टीकाकरण' : 'Child Vaccination',
+    canonical: 'Child Vaccination',
+    icon: 'shield-checkmark',
+    desc: lang === 'mr' ? 'शासकीय UIP लसीकरण व वाढीची तपासणी' : lang === 'hi' ? 'सरकारी UIP टीकाकरण व विकास निगरानी' : 'Govt UIP immunization doses & growth check',
+  },
+  {
+    id: 'antenatal',
+    title: lang === 'mr' ? 'प्रसूतीपूर्व / गरोदरपण काळजी' : lang === 'hi' ? 'प्रसवपूर्व / गर्भावस्था देखभाल' : 'Antenatal / Pregnancy Care',
+    canonical: 'Antenatal / Pregnancy Care',
+    icon: 'heart',
+    desc: lang === 'mr' ? 'माता आरोग्य, रक्तदाब, टीटी बूस्टर' : lang === 'hi' ? 'मातृ स्वास्थ्य, रक्तचाप, टीटी बूस्टर' : 'Maternal health, blood pressure, TT booster',
+  },
+  {
+    id: 'vitals',
+    title: lang === 'mr' ? 'सामान्य शारीरिक तपासणी' : lang === 'hi' ? 'सामान्य स्वास्थ्य जांच' : 'General Vitals Screening',
+    canonical: 'General Vitals Screening',
+    icon: 'pulse',
+    desc: lang === 'mr' ? 'बीपी, ऑक्सिजन, नाडी व तापमान तपासणी' : lang === 'hi' ? 'बीपी, एसपीओ2, पल्स व तापमान जांच' : 'BP, SpO2, pulse, and temperature monitoring',
+  },
+  {
+    id: 'nutrition',
+    title: lang === 'mr' ? 'पोषण व आहार मार्गदर्शन' : lang === 'hi' ? 'पोषण एवं आहार मार्गदर्शन' : 'Nutrition & Diet Guidance',
+    canonical: 'Nutrition & Diet Guidance',
+    icon: 'nutrition',
+    desc: lang === 'mr' ? 'शिशु आहार सल्ला, आयर्न व फॉलिक सप्लिमेंट्स' : lang === 'hi' ? 'शिशु आहार सलाह, आईएफए सप्लीमेंट्स' : 'Infant weaning advice, IFA supplements',
+  },
+  {
+    id: 'followup',
+    title: lang === 'mr' ? 'पुढील तपासणी / औषध आढावा' : lang === 'hi' ? 'अनुवर्ती जांच / दवा समीक्षा' : 'Follow-up / Medication Review',
+    canonical: 'Follow-up / Medication Review',
+    icon: 'repeat',
+    desc: lang === 'mr' ? 'उपचारानंतर नियमित आरोग्य तपासणी' : lang === 'hi' ? 'उपचार के बाद नियमित स्वास्थ्य जांच' : 'Routine recovery check after treatment',
+  },
+  {
+    id: 'elderly',
+    title: lang === 'mr' ? 'ज्येष्ठ नागरिक तपासणी' : lang === 'hi' ? 'बुजुर्गों की स्वास्थ्य जांच' : 'Elderly Geriatric Checkup',
+    canonical: 'Elderly Geriatric Checkup',
+    icon: 'person',
+    desc: lang === 'mr' ? 'उच्च रक्तदाब व हालचालींचे मूल्यांकन' : lang === 'hi' ? 'क्रोनिक हाइपरटेंशन व गतिशीलता मूल्यांकन' : 'Chronic hypertension & mobility assessment',
+  },
 ];
 
 export interface TimeSlot {
@@ -125,9 +171,12 @@ import StatusModal from '../components/StatusModal';
 
 export default function BookServiceScreen() {
   const { familyMemberId, service } = useLocalSearchParams<{ familyMemberId?: string; service?: string }>();
+  const { t, tName, language } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string>(familyMemberId || '');
+
+  const localizedServices = getLocalizedServices(language);
 
   const getMatchedServiceName = (svcParam?: string): string => {
     if (!svcParam) return 'Child Vaccination';
@@ -186,11 +235,15 @@ export default function BookServiceScreen() {
   const handleSelectDate = (dateKey: 'Today' | 'Tomorrow' | 'In 2 Days') => {
     if (dateKey === 'Today' && !datesConfig.isTodayBookable) {
       setInfoModalConfig({
-        badgeTag: 'VISITING HOURS NOTICE',
-        title: "Today's Visits Concluded",
+        badgeTag: language === 'mr' ? 'भेट वेळेची सूचना' : language === 'hi' ? 'भेंट समय सूचना' : 'VISITING HOURS NOTICE',
+        title: language === 'mr' ? 'आजच्या भेटीची वेळ संपली' : language === 'hi' ? 'आज का समय समाप्त' : "Today's Visits Concluded",
         message:
-          'Doorstep visiting hours for today have concluded (8:30 AM – 5:00 PM). Would you like to schedule for Tomorrow?',
-        primaryBtn: 'Book for Tomorrow',
+          language === 'mr'
+            ? 'आजच्या घरपोच भेटीची वेळ समाप्त झाली आहे (सकाळी ८:३० ते ५:००). आपण उद्यासाठी नियोजित करू इच्छिता?'
+            : language === 'hi'
+            ? 'आज की गृह-भेंट का समय समाप्त हो गया है (8:30 AM – 5:00 PM)। क्या आप कल के लिए निर्धारित करना चाहते हैं?'
+            : 'Doorstep visiting hours for today have concluded (8:30 AM – 5:00 PM). Would you like to schedule for Tomorrow?',
+        primaryBtn: language === 'mr' ? 'उद्यासाठी बुक करा' : language === 'hi' ? 'कल के लिए बुक करें' : 'Book for Tomorrow',
         onPrimary: () => {
           setInfoModalVisible(false);
           setSelectedDate('Tomorrow');
@@ -218,10 +271,15 @@ export default function BookServiceScreen() {
     const status = getSlotAvailability(slot, selectedDate);
     if (!status.available) {
       setInfoModalConfig({
-        badgeTag: 'WINDOW PASSED',
-        title: 'Time Window Passed',
-        message: `The ${slot.label} window has already passed for today. We can schedule this visit for Tomorrow.`,
-        primaryBtn: 'Schedule for Tomorrow',
+        badgeTag: language === 'mr' ? 'वेळ उलटली' : language === 'hi' ? 'समय समाप्त' : 'WINDOW PASSED',
+        title: language === 'mr' ? 'वेळेची मर्यादा संपली' : language === 'hi' ? 'समय सीमा समाप्त' : 'Time Window Passed',
+        message:
+          language === 'mr'
+            ? `${slot.label} ही वेळ आजसाठी उलटून गेली आहे. आपण उद्यासाठी ही भेट नियोजित करू शकता.`
+            : language === 'hi'
+            ? `${slot.label} का समय आज समाप्त हो चुका है। हम इसे कल के लिए निर्धारित कर सकते हैं।`
+            : `The ${slot.label} window has already passed for today. We can schedule this visit for Tomorrow.`,
+        primaryBtn: language === 'mr' ? 'उद्यासाठी ठरवा' : language === 'hi' ? 'कल के लिए निर्धारित करें' : 'Schedule for Tomorrow',
         onPrimary: () => {
           setInfoModalVisible(false);
           setSelectedDate('Tomorrow');
@@ -415,28 +473,39 @@ export default function BookServiceScreen() {
           <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
             <Ionicons name="close" size={22} color={colors.ink} />
           </TouchableOpacity>
-          <Text style={styles.navTitle}>Book Doorstep Healthcare</Text>
+          <Text style={styles.navTitle}>
+            {language === 'mr' ? 'घरपोच आरोग्य सेवा बुक करा' : language === 'hi' ? 'घर पर स्वास्थ्य सेवा बुक करें' : 'Book Doorstep Healthcare'}
+          </Text>
           <View style={{ width: 40 }} />
         </View>
 
         <Text style={styles.headerSubtitle}>
-          Schedule an authorized ASHA/ANM health worker visit to your registered address at your preferred time window.
+          {language === 'mr'
+            ? 'तुमच्या सोयीच्या वेळेत नोंदणीकृत पत्त्यावर अधिकृत आशा/एएनएम आरोग्य सेविकेची भेट निश्चित करा.'
+            : language === 'hi'
+            ? 'अपनी सुविधानुसार समय पर पंजीकृत पते पर अधिकृत आशा/एएनएम कार्यकर्ता की गृह-भेंट तय करें।'
+            : 'Schedule an authorized ASHA/ANM health worker visit to your registered address at your preferred time window.'}
         </Text>
 
         {/* 1. Family Member Selection */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>1. Select Family Member</Text>
+          <Text style={styles.sectionTitle}>
+            {language === 'mr' ? '१. कुटुंब सदस्य निवडा' : language === 'hi' ? '1. परिवार के सदस्य का चयन करें' : '1. Select Family Member'}
+          </Text>
           {familyMembers.length === 0 ? (
             <TouchableOpacity
               style={styles.addMemberPrompt}
               onPress={() => router.push('/add-family-member')}
             >
-              <Text style={styles.addMemberPromptText}>+ Please register a family member first</Text>
+              <Text style={styles.addMemberPromptText}>
+                {language === 'mr' ? '+ कृपया प्रथम कुटुंब सदस्य जोडा' : language === 'hi' ? '+ कृपया पहले परिवार के सदस्य को पंजीकृत करें' : '+ Please register a family member first'}
+              </Text>
             </TouchableOpacity>
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.memberChips}>
               {familyMembers.map((m) => {
                 const isSelected = m.id === selectedMemberId;
+                const memberDispName = tName(m.fullName);
                 return (
                   <TouchableOpacity
                     key={m.id}
@@ -445,15 +514,15 @@ export default function BookServiceScreen() {
                   >
                     <View style={[styles.miniAvatar, isSelected && styles.miniAvatarActive]}>
                       <Text style={[styles.miniAvatarText, isSelected && { color: '#FFFFFF' }]}>
-                        {m.fullName.charAt(0).toUpperCase()}
+                        {memberDispName.charAt(0).toUpperCase()}
                       </Text>
                     </View>
                     <View>
                       <Text style={[styles.memberChipName, isSelected && styles.memberChipNameActive]}>
-                        {m.fullName}
+                        {memberDispName}
                       </Text>
                       <Text style={styles.memberChipRel}>
-                        {m.relationship} {m.pregnant ? '(ANC)' : ''}
+                        {translateRelationship(m.relationship, language)} {m.pregnant ? '(ANC)' : ''}
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -466,7 +535,9 @@ export default function BookServiceScreen() {
             <View style={styles.priorityNotice}>
               <Ionicons name="alert-circle" size={16} color={colors.coral} />
               <Text style={styles.priorityNoticeText}>
-                {selectedMember.pregnant ? 'Antenatal care detected' : 'High clinical watch'}: Assigned high priority in the allocation engine.
+                {selectedMember.pregnant
+                  ? (language === 'mr' ? 'प्रसूतीपूर्व काळजी: स्मार्ट वाटपात उच्च प्राधान्य दिले.' : language === 'hi' ? 'प्रसवपूर्व देखभाल: स्मार्ट आवंटन में उच्च प्राथमिकता दी गई।' : 'Antenatal care detected: Assigned high priority in the allocation engine.')
+                  : (language === 'mr' ? 'विशेष वैद्यकीय देखरेख: उच्च प्राधान्य दिले.' : language === 'hi' ? 'विशेष स्वास्थ्य निगरानी: उच्च प्राथमिकता दी गई।' : 'High clinical watch: Assigned high priority in the allocation engine.')}
               </Text>
             </View>
           )}
@@ -474,17 +545,21 @@ export default function BookServiceScreen() {
 
         {/* 2. Healthcare Service Needed */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>2. Required Healthcare Services</Text>
-          <Text style={styles.subtext}>You may select multiple services for this visit:</Text>
+          <Text style={styles.sectionTitle}>
+            {language === 'mr' ? '२. आवश्यक आरोग्य सेवा' : language === 'hi' ? '2. आवश्यक स्वास्थ्य सेवाएं' : '2. Required Healthcare Services'}
+          </Text>
+          <Text style={styles.subtext}>
+            {language === 'mr' ? 'तुम्ही या भेटीसाठी एकापेक्षा जास्त सेवा निवडू शकता:' : language === 'hi' ? 'आप इस भेंट के लिए एक से अधिक सेवाएं चुन सकते हैं:' : 'You may select multiple services for this visit:'}
+          </Text>
 
           <View style={styles.servicesGrid}>
-            {SERVICES_CATALOG.map((svc) => {
-              const isSelected = selectedServices.includes(svc.title);
+            {localizedServices.map((svc) => {
+              const isSelected = selectedServices.includes(svc.canonical);
               return (
                 <TouchableOpacity
                   key={svc.id}
                   style={[styles.serviceOption, isSelected && styles.serviceOptionActive]}
-                  onPress={() => toggleService(svc.title)}
+                  onPress={() => toggleService(svc.canonical)}
                   activeOpacity={0.8}
                 >
                   <View style={[styles.serviceIconBox, isSelected && styles.serviceIconBoxActive]}>
@@ -513,15 +588,24 @@ export default function BookServiceScreen() {
 
         {/* 3. Availability / Preferred Time Slot */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>3. Preferred Time Availability</Text>
+          <Text style={styles.sectionTitle}>
+            {language === 'mr' ? '३. उपलब्धतेची पसंतीची वेळ' : language === 'hi' ? '3. पसंदीदा समय उपलब्धता' : '3. Preferred Time Availability'}
+          </Text>
           <Text style={styles.subtext}>
-            ASHA workers visit households during your chosen availability window:
+            {language === 'mr' ? 'आशा सेविका तुमच्या निवडलेल्या वेळेत घरी भेट देतील:' : language === 'hi' ? 'आशा कार्यकर्ता आपके चुने गए समय में घर आएंगी:' : 'ASHA workers visit households during your chosen availability window:'}
           </Text>
 
           {/* Date Selector with Real Dates & Availability Status */}
           <View style={styles.dateSelectorRow}>
             {datesConfig.options.map((d) => {
               const isSelected = selectedDate === d.key;
+              const displayDateLabel =
+                d.key === 'Today'
+                  ? (language === 'mr' ? 'आज' : language === 'hi' ? 'आज' : 'Today')
+                  : d.key === 'Tomorrow'
+                  ? (language === 'mr' ? 'उद्या' : language === 'hi' ? 'कल' : 'Tomorrow')
+                  : (language === 'mr' ? '२ दिवसांत' : language === 'hi' ? '2 दिनों में' : 'In 2 Days');
+
               return (
                 <TouchableOpacity
                   key={d.key}
@@ -540,7 +624,7 @@ export default function BookServiceScreen() {
                       !d.available && styles.dateChipTextDisabled,
                     ]}
                   >
-                    {d.label}
+                    {displayDateLabel}
                   </Text>
                   <Text
                     style={[
@@ -549,7 +633,7 @@ export default function BookServiceScreen() {
                       !d.available && styles.dateChipSubDisabled,
                     ]}
                   >
-                    {d.available ? d.dateStr : 'Closed'}
+                    {d.available ? d.dateStr : (language === 'mr' ? 'बंद' : language === 'hi' ? 'समाप्त' : 'Closed')}
                   </Text>
                 </TouchableOpacity>
               );
@@ -561,7 +645,11 @@ export default function BookServiceScreen() {
             <View style={styles.cutoffNoticeBanner}>
               <Ionicons name="time-outline" size={15} color="#0F766E" />
               <Text style={styles.cutoffNoticeText}>
-                Same-day booking cutoff has passed (ASHA hours 8:30 AM – 5:00 PM). Booking is scheduled for Tomorrow.
+                {language === 'mr'
+                  ? 'आजच्या बुकिंगची वेळ संपली आहे (आशा सेविकेची वेळ सकाळी ८:३० ते संध्याकाळी ५:००). बुकिंग उद्यासाठी केले जात आहे.'
+                  : language === 'hi'
+                  ? 'आज की बुकिंग का समय समाप्त हो गया है (आशा समय 8:30 AM – 5:00 PM)। बुकिंग कल के लिए निर्धारित की जा रही है।'
+                  : 'Same-day booking cutoff has passed (ASHA hours 8:30 AM – 5:00 PM). Booking is scheduled for Tomorrow.'}
               </Text>
             </View>
           )}
@@ -572,6 +660,14 @@ export default function BookServiceScreen() {
               const isSelected = selectedSlot.id === slot.id;
               const status = getSlotAvailability(slot, selectedDate);
               const isAvailable = status.available;
+
+              const slotNoteText = !isAvailable
+                ? (language === 'mr' ? 'आजची बुकिंग वेळ समाप्त' : language === 'hi' ? 'आज के लिए बुकिंग समाप्त' : 'Booking window closed for today')
+                : slot.id === 'slot-morning'
+                ? (language === 'mr' ? 'सकाळची वेळ' : language === 'hi' ? 'सुबह का समय' : 'Early Morning Slot')
+                : slot.id === 'slot-midday'
+                ? (language === 'mr' ? 'दुपारची वेळ (शिफारस)' : language === 'hi' ? 'दोपहर का समय (सुझावित)' : 'Midday Slot (Recommended)')
+                : (language === 'mr' ? 'संध्याकाळची वेळ' : language === 'hi' ? 'अपराह्न का समय' : 'Afternoon Slot');
 
               return (
                 <TouchableOpacity
@@ -614,7 +710,9 @@ export default function BookServiceScreen() {
                       </Text>
                       {!isAvailable && (
                         <View style={styles.expiredBadge}>
-                          <Text style={styles.expiredBadgeText}>Passed</Text>
+                          <Text style={styles.expiredBadgeText}>
+                            {language === 'mr' ? 'वेळ उलटली' : language === 'hi' ? 'समय समाप्त' : 'Passed'}
+                          </Text>
                         </View>
                       )}
                     </View>
@@ -624,7 +722,7 @@ export default function BookServiceScreen() {
                         !isAvailable && { color: '#94A3B8' },
                       ]}
                     >
-                      {!isAvailable ? 'Booking window closed for today' : slot.note}
+                      {slotNoteText}
                     </Text>
                   </View>
                   <View
@@ -651,20 +749,24 @@ export default function BookServiceScreen() {
         {/* 4. Doorstep Address Confirmation */}
         <View style={styles.card}>
           <View style={styles.sectionTitleRow}>
-            <Text style={styles.sectionTitle}>4. Doorstep Visit Address</Text>
+            <Text style={styles.sectionTitle}>
+              {language === 'mr' ? '४. भेट देण्याचा घरचा पत्ता' : language === 'hi' ? '4. स्वास्थ्य कार्यकर्ता के आने का पता' : '4. Doorstep Visit Address'}
+            </Text>
             {doorstepGps ? (
               <View style={styles.gpsActiveBadge}>
                 <Ionicons name="checkmark-circle" size={12} color="#059669" />
-                <Text style={styles.gpsActiveBadgeText}>GPS Pinned</Text>
+                <Text style={styles.gpsActiveBadgeText}>
+                  {language === 'mr' ? 'GPS निश्चित' : language === 'hi' ? 'GPS पिन किया' : 'GPS Pinned'}
+                </Text>
               </View>
             ) : null}
           </View>
           <View style={styles.addressBox}>
             <Ionicons name="location" size={20} color={colors.primary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.addressText}>{user?.address}</Text>
+              <Text style={styles.addressText}>{translateLocation(user?.address, language)}</Text>
               <Text style={styles.wardText}>
-                {user?.village || user?.serviceArea} {user?.pincode ? `· Pincode ${user?.pincode}` : ''}
+                {translateLocation(user?.village || user?.serviceArea, language)} {user?.pincode ? `· ${language === 'mr' ? 'पिनकोड' : language === 'hi' ? 'पिनकोड' : 'Pincode'} ${user?.pincode}` : ''}
               </Text>
             </View>
           </View>
@@ -676,7 +778,9 @@ export default function BookServiceScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                     <Ionicons name="navigate" size={13} color="#0D9488" />
-                    <Text style={styles.gpsCoordsLabel}>Turn-by-Turn GPS Ready</Text>
+                    <Text style={styles.gpsCoordsLabel}>
+                      {language === 'mr' ? 'थेट GPS नेव्हिगेशन सज्ज' : language === 'hi' ? 'टर्न-बाय-टर्न GPS तैयार' : 'Turn-by-Turn GPS Ready'}
+                    </Text>
                   </View>
                   <Text style={styles.gpsCoordsText}>
                     {doorstepGps.lat.toFixed(4)}°N, {doorstepGps.lng.toFixed(4)}°E
@@ -694,7 +798,9 @@ export default function BookServiceScreen() {
                   ) : (
                     <>
                       <Ionicons name="refresh" size={12} color={colors.primary} />
-                      <Text style={styles.btnRePinGpsText}>Re-pin</Text>
+                      <Text style={styles.btnRePinGpsText}>
+                        {language === 'mr' ? 'पुन्हा पिन करा' : language === 'hi' ? 'फिर से पिन करें' : 'Re-pin'}
+                      </Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -712,14 +818,18 @@ export default function BookServiceScreen() {
                   <>
                     <Ionicons name="locate-outline" size={16} color="#0F766E" />
                     <Text style={styles.btnCaptureGpsText}>
-                      Pin Live Doorstep GPS (Recommended)
+                      {language === 'mr' ? 'थेट घराचे GPS पिन करा (शिफारस)' : language === 'hi' ? 'लाइव डोरस्टेप GPS पिन करें (सुझावित)' : 'Pin Live Doorstep GPS (Recommended)'}
                     </Text>
                   </>
                 )}
               </TouchableOpacity>
             )}
             <Text style={styles.gpsHelpText}>
-              Allows the visiting health worker to navigate directly to your house doorstep via turn-by-turn routing.
+              {language === 'mr'
+                ? 'यामुळे आरोग्य सेविकेला कोणतीही दिशा न विचारता थेट तुमच्या दारापर्यंत पोहोचता येते.'
+                : language === 'hi'
+                ? 'इससे स्वास्थ्य कार्यकर्ता सीधे आपके घर के दरवाजे तक बिना रास्ता पूछे पहुंच सकती हैं।'
+                : 'Allows the visiting health worker to navigate directly to your house doorstep via turn-by-turn routing.'}
             </Text>
           </View>
         </View>
@@ -741,7 +851,9 @@ export default function BookServiceScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Text style={styles.bookBtnText}>Confirm Visit Request</Text>
+                <Text style={styles.bookBtnText}>
+                  {language === 'mr' ? 'भेटीची विनंती निश्चित करा' : language === 'hi' ? 'भेंट का अनुरोध पक्का करें' : 'Confirm Visit Request'}
+                </Text>
                 <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
               </>
             )}
@@ -753,15 +865,21 @@ export default function BookServiceScreen() {
       <StatusModal
         visible={successModalVisible}
         type="success"
-        badgeTag="DOORSTEP VISIT SCHEDULED"
-        title="Request Submitted! 🎉"
-        message={`Your visit request has been logged. The Smart Allocation Engine is matching an available ASHA worker for your doorstep.`}
+        badgeTag={language === 'mr' ? 'घरोघरी भेट निश्चित केली' : language === 'hi' ? 'डोरस्टेप भेंट निर्धारित' : 'DOORSTEP VISIT SCHEDULED'}
+        title={language === 'mr' ? 'विनंती पाठवली! 🎉' : language === 'hi' ? 'अनुरोध दर्ज हुआ! 🎉' : 'Request Submitted! 🎉'}
+        message={
+          language === 'mr'
+            ? 'तुमची भेट विनंती नोंदवली गेली आहे. स्मार्ट वाटप प्रणाली तुमच्या घरासाठी उपलब्ध आशा सेविकेला नियुक्त करत आहे.'
+            : language === 'hi'
+            ? 'आपका अनुरोध दर्ज कर लिया गया है। स्मार्ट आवंटन प्रणाली आपके घर के लिए उपलब्ध आशा कार्यकर्ता से मिलान कर रही है।'
+            : 'Your visit request has been logged. The Smart Allocation Engine is matching an available ASHA worker for your doorstep.'
+        }
         bulletPoints={[
-          `Time Window: ${selectedSlot.label}`,
-          `Service: ${selectedServices.join(', ')}`,
-          `Recipient: ${selectedMember?.fullName || 'Family Member'}`,
+          `${language === 'mr' ? 'वेळ:' : language === 'hi' ? 'समय:' : 'Time Window:'} ${selectedSlot.label}`,
+          `${language === 'mr' ? 'सेवा:' : language === 'hi' ? 'सेवा:' : 'Service:'} ${selectedServices.map((s) => translateService(s, language)).join(', ')}`,
+          `${language === 'mr' ? 'रुग्ण:' : language === 'hi' ? 'मरीज:' : 'Recipient:'} ${tName(selectedMember?.fullName) || (language === 'mr' ? 'कुटुंब सदस्य' : language === 'hi' ? 'परिवार सदस्य' : 'Family Member')}`,
         ]}
-        primaryButtonText="View Visit Status"
+        primaryButtonText={language === 'mr' ? 'भेटीची स्थिती पहा' : language === 'hi' ? 'भेंट की स्थिति देखें' : 'View Visit Status'}
         onPrimaryPress={() => {
           setSuccessModalVisible(false);
           router.replace('/(tabs)/appointments');

@@ -208,7 +208,18 @@ export async function fetchFamilyMembers(userId: string): Promise<FamilyMember[]
   try {
     const response = await fetch(`${baseUrl}/api/user/family?userId=${encodeURIComponent(userId)}`);
     const data = await response.json();
-    return data.success && Array.isArray(data.familyMembers) ? data.familyMembers : [];
+    if (!data.success || !Array.isArray(data.familyMembers)) return [];
+
+    const members: FamilyMember[] = data.familyMembers;
+    return members.filter(
+      (m, idx, arr) =>
+        arr.findIndex(
+          (x) =>
+            x.id === m.id ||
+            (x.fullName.trim().toLowerCase() === m.fullName.trim().toLowerCase() &&
+              x.relationship.trim().toLowerCase() === m.relationship.trim().toLowerCase())
+        ) === idx
+    );
   } catch (err) {
     console.warn('Error fetching family:', err);
     return [];
@@ -238,6 +249,24 @@ export async function addFamilyMember(memberData: {
     return await response.json();
   } catch (err: any) {
     return { success: false, error: err.message };
+  }
+}
+
+export async function deleteFamilyMember(
+  memberId: string,
+  userId: string
+): Promise<{ success: boolean; error?: string; message?: string }> {
+  const baseUrl = getApiBaseUrl();
+  try {
+    const response = await fetch(
+      `${baseUrl}/api/user/family?id=${encodeURIComponent(memberId)}&userId=${encodeURIComponent(userId)}`,
+      {
+        method: 'DELETE',
+      }
+    );
+    return await response.json();
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Network error occurred while deleting family member.' };
   }
 }
 
@@ -410,14 +439,40 @@ export type MlDiseaseResult = {
   matched_symptoms: string[];
 };
 
+import { runClinicalDiagnosis, calibrateDiseaseResult } from './clinical-triage';
+
 export async function predictDiseaseFromMl(
   symptoms: string[],
   symptom_text?: string
 ): Promise<MlDiseaseResult | null> {
+  const backendUrl = getApiBaseUrl();
   const mlUrl = getMlApiBaseUrl();
+
+  // 1. Try Next.js portal route (instant response, zero cold start delay)
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    const response = await fetch(`${backendUrl}/api/user/predict-disease`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symptoms, symptom_text }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.success) {
+        return calibrateDiseaseResult(data, symptoms, symptom_text);
+      }
+    }
+  } catch {
+    // Proceed to ML microservice
+  }
+
+  // 2. Try ML microservice on Render
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     const response = await fetch(`${mlUrl}/predict/disease`, {
       method: 'POST',
@@ -427,12 +482,19 @@ export async function predictDiseaseFromMl(
     });
 
     clearTimeout(timeout);
-    if (!response.ok) return null;
-    return await response.json();
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.success) {
+        // Automatically calibrate if Render still has raw 6% uncalibrated confidence
+        return calibrateDiseaseResult(data, symptoms, symptom_text);
+      }
+    }
   } catch (err: any) {
     console.log('Disease ML API notice:', err.message);
-    return null;
   }
+
+  // 3. Resilient local clinical triage engine (100% offline & zero delay guarantee)
+  return runClinicalDiagnosis(symptoms, symptom_text);
 }
 
 export type SymptomItem = {
