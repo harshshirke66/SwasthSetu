@@ -150,15 +150,22 @@ export async function POST(request: Request) {
       try {
         const langPrompt =
           language === 'mr'
-            ? 'Respond in very simple, short, polite Marathi (मराठी) without any asterisks or markdown. If the question is outside health, politely refuse.'
+            ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite MARATHI (मराठी, Devanagari script). Do NOT reply in English under any circumstances, even if prior conversation history was in English. If the question is outside health, politely refuse in Marathi.'
             : language === 'hi'
-            ? 'Respond in very simple, short, polite Hindi (हिन्दी) without any asterisks or markdown. If the question is outside health, politely refuse.'
-            : 'Respond in very simple, short, polite English without any asterisks or markdown. If the question is outside health, politely refuse.';
+            ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite HINDI (हिन्दी, Devanagari script). Do NOT reply in English under any circumstances, even if prior conversation history was in English. If the question is outside health, politely refuse in Hindi.'
+            : 'Respond in very simple, short, polite English without any asterisks or markdown. If the question is outside health, politely refuse in English.';
+
+        const userContentWithLang =
+          language === 'mr'
+            ? `${cleanInput}\n\n[कृपया या प्रश्नाचे उत्तर फक्त मराठी भाषेत (मराठी देवनागरी) द्या]`
+            : language === 'hi'
+            ? `${cleanInput}\n\n[कृपया इस प्रश्न का उत्तर केवल हिन्दी भाषा (हिन्दी देवनागरी) में दें]`
+            : cleanInput;
 
         const messages = [
           {
             role: 'system',
-            content: `${SYSTEM_INSTRUCTION}\n\nLanguage: ${langPrompt}`,
+            content: `${SYSTEM_INSTRUCTION}\n\nLanguage Directive: ${langPrompt}`,
           },
           ...history.map((h: any) => ({
             role: h.role === 'user' ? 'user' : 'assistant',
@@ -166,7 +173,7 @@ export async function POST(request: Request) {
           })),
           {
             role: 'user',
-            content: cleanInput,
+            content: userContentWithLang,
           },
         ];
 
@@ -206,15 +213,29 @@ export async function POST(request: Request) {
     // 2. Google Gemini Fallback
     if (geminiApiKey) {
       try {
+        const langPrompt =
+          language === 'mr'
+            ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite MARATHI (मराठी, Devanagari script). Do NOT reply in English even if prior conversation history was in English.'
+            : language === 'hi'
+            ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite HINDI (हिन्दी, Devanagari script). Do NOT reply in English even if prior conversation history was in English.'
+            : 'Respond in very simple, short, polite English without any asterisks or markdown.';
+
+        const userContentWithLang =
+          language === 'mr'
+            ? `${cleanInput}\n\n[कृपया या प्रश्नाचे उत्तर फक्त मराठी भाषेत (मराठी देवनागरी) द्या]`
+            : language === 'hi'
+            ? `${cleanInput}\n\n[कृपया इस प्रश्न का उत्तर केवल हिन्दी भाषा (हिन्दी देवनागरी) में दें]`
+            : cleanInput;
+
         const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`;
         const contents = [
           {
             role: 'user',
-            parts: [{ text: `${SYSTEM_INSTRUCTION}\n\nPreferred Language: ${language}` }],
+            parts: [{ text: `${SYSTEM_INSTRUCTION}\n\nLanguage Directive: ${langPrompt}` }],
           },
           {
             role: 'model',
-            parts: [{ text: 'Understood. I will strictly follow health-only guardrails and persona rules.' }],
+            parts: [{ text: 'Understood. I will strictly follow health-only guardrails and persona rules, and reply strictly in the requested language.' }],
           },
           ...history.map((h: any) => ({
             role: h.role === 'user' ? 'user' : 'model',
@@ -222,7 +243,7 @@ export async function POST(request: Request) {
           })),
           {
             role: 'user',
-            parts: [{ text: cleanInput }],
+            parts: [{ text: userContentWithLang }],
           },
         ];
 

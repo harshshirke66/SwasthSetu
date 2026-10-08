@@ -147,9 +147,21 @@ export default function AssistantScreen() {
     await Speech.stop();
     setSpeakingMsgId(msgId);
 
-    const langCode = language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
-    Speech.speak(text, {
-      language: langCode,
+    // Intelligently detect message script to select proper TTS accent
+    const isMarathi = /[ळ]|(आहे|नाही|कधी|द्यावी|करावे|होईल|द्यावे|पाहा)/.test(text);
+    const hasDevanagari = /[\u0900-\u097F]/.test(text);
+    const speechLang = isMarathi
+      ? 'mr-IN'
+      : hasDevanagari
+      ? 'hi-IN'
+      : language === 'mr'
+      ? 'mr-IN'
+      : language === 'hi'
+      ? 'hi-IN'
+      : 'en-IN';
+
+    Speech.speak(cleanText(text), {
+      language: speechLang,
       pitch: 1.0,
       rate: 0.92,
       onDone: () => setSpeakingMsgId(null),
@@ -159,15 +171,23 @@ export default function AssistantScreen() {
   };
 
   const handleVoiceQuery = (query: string, voiceLang: Language) => {
-    if (voiceLang !== language) {
-      setLanguage(voiceLang);
-    }
-    handleSend(query, true);
+    // Preserve global app language intact - user chooses app language from homescreen
+    // Pass voiceLang directly so the AI replies and speaks in that specific language
+    handleSend(query, true, voiceLang);
   };
 
-  const handleSend = async (textToSend?: string, speakBotResponse: boolean = false) => {
+  const handleSend = async (
+    textToSend?: string,
+    speakBotResponse: boolean = false,
+    preferredLang?: Language
+  ) => {
     const content = (textToSend || inputText).trim();
     if (!content) return;
+
+    // Detect if content is in Devanagari script or use preferredLang / homescreen language
+    const isMarathi = /[ळ]|(आहे|नाही|कधी|द्यावी|करावे|होईल|द्यावे|पाहा)/.test(content);
+    const hasDevanagari = /[\u0900-\u097F]/.test(content);
+    const queryLang: Language = preferredLang || (isMarathi ? 'mr' : hasDevanagari ? 'hi' : language);
 
     // Stop previous audio playback on new interaction
     Speech.stop();
@@ -191,7 +211,7 @@ export default function AssistantScreen() {
     }));
 
     try {
-      const response = await sendChatMessage(content, history, language);
+      const response = await sendChatMessage(content, history, queryLang);
 
       const botMsg: Message = {
         id: `bot-${Date.now()}`,
@@ -203,12 +223,12 @@ export default function AssistantScreen() {
 
       setMessages((prev) => [...prev, botMsg]);
 
-      // If requested via voice query, automatically speak the AI answer
+      // If requested via voice query, automatically speak the AI answer in the matching language
       if (speakBotResponse) {
         setSpeakingMsgId(botMsg.id);
-        const langCode = language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+        const ttsLang = queryLang === 'mr' ? 'mr-IN' : queryLang === 'hi' ? 'hi-IN' : 'en-IN';
         Speech.speak(cleanText(botMsg.text), {
-          language: langCode,
+          language: ttsLang,
           pitch: 1.0,
           rate: 0.92,
           onDone: () => setSpeakingMsgId(null),
@@ -221,9 +241,9 @@ export default function AssistantScreen() {
         id: `bot-err-${Date.now()}`,
         sender: 'bot',
         text:
-          language === 'mr'
+          queryLang === 'mr'
             ? 'माफ करा, संपर्क साधताना अडचण आली. आपत्कालीन मदतीसाठी कृपया १०८ डायल करा.'
-            : language === 'hi'
+            : queryLang === 'hi'
             ? 'क्षमा करें, संपर्क में समस्या आई। आपातकालीन सहायता के लिए कृपया 108 डायल करें।'
             : 'Sorry, I had trouble connecting. For urgent care, please call 108.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
