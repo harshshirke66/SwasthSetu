@@ -429,12 +429,12 @@ const translations: Record<Language, Translations> = {
     registeredAddress: 'REGISTERED ADDRESS',
     copied: 'Copied',
 
-    prescriptionScannerTitle: 'Doctor Prescription OCR',
+    prescriptionScannerTitle: 'Doctor Prescription Scanner',
     scanInstructions: "Upload or take a photo of doctor's handwritten or printed prescription to auto-detect medicines and set daily alarms.",
-    takePhoto: 'Take Photo',
+    takePhoto: 'Take Photo with Camera',
     uploadGallery: 'Upload from Gallery',
     activeReminders: 'Active Medicine Reminders',
-    scanNew: 'Scan New Prescription',
+    scanNew: 'Scan Prescription',
   },
   hi: {
     tabHome: 'मुख्य पृष्ठ',
@@ -635,12 +635,12 @@ const translations: Record<Language, Translations> = {
     registeredAddress: 'पंजीकृत पता',
     copied: 'कॉपी किया गया',
 
-    prescriptionScannerTitle: 'डॉक्टर पर्चा स्कैनर (AI OCR)',
+    prescriptionScannerTitle: 'डॉक्टर पर्चा स्कैनर',
     scanInstructions: 'डॉक्टर के पर्चे की फोटो खींचें या अपलोड करें ताकि दवाइयां पहचानकर दैनिक अलार्म सेट किए जा सकें।',
-    takePhoto: 'फोटो खींचें',
-    uploadGallery: 'गैलरी से चुनें',
+    takePhoto: 'कैमरे से फोटो खींचें',
+    uploadGallery: 'गैलरी से फोटो चुनें',
     activeReminders: 'सक्रिय दैनिक दवा अलार्म',
-    scanNew: 'नया पर्चा स्कैन करें',
+    scanNew: 'पर्चा स्कैन करें',
   },
   mr: {
     tabHome: 'मुख्यपृष्ठ',
@@ -841,12 +841,12 @@ const translations: Record<Language, Translations> = {
     registeredAddress: 'नोंदणीकृत पत्ता',
     copied: 'कॉपी केले',
 
-    prescriptionScannerTitle: 'डॉक्टरांची चिठ्ठी स्कॅनर (AI OCR)',
+    prescriptionScannerTitle: 'डॉक्टरांची औषध चिठ्ठी स्कॅनर',
     scanInstructions: 'डॉक्टरांच्या चिठ्ठीचा फोटो काढा किंवा अपलोड करा जेणेकरून औषधे ओळखून दैनंदिन अलार्म सेट करता येतील.',
-    takePhoto: 'फोटो काढा',
-    uploadGallery: 'गॅलरीतून निवडा',
+    takePhoto: 'कॅमेऱ्याने फोटो काढा',
+    uploadGallery: 'गॅलरीमधून निवडा',
     activeReminders: 'सक्रिय दैनंदिन औषध अलार्म',
-    scanNew: 'नवीन चिठ्ठी स्कॅन करा',
+    scanNew: 'चिठ्ठी स्कॅन करा',
   },
 };
 

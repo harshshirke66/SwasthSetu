@@ -10,7 +10,9 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "SwasthyaSetu needs the microphone so you can ask health questions to the AI assistant by speaking."
+        "NSMicrophoneUsageDescription": "SwasthyaSetu needs the microphone so you can ask health questions to the AI assistant by speaking.",
+        "NSCameraUsageDescription": "SwasthyaSetu needs camera access so you can photograph doctor prescriptions for AI medicine reminder setup.",
+        "NSPhotoLibraryUsageDescription": "SwasthyaSetu needs photo library access so you can upload doctor prescription images."
       }
     },
     "android": {
@@ -24,7 +26,10 @@
         "RECORD_AUDIO",
         "MODIFY_AUDIO_SETTINGS",
         "POST_NOTIFICATIONS",
-        "SCHEDULE_EXACT_ALARM"
+        "SCHEDULE_EXACT_ALARM",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
       ]
     },
     "androidStatusBar": {
@@ -63,6 +68,13 @@
         "expo-audio",
         {
           "microphonePermission": "Allow SwasthyaSetu to access the microphone for AI voice consultation."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SwasthyaSetu to access your photos to upload doctor prescriptions.",
+          "cameraPermission": "Allow SwasthyaSetu to access your camera to photograph doctor prescriptions."
         }
       ]
     ],

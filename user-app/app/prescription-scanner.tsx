@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as FileSystem from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
@@ -74,22 +75,33 @@ export default function PrescriptionScannerScreen() {
     try {
       let result;
       if (useCamera) {
-        const { status } = await ImagePicker.requestCameraPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('Camera Permission Required', 'Camera access is needed to scan doctor prescriptions.');
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert(
+            language === 'mr' ? 'कॅमेरा परवानगी आवश्यक' : language === 'hi' ? 'कैमरा अनुमति आवश्यक' : 'Camera Permission Required',
+            language === 'mr' ? 'औषध चिठ्ठीचा फोटो काढण्यासाठी कॅमेरा परवानगी आवश्यक आहे.' : language === 'hi' ? 'डॉक्टर के पर्चे का फोटो खींचने के लिए कैमरे की अनुमति आवश्यक है।' : 'Camera access is needed to scan doctor prescriptions.'
+          );
           return;
         }
         result = await ImagePicker.launchCameraAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          allowsEditing: true,
-          quality: 0.8,
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.7,
           base64: true,
         });
       } else {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert(
+            language === 'mr' ? 'गॅलरी परवानगी आवश्यक' : language === 'hi' ? 'गैलरी अनुमति आवश्यक' : 'Gallery Permission Required',
+            language === 'mr' ? 'फोटो निवडण्यासाठी गॅलरी परवानगी आवश्यक आहे.' : language === 'hi' ? 'फोटो चुनने के लिए गैलरी की अनुमति आवश्यक है।' : 'Photo library access is needed to select prescriptions.'
+          );
+          return;
+        }
         result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
-          allowsEditing: true,
-          quality: 0.8,
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.7,
           base64: true,
         });
       }
@@ -97,13 +109,29 @@ export default function PrescriptionScannerScreen() {
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         setImageUri(asset.uri);
-        if (asset.base64) {
-          setImageBase64(`data:image/jpeg;base64,${asset.base64}`);
+        let b64 = asset.base64;
+        if (!b64 && asset.uri) {
+          try {
+            b64 = await FileSystem.readAsStringAsync(asset.uri, {
+              encoding: FileSystem.EncodingType.Base64,
+            });
+          } catch (readErr) {
+            console.warn('Could not read image as base64:', readErr);
+          }
+        }
+        if (b64) {
+          setImageBase64(`data:image/jpeg;base64,${b64}`);
+        } else {
+          setImageBase64(asset.uri);
         }
         setIsVerifiedStep(false);
       }
     } catch (err: any) {
-      Alert.alert('Error', err.message || 'Could not select prescription image.');
+      console.error('Prescription pick error:', err);
+      Alert.alert(
+        language === 'mr' ? 'त्रुटी' : language === 'hi' ? 'त्रुटि' : 'Error',
+        err.message || 'Could not capture or select prescription image.'
+      );
     }
   };
 
@@ -236,15 +264,31 @@ export default function PrescriptionScannerScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => router.back()}
+            activeOpacity={0.7}
+          >
             <Ionicons name="arrow-back" size={22} color={colors.ink} />
           </TouchableOpacity>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.headerTitle}>{t.prescriptionScannerTitle}</Text>
             <Text style={styles.headerSubtitle}>
-              {language === 'mr' ? 'AI OCR · सुरक्षित S3 · दैनंदिन अलार्म' : language === 'hi' ? 'AI OCR · सुरक्षित S3 · दैनिक अलार्म' : 'AI OCR · Neon S3 · Daily Alarms'}
+              {language === 'mr'
+                ? 'AI स्मार्ट स्कॅनर · दैनंदिन औषध अलार्म'
+                : language === 'hi'
+                ? 'AI स्मार्ट स्कैनर · दैनिक दवा अलार्म'
+                : 'Smart AI Scanner · Daily Medicine Alarms'}
             </Text>
           </View>
+          <TouchableOpacity
+            style={styles.headerActionBtn}
+            onPress={handleTestNotification}
+            activeOpacity={0.7}
+            accessibilityLabel="Test Alarm"
+          >
+            <Ionicons name="notifications-outline" size={19} color="#0F766E" />
+          </TouchableOpacity>
         </View>
 
         {/* Tab Selector */}
@@ -252,9 +296,10 @@ export default function PrescriptionScannerScreen() {
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'scan' && styles.tabBtnActive]}
             onPress={() => setActiveTab('scan')}
+            activeOpacity={0.7}
           >
             <Ionicons
-              name="camera-outline"
+              name={activeTab === 'scan' ? 'scan' : 'scan-outline'}
               size={17}
               color={activeTab === 'scan' ? '#0F766E' : '#64748B'}
             />
@@ -266,15 +311,21 @@ export default function PrescriptionScannerScreen() {
           <TouchableOpacity
             style={[styles.tabBtn, activeTab === 'active' && styles.tabBtnActive]}
             onPress={() => setActiveTab('active')}
+            activeOpacity={0.7}
           >
             <Ionicons
-              name="alarm-outline"
+              name={activeTab === 'active' ? 'alarm' : 'alarm-outline'}
               size={17}
               color={activeTab === 'active' ? '#0F766E' : '#64748B'}
             />
             <Text style={[styles.tabText, activeTab === 'active' && styles.tabTextActive]}>
-              {language === 'mr' ? `सक्रिय अलार्म (${savedAlarms.length})` : language === 'hi' ? `सक्रिय अलार्म (${savedAlarms.length})` : `Active Alarms (${savedAlarms.length})`}
+              {language === 'mr' ? 'सक्रिय अलार्म' : language === 'hi' ? 'सक्रिय अलार्म' : 'Active Alarms'}
             </Text>
+            <View style={[styles.tabBadge, activeTab === 'active' && styles.tabBadgeActive]}>
+              <Text style={[styles.tabBadgeText, activeTab === 'active' && styles.tabBadgeTextActive]}>
+                {savedAlarms.length}
+              </Text>
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -301,6 +352,12 @@ export default function PrescriptionScannerScreen() {
                 {/* Image Preview Box */}
                 {imageUri ? (
                   <View style={styles.imagePreviewWrap}>
+                    <View style={styles.previewBadge}>
+                      <Ionicons name="checkmark-circle" size={14} color="#059669" />
+                      <Text style={styles.previewBadgeText}>
+                        {language === 'mr' ? 'फोटो निवडला गेला' : language === 'hi' ? 'फोटो चुना गया' : 'Prescription Selected'}
+                      </Text>
+                    </View>
                     <Image source={{ uri: imageUri }} style={styles.previewImage} resizeMode="contain" />
                     <TouchableOpacity
                       style={styles.retakeBtn}
@@ -308,8 +365,9 @@ export default function PrescriptionScannerScreen() {
                         setImageUri(null);
                         setImageBase64(null);
                       }}
+                      activeOpacity={0.8}
                     >
-                      <Ionicons name="refresh" size={16} color="#FFFFFF" />
+                      <Ionicons name="refresh" size={15} color="#FFFFFF" />
                       <Text style={styles.retakeBtnText}>
                         {language === 'mr' ? 'फोटो बदला' : language === 'hi' ? 'फोटो बदलें' : 'Change Photo'}
                       </Text>
@@ -317,34 +375,68 @@ export default function PrescriptionScannerScreen() {
                   </View>
                 ) : (
                   <View style={styles.uploadPlaceholder}>
-                    <Ionicons name="cloud-upload-outline" size={44} color="#94A3B8" />
+                    <View style={styles.uploadIconCircle}>
+                      <Ionicons name="document-text-outline" size={30} color="#0F766E" />
+                    </View>
                     <Text style={styles.uploadPrompt}>
-                      {language === 'mr' ? 'कोणतीही औषध चिठ्ठी निवडलेली नाही' : language === 'hi' ? 'कोई पर्ची फोटो नहीं चुना' : 'No prescription photo selected'}
+                      {language === 'mr' ? 'औषध चिठ्ठीचा फोटो जोडा' : language === 'hi' ? 'पर्चे का फोटो जोड़ें' : 'Upload Prescription Slip'}
                     </Text>
                     <Text style={styles.uploadSub}>
-                      {language === 'mr' ? 'औषधांची नावे आणि डोस (1-0-1) स्पष्ट दिसतील याची खात्री करा' : language === 'hi' ? 'दवाइयों के नाम और खुराक (1-0-1) स्पष्ट दिखाई देनी चाहिए' : 'Make sure medicine names and dosing (1-0-1) are clearly visible'}
+                      {language === 'mr'
+                        ? 'कॅमेऱ्याने थेट फोटो काढा किंवा गॅलरीतून निवडा. औषधांची नावे स्पष्ट दिसावीत.'
+                        : language === 'hi'
+                        ? 'कैमरे से सीधा फोटो खींचें या गैलरी से चुनें। दवाइयों के नाम साफ दिखें।'
+                        : 'Take a clear photo or upload from gallery. Ensure medicine names and dosing (1-0-1) are readable.'}
                     </Text>
 
-                    <View style={styles.uploadActionRow}>
+                    {/* Feature Pills */}
+                    <View style={styles.featurePillsRow}>
+                      <View style={styles.featurePill}>
+                        <Ionicons name="flash" size={12} color="#0F766E" />
+                        <Text style={styles.featurePillText}>AI Auto-Detect</Text>
+                      </View>
+                      <View style={styles.featurePill}>
+                        <Ionicons name="alarm" size={12} color="#0F766E" />
+                        <Text style={styles.featurePillText}>Daily Alarms</Text>
+                      </View>
+                      <View style={styles.featurePill}>
+                        <Ionicons name="shield-checkmark" size={12} color="#0F766E" />
+                        <Text style={styles.featurePillText}>100% Private</Text>
+                      </View>
+                    </View>
+
+                    {/* Action Buttons Stack (Full-width, eliminates clipping & overlap) */}
+                    <View style={styles.uploadActionStack}>
                       <TouchableOpacity
-                        style={styles.btnCamera}
+                        style={styles.btnCameraNew}
                         onPress={() => handlePickImage(true)}
                         activeOpacity={0.85}
                       >
-                        <Ionicons name="camera" size={18} color="#FFFFFF" />
-                        <Text style={styles.btnCameraText}>
-                          {t.takePhoto || (language === 'mr' ? 'फोटो काढा' : language === 'hi' ? 'फोटो खींचें' : 'Take Photo')}
-                        </Text>
+                        <LinearGradient
+                          colors={['#0F766E', '#115E59']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={styles.btnCameraGradient}
+                        >
+                          <View style={styles.btnCameraIconWrap}>
+                            <Ionicons name="camera" size={18} color="#FFFFFF" />
+                          </View>
+                          <Text style={styles.btnCameraTextNew}>
+                            {t.takePhoto || (language === 'mr' ? 'कॅमेऱ्याने फोटो काढा' : language === 'hi' ? 'कैमरे से फोटो खींचें' : 'Take Photo with Camera')}
+                          </Text>
+                        </LinearGradient>
                       </TouchableOpacity>
 
                       <TouchableOpacity
-                        style={styles.btnGallery}
+                        style={styles.btnGalleryNew}
                         onPress={() => handlePickImage(false)}
                         activeOpacity={0.85}
                       >
-                        <Ionicons name="images-outline" size={18} color="#0F766E" />
-                        <Text style={styles.btnGalleryText}>
-                          {t.uploadGallery || (language === 'mr' ? 'गॅलरीतून निवडा' : language === 'hi' ? 'गैलरी से चुनें' : 'From Gallery')}
+                        <View style={styles.btnGalleryIconWrap}>
+                          <Ionicons name="images" size={18} color="#0F766E" />
+                        </View>
+                        <Text style={styles.btnGalleryTextNew}>
+                          {t.uploadGallery || (language === 'mr' ? 'गॅलरीमधून निवडा' : language === 'hi' ? 'गैलरी से फोटो चुनें' : 'Upload from Gallery')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -357,23 +449,31 @@ export default function PrescriptionScannerScreen() {
                     style={[styles.btnAnalyze, analyzing && styles.btnDisabled]}
                     onPress={handleAnalyzePrescription}
                     disabled={analyzing}
-                    activeOpacity={0.85}
+                    activeOpacity={0.88}
                   >
-                    {analyzing ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                        <Text style={styles.btnAnalyzeText}>
-                          {language === 'mr' ? 'चिठ्ठी तपासत आहे (Gemini AI)...' : language === 'hi' ? 'पर्ची की जांच जारी है (Gemini AI)...' : 'Analyzing Prescription (Gemini 3.8 Flash)...'}
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Ionicons name="sparkles" size={18} color="#FFFFFF" />
-                        <Text style={styles.btnAnalyzeText}>
-                          {language === 'mr' ? 'AI द्वारे चिठ्ठी तपासा' : language === 'hi' ? 'AI द्वारा पर्ची का विश्लेषण करें' : 'Analyze Prescription with AI'}
-                        </Text>
-                      </View>
-                    )}
+                    <LinearGradient
+                      colors={analyzing ? ['#94A3B8', '#64748B'] : ['#0F766E', '#0D9488']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={styles.gradientAnalyze}
+                    >
+                      {analyzing ? (
+                        <View style={styles.analyzingRow}>
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                          <Text style={styles.btnAnalyzeText}>
+                            {language === 'mr' ? 'चिठ्ठी तपासत आहे (AI विश्लेषण)...' : language === 'hi' ? 'पर्ची की जांच जारी है (AI विश्लेषण)...' : 'Analyzing Prescription with AI...'}
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.analyzingRow}>
+                          <Ionicons name="sparkles" size={18} color="#FDE047" />
+                          <Text style={styles.btnAnalyzeText}>
+                            {language === 'mr' ? 'AI द्वारे चिठ्ठी तपासा' : language === 'hi' ? 'AI द्वारा पर्ची का विश्लेषण करें' : 'Analyze Prescription with AI'}
+                          </Text>
+                          <Ionicons name="arrow-forward" size={17} color="#FFFFFF" />
+                        </View>
+                      )}
+                    </LinearGradient>
                   </TouchableOpacity>
                 )}
               </View>
@@ -505,10 +605,17 @@ export default function PrescriptionScannerScreen() {
                   onPress={handleConfirmAndSetAlarms}
                   activeOpacity={0.88}
                 >
-                  <Ionicons name="notifications-circle" size={24} color="#FFFFFF" />
-                  <Text style={styles.btnConfirmAlarmsText}>
-                    {language === 'mr' ? 'खात्री करा व दैनंदिन अलार्म सेट करा' : language === 'hi' ? 'पुष्टि करें और दैनिक अलार्म लगाएं' : 'Confirm & Set Daily Alarms'}
-                  </Text>
+                  <LinearGradient
+                    colors={['#0F766E', '#115E59']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.btnConfirmAlarmsGradient}
+                  >
+                    <Ionicons name="notifications-circle" size={24} color="#FFFFFF" />
+                    <Text style={styles.btnConfirmAlarmsText}>
+                      {language === 'mr' ? 'खात्री करा व दैनंदिन अलार्म सेट करा' : language === 'hi' ? 'पुष्टि करें और दैनिक अलार्म लगाएं' : 'Confirm & Set Daily Alarms'}
+                    </Text>
+                  </LinearGradient>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -641,31 +748,50 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  headerActionBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#F0FDFA',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#CCFBF1',
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
     color: colors.ink,
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
     fontSize: 12,
-    color: colors.inkSoft,
+    color: '#0F766E',
+    fontWeight: '600',
     marginTop: 2,
   },
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#EDF2F7',
+    backgroundColor: '#F1F5F9',
     borderRadius: radius.pill,
     padding: 4,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   tabBtn: {
     flex: 1,
@@ -673,14 +799,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 8,
     borderRadius: radius.pill,
     gap: 6,
   },
   tabBtnActive: {
     backgroundColor: '#FFFFFF',
     elevation: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
+    shadowColor: '#0F766E',
+    shadowOpacity: 0.1,
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
@@ -693,13 +820,35 @@ const styles = StyleSheet.create({
     color: '#0F766E',
     fontWeight: '800',
   },
+  tabBadge: {
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 10,
+    marginLeft: 2,
+  },
+  tabBadgeActive: {
+    backgroundColor: '#CCFBF1',
+  },
+  tabBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  tabBadgeTextActive: {
+    color: '#0F766E',
+  },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: radius.lg,
+    borderRadius: 20,
     padding: 18,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    ...shadow.card,
+    elevation: 2,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   cardHeader: {
     flexDirection: 'row',
@@ -708,45 +857,69 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   cardIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#E6FFFA',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#CCFBF1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '800',
     color: colors.ink,
   },
   cardSubtitle: {
-    fontSize: 11.5,
-    color: colors.inkSoft,
+    fontSize: 12,
+    color: '#64748B',
     marginTop: 2,
+    lineHeight: 17,
   },
   imagePreviewWrap: {
-    borderRadius: radius.md,
+    borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: '#0F172A',
     marginBottom: 16,
     position: 'relative',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  previewBadge: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    gap: 5,
+    zIndex: 10,
+    elevation: 2,
+  },
+  previewBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#065F46',
   },
   previewImage: {
     width: '100%',
-    height: 240,
+    height: 250,
   },
   retakeBtn: {
     position: 'absolute',
     bottom: 12,
     right: 12,
-    backgroundColor: 'rgba(15, 118, 110, 0.9)',
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: radius.pill,
     gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   retakeBtnText: {
     color: '#FFFFFF',
@@ -754,80 +927,152 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   uploadPlaceholder: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: radius.md,
+    backgroundColor: '#F0FDFA',
+    borderRadius: 18,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: '#5EEAD4',
     borderStyle: 'dashed',
-    padding: 24,
+    padding: 20,
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 6,
+  },
+  uploadIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
   },
   uploadPrompt: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.ink,
-    marginTop: 10,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
   },
   uploadSub: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#64748B',
     textAlign: 'center',
     marginTop: 4,
-    marginBottom: 18,
+    lineHeight: 17,
   },
-  uploadActionRow: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-  },
-  btnCamera: {
-    flex: 1,
+  featurePillsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0F766E',
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 12,
+    marginBottom: 16,
   },
-  btnCameraText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  btnGallery: {
-    flex: 1,
+  featurePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#E6FFFA',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: '#99F6E4',
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    gap: 8,
+    borderColor: '#CCFBF1',
+    gap: 4,
   },
-  btnGalleryText: {
-    color: '#0F766E',
-    fontSize: 13,
+  featurePillText: {
+    fontSize: 11,
     fontWeight: '700',
+    color: '#0F766E',
   },
-  btnAnalyze: {
-    backgroundColor: '#0F766E',
-    paddingVertical: 14,
-    borderRadius: radius.md,
+  uploadActionStack: {
+    width: '100%',
+    gap: 10,
+  },
+  btnCameraNew: {
+    width: '100%',
+    borderRadius: 14,
+    overflow: 'hidden',
+    elevation: 3,
+    shadowColor: '#0F766E',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  btnCameraGradient: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 2,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    gap: 10,
   },
-  btnAnalyzeText: {
+  btnCameraIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnCameraTextNew: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '800',
   },
+  btnGalleryNew: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#0F766E',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    gap: 10,
+  },
+  btnGalleryIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#CCFBF1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnGalleryTextNew: {
+    color: '#0F766E',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  btnAnalyze: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginTop: 12,
+    elevation: 3,
+    shadowColor: '#0F766E',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  gradientAnalyze: {
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  analyzingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  btnAnalyzeText: {
+    color: '#FFFFFF',
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
   btnDisabled: {
-    opacity: 0.7,
+    opacity: 0.75,
   },
 
   /* Verification Step Styles */
@@ -1006,14 +1251,21 @@ const styles = StyleSheet.create({
     color: '#0F766E',
   },
   btnConfirmAlarms: {
-    backgroundColor: '#0F766E',
+    borderRadius: 14,
+    overflow: 'hidden',
+    elevation: 3,
+    shadowColor: '#0F766E',
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
+  btnConfirmAlarmsGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 15,
-    borderRadius: radius.md,
+    paddingHorizontal: 16,
     gap: 10,
-    elevation: 3,
   },
   btnConfirmAlarmsText: {
     color: '#FFFFFF',

@@ -32,7 +32,10 @@
         "RECORD_AUDIO",
         "MODIFY_AUDIO_SETTINGS",
         "POST_NOTIFICATIONS",
-        "SCHEDULE_EXACT_ALARM"
+        "SCHEDULE_EXACT_ALARM",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -65,6 +68,13 @@
         {
           "icon": "./assets/images/icon.png",
           "color": "#0D9488"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SwasthyaSetu to access photos for patient records.",
+          "cameraPermission": "Allow SwasthyaSetu to access camera for prescription photography."
         }
       ]
     ],

@@ -280,13 +280,13 @@ export default function PatientDetailsScreen() {
           return;
         }
         res = await ImagePicker.launchCameraAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          mediaTypes: ['images'],
           quality: 0.7,
           base64: true,
         });
       } else {
         res = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          mediaTypes: ['images'],
           quality: 0.7,
           base64: true,
         });
