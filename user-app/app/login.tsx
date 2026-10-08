@@ -200,19 +200,6 @@ export default function LoginScreen() {
               </TouchableOpacity>
             </View>
           </View>
-
-          {/* Bottom Security & Trust Section */}
-          <View style={styles.trustSection}>
-            <View style={styles.trustItem}>
-              <Ionicons name="shield-checkmark" size={14} color="#059669" />
-              <Text style={styles.trustItemText}>100% Secure & ABHA Integrated</Text>
-            </View>
-            <View style={styles.trustDivider} />
-            <View style={styles.trustItem}>
-              <Ionicons name="home" size={14} color="#0F766E" />
-              <Text style={styles.trustItemText}>Doorstep ASHA Care</Text>
-            </View>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -440,33 +427,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     color: colors.primary,
-  },
-  trustSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xl,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    backgroundColor: '#F0FDFA',
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-    gap: 12,
-  },
-  trustItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  trustItemText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0F766E',
-  },
-  trustDivider: {
-    width: 1,
-    height: 14,
-    backgroundColor: '#99F6E4',
   },
 });
