@@ -123,22 +123,34 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     const cleanPhone = phone.replace(/\D/g, '');
-    if (!fullName.trim() || !cleanPhone || !address.trim() || !village.trim()) {
-      Alert.alert('Missing Details', 'Please fill in your name, 10-digit mobile number, address, and locality.');
+    const cleanEmergency = emergencyContact.replace(/\D/g, '');
+
+    if (!fullName.trim() || !cleanPhone || !address.trim() || !village.trim() || !cleanEmergency) {
+      Alert.alert(
+        language === 'mr' ? 'माहिती अपूर्ण आहे' : language === 'hi' ? 'विवरण अधूरा है' : 'Missing Details',
+        language === 'mr'
+          ? 'कृपया तुमचे नाव, मोबाईल नंबर, पत्ता, परिसर आणि आपत्कालीन संपर्क भरा.'
+          : language === 'hi'
+          ? 'कृपया अपना नाम, 10-अंकीय मोबाइल नंबर, पता, मोहल्ला और आपातकालीन संपर्क भरें।'
+          : 'Please fill in your name, 10-digit mobile number, address, locality, and emergency contact.'
+      );
       return;
     }
 
     if (cleanPhone.length !== 10) {
-      Alert.alert('10-Digit Mobile Required', 'Please enter a valid 10-digit mobile number.');
+      Alert.alert(
+        language === 'mr' ? '१०-अंकी मोबाईल आवश्यक' : language === 'hi' ? '10-अंकीय मोबाइल आवश्यक' : '10-Digit Mobile Required',
+        language === 'mr' ? 'कृपया वैध १०-अंकी मोबाईल नंबर प्रविष्ट करा.' : language === 'hi' ? 'कृपया एक मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।' : 'Please enter a valid 10-digit mobile number.'
+      );
       return;
     }
 
-    if (emergencyContact.trim()) {
-      const cleanEmergency = emergencyContact.replace(/\D/g, '');
-      if (cleanEmergency.length !== 10) {
-        Alert.alert('Invalid Emergency Contact', 'Emergency contact must be a valid 10-digit mobile number.');
-        return;
-      }
+    if (cleanEmergency.length !== 10) {
+      Alert.alert(
+        language === 'mr' ? 'अवैध आपत्कालीन संपर्क' : language === 'hi' ? 'अमान्य आपातकालीन संपर्क' : 'Invalid Emergency Contact',
+        language === 'mr' ? 'आपत्कालीन संपर्क वैध १०-अंकी मोबाईल क्रमांक असणे आवश्यक आहे.' : language === 'hi' ? 'आपातकालीन संपर्क एक मान्य 10-अंकीय मोबाइल नंबर होना चाहिए।' : 'Emergency contact must be a valid 10-digit mobile number.'
+      );
+      return;
     }
 
     if (!consentGiven) {
@@ -157,7 +169,7 @@ export default function RegisterScreen() {
         village: village.trim(),
         serviceArea: village.trim(),
         pincode: pincode.trim() || undefined,
-        emergencyContact: emergencyContact.trim() ? emergencyContact.replace(/\D/g, '').slice(0, 10) : undefined,
+        emergencyContact: cleanEmergency,
         latitude,
         longitude,
         locationAccuracy,
@@ -577,15 +589,13 @@ export default function RegisterScreen() {
             <View style={[styles.inputGroup, { marginTop: 14 }]}>
               <View style={styles.labelRow}>
                 <Text style={styles.inputLabel}>
-                  {language === 'mr' ? 'आपत्कालीन संपर्क (ऐच्छिक)' : language === 'hi' ? 'आपातकालीन संपर्क (वैकल्पिक)' : 'Emergency Contact (Optional)'}
+                  {language === 'mr' ? 'आपत्कालीन संपर्क *' : language === 'hi' ? 'आपातकालीन संपर्क *' : 'Emergency Contact *'}
                 </Text>
-                {emergencyContact.length > 0 && (
-                  <View style={[styles.digitBadge, emergencyContact.length === 10 ? styles.digitBadgeSuccess : null]}>
-                    <Text style={[styles.digitBadgeText, emergencyContact.length === 10 ? styles.digitBadgeTextSuccess : null]}>
-                      {emergencyContact.length === 10 ? '✓ 10/10' : `${emergencyContact.length}/10`}
-                    </Text>
-                  </View>
-                )}
+                <View style={[styles.digitBadge, emergencyContact.length === 10 ? styles.digitBadgeSuccess : null]}>
+                  <Text style={[styles.digitBadgeText, emergencyContact.length === 10 ? styles.digitBadgeTextSuccess : null]}>
+                    {emergencyContact.length === 10 ? '✓ 10/10' : `${emergencyContact.length}/10`}
+                  </Text>
+                </View>
               </View>
               <View style={[styles.inputWrapper, emergencyContact.length === 10 && styles.inputWrapperValid]}>
                 <View style={styles.prefixContainer}>
