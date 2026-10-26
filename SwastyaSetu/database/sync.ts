@@ -22,12 +22,16 @@ export async function isOnline(): Promise<boolean> {
 let syncInProgress: Promise<{
   patients: number;
   visits: number;
+  followUpAppointmentId?: string | null;
+  followUpDueDate?: string | null;
 }> | null = null;
 let syncQueued = false;
 
 async function runSync(): Promise<{
   patients: number;
   visits: number;
+  followUpAppointmentId?: string | null;
+  followUpDueDate?: string | null;
 }> {
   const online = await isOnline();
 
@@ -37,6 +41,8 @@ async function runSync(): Promise<{
 
   let syncedPatients = 0;
   let syncedVisits = 0;
+  let followUpAppointmentId: string | null | undefined;
+  let followUpDueDate: string | null | undefined;
 
   // Sync Patients
   const pendingPatients = await withDb((database) =>
@@ -67,8 +73,14 @@ async function runSync(): Promise<{
 
   for (const visit of pendingVisits) {
     try {
-      const success = await syncVisitToBackend(visit.id);
-      if (success) syncedVisits++;
+      const result = await syncVisitToBackend(visit.id);
+      if (result.success) {
+        syncedVisits++;
+        if (result.followUpAppointmentId) {
+          followUpAppointmentId = result.followUpAppointmentId;
+          followUpDueDate = result.followUpDueDate;
+        }
+      }
     } catch (err) {
       console.warn(`Visit ${visit.id} sync attempt failed:`, err);
     }
@@ -81,6 +93,8 @@ async function runSync(): Promise<{
   return {
     patients: syncedPatients,
     visits: syncedVisits,
+    followUpAppointmentId,
+    followUpDueDate,
   };
 }
 
@@ -90,6 +104,8 @@ async function runSync(): Promise<{
 export async function syncPendingData(): Promise<{
   patients: number;
   visits: number;
+  followUpAppointmentId?: string | null;
+  followUpDueDate?: string | null;
 }> {
   if (syncInProgress) {
     syncQueued = true;

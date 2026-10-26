@@ -1,5 +1,5 @@
 /**
- * SwasthyaSetu - Hybrid Clinical-ML Health Risk Screening Engine (CDSS)
+ * SwasthSetu - Hybrid Clinical-ML Health Risk Screening Engine (CDSS)
  * 
  * Based on Indian Ministry of Health & Family Welfare (MoHFW), ICMR, and WHO
  * Community Health Worker Early Warning Score (CHEWS / MEWS) guidelines.

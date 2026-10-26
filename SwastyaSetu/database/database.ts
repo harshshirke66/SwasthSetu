@@ -103,6 +103,12 @@ export type Visit = {
   verifiedAbhaId?: string | null;
   abhaBypassReason?: string | null;
   photoBase64?: string | null;
+  lengthCm?: string | null;
+  muacCm?: string | null;
+  feedingHistory?: string | null;
+  nutritionNotes?: string | null;
+  referralNeeded?: number | boolean;
+  followUpDueDate?: string | null;
 };
 
 let db: SQLite.SQLiteDatabase | null = null;
@@ -118,7 +124,7 @@ export async function getDatabase() {
   await database.execAsync(`
     CREATE TABLE IF NOT EXISTS patients (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      supabaseId INTEGER,
+      supabaseId TEXT,
       fullName TEXT NOT NULL,
       age TEXT NOT NULL,
       gender TEXT NOT NULL,
@@ -139,15 +145,61 @@ export async function getDatabase() {
 
   // Migrate older installs safely by checking the schema before adding columns.
   // This avoids duplicate-column ALTER TABLE calls, which can crash some Expo SQLite builds.
-  const patientInfo = await database.getAllAsync<{ name: string }>(`PRAGMA table_info(patients)`);
+  const patientInfo = await database.getAllAsync<{ name: string; type: string }>(
+    `PRAGMA table_info(patients)`
+  );
   const patientColumns = new Set(patientInfo.map((column) => column.name));
 
+  // supabaseId must be TEXT — Neon family member ids are cuid strings, not integers
   const patientMigrations = [
-    ["supabaseId", "INTEGER"],
+    ["supabaseId", "TEXT"],
     ["latitude", "REAL"],
     ["longitude", "REAL"],
     ["locationAccuracy", "REAL"],
   ] as const;
+
+  // Older installs created supabaseId as INTEGER — recreate as TEXT if needed
+  try {
+    const sidCol = patientInfo.find((c) => c.name === "supabaseId");
+    const sidType = String(sidCol?.type || "").toUpperCase();
+    if (patientColumns.has("supabaseId") && sidType.includes("INT")) {
+      await database.execAsync(`
+        CREATE TABLE IF NOT EXISTS patients_id_fix (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          supabaseId TEXT,
+          fullName TEXT NOT NULL,
+          age TEXT NOT NULL,
+          gender TEXT NOT NULL,
+          phone TEXT DEFAULT '',
+          address TEXT DEFAULT '',
+          village TEXT NOT NULL,
+          healthId TEXT DEFAULT '',
+          pregnant INTEGER DEFAULT 0,
+          highRisk INTEGER DEFAULT 0,
+          notes TEXT DEFAULT '',
+          createdAt TEXT NOT NULL,
+          synced INTEGER DEFAULT 0,
+          latitude REAL,
+          longitude REAL,
+          locationAccuracy REAL
+        );
+      `);
+      await database.execAsync(`
+        INSERT INTO patients_id_fix (
+          id, supabaseId, fullName, age, gender, phone, address, village, healthId,
+          pregnant, highRisk, notes, createdAt, synced, latitude, longitude, locationAccuracy
+        )
+        SELECT
+          id, CAST(supabaseId AS TEXT), fullName, age, gender, phone, address, village, healthId,
+          pregnant, highRisk, notes, createdAt, synced, latitude, longitude, locationAccuracy
+        FROM patients;
+      `);
+      await database.execAsync(`DROP TABLE patients;`);
+      await database.execAsync(`ALTER TABLE patients_id_fix RENAME TO patients;`);
+    }
+  } catch (migrateErr) {
+    console.warn("supabaseId TEXT migration notice:", migrateErr);
+  }
 
   for (const [name, type] of patientMigrations) {
     if (!patientColumns.has(name)) {
@@ -211,6 +263,12 @@ export async function getDatabase() {
     ["verifiedAbhaId", "TEXT DEFAULT ''"],
     ["abhaBypassReason", "TEXT DEFAULT ''"],
     ["photoBase64", "TEXT DEFAULT ''"],
+    ["lengthCm", "TEXT DEFAULT ''"],
+    ["muacCm", "TEXT DEFAULT ''"],
+    ["feedingHistory", "TEXT DEFAULT ''"],
+    ["nutritionNotes", "TEXT DEFAULT ''"],
+    ["referralNeeded", "INTEGER DEFAULT 0"],
+    ["followUpDueDate", "TEXT DEFAULT ''"],
   ] as const;
 
   for (const [name, definition] of visitMigrations) {
@@ -385,6 +443,12 @@ export async function addVisit(visit: {
   abhaVerified?: boolean;
   verifiedAbhaId?: string | null;
   abhaBypassReason?: string | null;
+  lengthCm?: string;
+  muacCm?: string;
+  feedingHistory?: string;
+  nutritionNotes?: string;
+  referralNeeded?: boolean;
+  followUpDueDate?: string;
 }) {
   const patientId = Number(visit.patientId);
 
@@ -403,7 +467,8 @@ export async function addVisit(visit: {
         checkOutLatitude, checkOutLongitude,
         checkInAccuracy, checkOutAccuracy, distanceFromHousehold,
         proofStatus, incentiveAmount, incentiveStatus,
-        photoUri, photoWatermark, abhaVerified, verifiedAbhaId, abhaBypassReason, photoBase64
+        photoUri, photoWatermark, abhaVerified, verifiedAbhaId, abhaBypassReason, photoBase64,
+        lengthCm, muacCm, feedingHistory, nutritionNotes, referralNeeded, followUpDueDate
       ) VALUES (
         $patientId, $appointmentId, $temperature, $bp, $pulse, $spo2, $weight,
         $pregnant, $vaccinationDue, $malnutritionRisk, $highRisk,
@@ -413,7 +478,8 @@ export async function addVisit(visit: {
         $checkOutLatitude, $checkOutLongitude,
         $checkInAccuracy, $checkOutAccuracy, $distanceFromHousehold,
         $proofStatus, $incentiveAmount, $incentiveStatus,
-        $photoUri, $photoWatermark, $abhaVerified, $verifiedAbhaId, $abhaBypassReason, $photoBase64
+        $photoUri, $photoWatermark, $abhaVerified, $verifiedAbhaId, $abhaBypassReason, $photoBase64,
+        $lengthCm, $muacCm, $feedingHistory, $nutritionNotes, $referralNeeded, $followUpDueDate
       )`,
       {
         $patientId: patientId,
@@ -447,6 +513,12 @@ export async function addVisit(visit: {
         $photoWatermark: String(visit.photoWatermark ?? ""),
         $photoBase64: String(visit.photoBase64 ?? ""),
         $abhaVerified: visit.abhaVerified ? 1 : 0,
+        $lengthCm: String(visit.lengthCm ?? ""),
+        $muacCm: String(visit.muacCm ?? ""),
+        $feedingHistory: String(visit.feedingHistory ?? ""),
+        $nutritionNotes: String(visit.nutritionNotes ?? ""),
+        $referralNeeded: visit.referralNeeded ? 1 : 0,
+        $followUpDueDate: String(visit.followUpDueDate ?? ""),
         $verifiedAbhaId: String(visit.verifiedAbhaId ?? ""),
         $abhaBypassReason: String(visit.abhaBypassReason ?? ""),
       }
@@ -512,19 +584,22 @@ export async function getAssignedAppointments(): Promise<AppointmentRequest[]> {
                   );
                   item.patient.localDbId = insertResult.lastInsertRowId;
                 } else {
+                  const remoteMemberId = String(item.patient.id || item.patientId || '');
+                  // Always refresh remote cuid so visit sync attaches to the correct baby/member
+                  if (remoteMemberId) {
+                    await database.runAsync(
+                      `UPDATE patients SET supabaseId = ? WHERE id = ?`,
+                      [remoteMemberId, existing.id]
+                    );
+                  }
                   // Keep coordinates fresh: update SQLite if remote provides coordinates
                   if (resolvedLat !== null && resolvedLng !== null && (existing.latitude == null || existing.longitude == null)) {
                     await database.runAsync(
-                      `UPDATE patients SET latitude = ?, longitude = ?, supabaseId = COALESCE(NULLIF(supabaseId, ''), ?) WHERE id = ?`,
-                      [resolvedLat, resolvedLng, String(item.patient.id || item.patientId || ''), existing.id]
+                      `UPDATE patients SET latitude = ?, longitude = ? WHERE id = ?`,
+                      [resolvedLat, resolvedLng, existing.id]
                     );
                     existing.latitude = resolvedLat;
                     existing.longitude = resolvedLng;
-                  } else if (!existing.supabaseId && (item.patient.id || item.patientId)) {
-                    await database.runAsync(
-                      `UPDATE patients SET supabaseId = ? WHERE id = ?`,
-                      [String(item.patient.id || item.patientId), existing.id]
-                    );
                   }
                   item.patient.localDbId = existing.id;
                 }
@@ -571,11 +646,20 @@ export async function getAssignedAppointments(): Promise<AppointmentRequest[]> {
         const existing = uniqueCasesMap.get(key);
         if (!existing) {
           uniqueCasesMap.set(key, item);
-        } else {
-          // Keep completed record over non-completed record so completed status shows reliably
-          if (item.status === 'COMPLETED' && existing.status !== 'COMPLETED') {
-            uniqueCasesMap.set(key, item);
-          }
+          continue;
+        }
+        const ACTIVE = new Set(['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED']);
+        const itemActive = ACTIVE.has(item.status);
+        const existingActive = ACTIVE.has(existing.status);
+        // Never hide an active follow-up behind a completed visit
+        if (itemActive && !existingActive) {
+          uniqueCasesMap.set(key, item);
+        } else if (itemActive && existingActive) {
+          const itemDate = item.preferredDate || '9999-99-99';
+          const existingDate = existing.preferredDate || '9999-99-99';
+          if (itemDate < existingDate) uniqueCasesMap.set(key, item);
+        } else if (!itemActive && !existingActive && item.status === 'COMPLETED') {
+          uniqueCasesMap.set(key, item);
         }
       }
 
@@ -770,14 +854,18 @@ export async function syncPatientToBackend(patientId: number): Promise<boolean> 
 
 export const syncPatientToSupabase = syncPatientToBackend;
 
-export async function syncVisitToBackend(visitId: number): Promise<boolean> {
+export async function syncVisitToBackend(visitId: number): Promise<{
+  success: boolean;
+  followUpAppointmentId?: string | null;
+  followUpDueDate?: string | null;
+}> {
   const visit = await withDb((database) =>
     database.getFirstAsync<Visit>(
       `SELECT * FROM visits WHERE id = ?`,
       [visitId]
     )
   );
-  if (!visit) return false;
+  if (!visit) return { success: false };
 
   let patient = await withDb((database) =>
     database.getFirstAsync<Patient>(
@@ -806,6 +894,7 @@ export async function syncVisitToBackend(visitId: number): Promise<boolean> {
   try {
     const res = await submitVisitProofToBackend({
       patientId: patient?.supabaseId ? String(patient.supabaseId) : undefined,
+      patientName: patient?.fullName || undefined,
       workerId: workerId,
       appointmentId: visit.appointmentId || undefined,
       temperature: visit.temperature,
@@ -819,6 +908,13 @@ export async function syncVisitToBackend(visitId: number): Promise<boolean> {
       highRisk: visit.highRisk === 1,
       symptoms: visit.symptoms,
       notes: visit.notes,
+      lengthCm: visit.lengthCm || undefined,
+      muacCm: visit.muacCm || undefined,
+      feedingHistory: visit.feedingHistory || undefined,
+      nutritionNotes: visit.nutritionNotes || undefined,
+      referralNeeded: visit.referralNeeded === 1,
+      followUpDueDate: visit.followUpDueDate || undefined,
+      feedingType: visit.feedingHistory || undefined,
       checkInTime: visit.checkInTime,
       checkOutTime: visit.checkOutTime,
       checkInLatitude: visit.checkInLatitude,
@@ -839,13 +935,17 @@ export async function syncVisitToBackend(visitId: number): Promise<boolean> {
       await withDb((database) =>
         database.runAsync(`UPDATE visits SET synced = 1 WHERE id = ?`, [visitId])
       );
-      return true;
+      return {
+        success: true,
+        followUpAppointmentId: res.followUpAppointmentId ?? null,
+        followUpDueDate: res.followUpDueDate ?? visit.followUpDueDate ?? null,
+      };
     }
   } catch (err) {
     console.error("Visit sync to backend error:", err);
   }
 
-  return false;
+  return { success: false };
 }
 
 export const syncVisitToSupabase = syncVisitToBackend;
