@@ -124,7 +124,7 @@ export default function SurveillanceMapClient({
         L.tileLayer(
           'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
           {
-            attribution: '&copy; <a href="https://www.esri.com/">Esri</a> &bull; SwasthyaSetu GIS',
+            attribution: '&copy; <a href="https://www.esri.com/">Esri</a> &bull; SwasthSetu GIS',
             maxZoom: 16,
           }
         ).addTo(map);
@@ -1039,7 +1039,7 @@ export default function SurveillanceMapClient({
                   GOVERNMENT OF MAHARASHTRA &bull; PUBLIC HEALTH DEPARTMENT
                 </div>
                 <div style={{ fontSize: '17px', fontWeight: 900, color: '#FFFFFF', margin: '4px 0' }}>
-                  NATIONAL HEALTH MISSION (NHM) &bull; SWASTHYASETU
+                  NATIONAL HEALTH MISSION (NHM) &bull; SWASTHSETU
                 </div>
                 <div style={{ fontSize: '13px', fontWeight: 700, color: '#2DD4BF' }}>
                   EMERGENCY CLINICAL TRIAGE & REFERRAL SLIP
@@ -1131,7 +1131,7 @@ export default function SurveillanceMapClient({
 
               {/* Footer Note */}
               <div style={{ textAlign: 'center', fontSize: '10.5px', color: '#64748B' }}>
-                Issued by SwasthyaSetu GIS Surveillance Command Center &bull; Valid for 72 Hours from Issue &bull; Ayushman Bharat Digital Mission (ABDM)
+                Issued by SwasthSetu GIS Surveillance Command Center &bull; Valid for 72 Hours from Issue &bull; Ayushman Bharat Digital Mission (ABDM)
               </div>
             </div>
           </div>

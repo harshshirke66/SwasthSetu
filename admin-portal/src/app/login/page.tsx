@@ -62,10 +62,10 @@ function LoginForm() {
       <div className="auth-card-topbar">
         <div className="auth-brand-cluster">
           <div className="auth-brand-icon" style={{ background: '#FFFFFF', padding: '4px', overflow: 'hidden' }}>
-            <img src="/logo.png" alt="SwasthyaSetu Official Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            <img src="/logo.png" alt="SwasthSetu Official Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
           </div>
           <div>
-            <h1 className="auth-brand-title">SwasthyaSetu</h1>
+            <h1 className="auth-brand-title">SwasthSetu</h1>
             <span className="auth-brand-caption">District Health Command Center</span>
           </div>
         </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldCheck,
   AlertTriangle,
@@ -11,15 +11,111 @@ import {
   X,
   ExternalLink,
   Search,
-  Filter,
   Check,
   Ban,
   Activity,
-  UserCheck,
   Sparkles,
+  UserRound,
+  IndianRupee,
+  Stethoscope,
+  Navigation,
+  Loader2,
+  ImageIcon,
 } from 'lucide-react';
 import { VisitProofData } from '@/lib/data-service';
 import { getDisplayPhotoUrl } from '@/lib/media-utils';
+
+function isWithinGeofence(meters: number) {
+  return meters <= 100;
+}
+
+function formatDistance(meters: number) {
+  if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+  return `${Math.round(meters)} m`;
+}
+
+function ProofBadge({ status }: { status: VisitProofData['proofStatus'] }) {
+  if (status === 'verified') {
+    return (
+      <span style={chipStyle('#ECFDF5', '#A7F3D0', '#047857')}>
+        <CheckCircle2 size={12} /> Verified
+      </span>
+    );
+  }
+  if (status === 'suspicious') {
+    return (
+      <span style={chipStyle('#FEF2F2', '#FECACA', '#B91C1C')}>
+        <AlertTriangle size={12} /> Suspicious
+      </span>
+    );
+  }
+  return (
+    <span style={chipStyle('#FFFBEB', '#FDE68A', '#B45309')}>
+      <Clock size={12} /> Pending audit
+    </span>
+  );
+}
+
+function IncentiveBadge({ status }: { status: VisitProofData['incentiveStatus'] }) {
+  if (status === 'approved' || status === 'paid') {
+    return (
+      <span style={chipStyle('#ECFDF5', '#A7F3D0', '#047857')}>
+        {status === 'paid' ? 'Paid' : 'Approved'}
+      </span>
+    );
+  }
+  if (status === 'eligible') {
+    return <span style={chipStyle('#EFF6FF', '#BFDBFE', '#1D4ED8')}>Eligible</span>;
+  }
+  return <span style={chipStyle('#FFFBEB', '#FDE68A', '#B45309')}>Pending</span>;
+}
+
+function chipStyle(bg: string, border: string, color: string): React.CSSProperties {
+  return {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 5,
+    padding: '4px 10px',
+    borderRadius: 999,
+    background: bg,
+    border: `1px solid ${border}`,
+    color,
+    fontSize: 11,
+    fontWeight: 800,
+    letterSpacing: 0.2,
+    textTransform: 'uppercase' as const,
+    whiteSpace: 'nowrap' as const,
+  };
+}
+
+function VitalPill({ label, value, tone = 'slate' }: { label: string; value: string; tone?: string }) {
+  const tones: Record<string, { bg: string; color: string }> = {
+    slate: { bg: '#F1F5F9', color: '#334155' },
+    teal: { bg: '#F0FDFA', color: '#0F766E' },
+    amber: { bg: '#FFFBEB', color: '#B45309' },
+    rose: { bg: '#FFF1F2', color: '#BE123C' },
+    blue: { bg: '#EFF6FF', color: '#1D4ED8' },
+  };
+  const t = tones[tone] || tones.slate;
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'baseline',
+        gap: 4,
+        padding: '5px 9px',
+        borderRadius: 8,
+        background: t.bg,
+        color: t.color,
+        fontSize: 12,
+        fontWeight: 700,
+      }}
+    >
+      <span style={{ opacity: 0.7, fontSize: 10, fontWeight: 800 }}>{label}</span>
+      {value}
+    </span>
+  );
+}
 
 export default function VisitsClient({ initialVisits }: { initialVisits: VisitProofData[] }) {
   const [visits, setVisits] = useState<VisitProofData[]>(initialVisits);
@@ -27,22 +123,49 @@ export default function VisitsClient({ initialVisits }: { initialVisits: VisitPr
   const [filter, setFilter] = useState<'ALL' | 'VERIFIED' | 'SUSPICIOUS' | 'PENDING'>('ALL');
   const [selectedProofVisit, setSelectedProofVisit] = useState<VisitProofData | null>(null);
   const [isUpdating, setIsUpdating] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const counts = useMemo(
+    () => ({
+      all: visits.length,
+      verified: visits.filter((v) => v.proofStatus === 'verified').length,
+      suspicious: visits.filter((v) => v.proofStatus === 'suspicious').length,
+      pending: visits.filter((v) => v.proofStatus === 'pending').length,
+    }),
+    [visits]
+  );
 
   const filteredVisits = visits.filter((v) => {
+    const q = search.toLowerCase().trim();
     const matchesSearch =
-      v.patientName.toLowerCase().includes(search.toLowerCase()) ||
-      v.workerName.toLowerCase().includes(search.toLowerCase()) ||
-      v.workerId.toLowerCase().includes(search.toLowerCase()) ||
-      (v.verifiedAbhaId && v.verifiedAbhaId.toLowerCase().includes(search.toLowerCase())) ||
-      v.serviceArea.toLowerCase().includes(search.toLowerCase());
+      !q ||
+      v.patientName.toLowerCase().includes(q) ||
+      v.workerName.toLowerCase().includes(q) ||
+      v.workerId.toLowerCase().includes(q) ||
+      (v.verifiedAbhaId && v.verifiedAbhaId.toLowerCase().includes(q)) ||
+      v.serviceArea.toLowerCase().includes(q);
 
     if (!matchesSearch) return false;
-
     if (filter === 'VERIFIED') return v.proofStatus === 'verified';
     if (filter === 'SUSPICIOUS') return v.proofStatus === 'suspicious';
     if (filter === 'PENDING') return v.proofStatus === 'pending';
     return true;
   });
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!selectedProofVisit) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedProofVisit(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedProofVisit]);
 
   const handleUpdateStatus = async (
     visitId: string,
@@ -80,6 +203,11 @@ export default function VisitsClient({ initialVisits }: { initialVisits: VisitPr
               : null
           );
         }
+        setNotice(
+          proofStatus === 'suspicious'
+            ? 'Visit flagged as suspicious.'
+            : 'Visit approved — incentive marked for disbursement.'
+        );
       } else {
         alert(data.error || 'Failed to update visit status.');
       }
@@ -92,805 +220,1214 @@ export default function VisitsClient({ initialVisits }: { initialVisits: VisitPr
 
   return (
     <>
-      {/* Top Filter and Search Bar */}
+      {notice && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '12px 16px',
+            borderRadius: 12,
+            background: '#ECFDF5',
+            border: '1px solid #A7F3D0',
+            color: '#047857',
+            fontSize: 13.5,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <CheckCircle2 size={16} />
+          {notice}
+        </div>
+      )}
+
+      {/* Toolbar */}
       <div
         style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '16px',
+          gap: 16,
           flexWrap: 'wrap',
-          marginBottom: '20px',
+          marginBottom: 20,
+          padding: 14,
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: 16,
+          boxShadow: '0 2px 10px rgba(15,23,42,0.04)',
         }}
       >
-        <div style={{ position: 'relative', flex: '1', minWidth: '260px', maxWidth: '420px' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 240, maxWidth: 420 }}>
           <Search
             size={16}
             style={{
               position: 'absolute',
-              left: '12px',
+              left: 14,
               top: '50%',
               transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
+              color: '#94A3B8',
             }}
           />
           <input
             type="text"
-            className="input-field"
-            placeholder="Search patient, worker, ward, or ABHA ID..."
+            placeholder="Search patient, worker, ward, or ABHA ID…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ paddingLeft: '38px', height: '40px', fontSize: '13px' }}
+            style={{
+              width: '100%',
+              height: 42,
+              paddingLeft: 40,
+              paddingRight: 14,
+              borderRadius: 12,
+              border: '1px solid #E2E8F0',
+              background: '#F8FAFC',
+              fontSize: 13.5,
+              outline: 'none',
+              color: '#0F172A',
+            }}
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {(['ALL', 'VERIFIED', 'SUSPICIOUS', 'PENDING'] as const).map((mode) => (
-            <button
-              key={mode}
-              onClick={() => setFilter(mode)}
-              className="btn"
-              style={{
-                fontSize: '12px',
-                padding: '6px 14px',
-                fontWeight: 700,
-                background: filter === mode ? 'var(--primary)' : 'rgba(255, 255, 255, 0.05)',
-                color: filter === mode ? '#FFFFFF' : 'var(--text-muted)',
-                border: filter === mode ? '1px solid var(--primary)' : '1px solid rgba(255, 255, 255, 0.1)',
-              }}
-            >
-              {mode === 'ALL' && `All Records (${visits.length})`}
-              {mode === 'VERIFIED' && `GPS Verified (${visits.filter((v) => v.proofStatus === 'verified').length})`}
-              {mode === 'SUSPICIOUS' && `Suspicious (${visits.filter((v) => v.proofStatus === 'suspicious').length})`}
-              {mode === 'PENDING' && `Pending (${visits.filter((v) => v.proofStatus === 'pending').length})`}
-            </button>
-          ))}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {(
+            [
+              { key: 'ALL' as const, label: 'All', count: counts.all },
+              { key: 'VERIFIED' as const, label: 'GPS Verified', count: counts.verified },
+              { key: 'SUSPICIOUS' as const, label: 'Suspicious', count: counts.suspicious },
+              { key: 'PENDING' as const, label: 'Pending', count: counts.pending },
+            ]
+          ).map((tab) => {
+            const on = filter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilter(tab.key)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '8px 14px',
+                  borderRadius: 999,
+                  border: on ? '1px solid #0F766E' : '1px solid #E2E8F0',
+                  background: on ? '#0F766E' : '#FFFFFF',
+                  color: on ? '#FFFFFF' : '#475569',
+                  fontWeight: 700,
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                  boxShadow: on ? '0 4px 12px rgba(15,118,110,0.25)' : 'none',
+                }}
+              >
+                {tab.label}
+                <span
+                  style={{
+                    minWidth: 20,
+                    height: 20,
+                    padding: '0 6px',
+                    borderRadius: 999,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background: on ? 'rgba(255,255,255,0.2)' : '#F1F5F9',
+                    color: on ? '#FFFFFF' : '#64748B',
+                  }}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="table-container">
-        <table className="custom-table">
-          <thead>
-            <tr>
-              <th>Patient & ABDM ID</th>
-              <th>Healthcare Worker</th>
-              <th>Visit Photo Proof</th>
-              <th>Care & Vitals</th>
-              <th>Geofence Check</th>
-              <th>Proof Status</th>
-              <th>Incentive & Audit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredVisits.length === 0 ? (
-              <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
-                  <ShieldCheck size={32} color="#94A3B8" style={{ margin: '0 auto 10px auto', display: 'block' }} />
-                  <div style={{ fontWeight: '700', color: 'var(--text-heading)', fontSize: '14px' }}>
-                    No Matching Field Visit Proofs
-                  </div>
-                  <div style={{ fontSize: '12px', marginTop: '4px' }}>
-                    Visits completed by health workers with live camera proof will appear here.
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              filteredVisits.map((visit) => {
-                const isVerified = visit.proofStatus === 'verified';
-                const hasPhoto = Boolean(visit.photoUrl || visit.photoWatermark);
+      {/* Visit cards */}
+      {filteredVisits.length === 0 ? (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '64px 24px',
+            background: '#FFFFFF',
+            border: '1px dashed #CBD5E1',
+            borderRadius: 18,
+          }}
+        >
+          <ShieldCheck size={36} color="#94A3B8" style={{ margin: '0 auto 12px', display: 'block' }} />
+          <div style={{ fontWeight: 800, color: '#0F172A', fontSize: 16 }}>No matching field visits</div>
+          <div style={{ fontSize: 13, color: '#64748B', marginTop: 6 }}>
+            Completed visits with live camera proof will appear in this audit queue.
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {filteredVisits.map((visit) => {
+            const within = isWithinGeofence(visit.distanceMeters);
+            const hasPhoto = Boolean(visit.photoUrl || visit.photoWatermark);
+            const busy = isUpdating === visit.id;
+            const critical =
+              visit.clinicalTriage?.includes('CRITICAL') || visit.clinicalTriage?.includes('HIGH');
 
-                return (
-                  <tr key={visit.id}>
-                    {/* Patient & ABDM ID */}
-                    <td>
-                      <div style={{ fontWeight: '800', color: 'var(--text-heading)', fontSize: '14px' }}>
-                        {visit.patientName}
-                      </div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        {visit.serviceArea} · {visit.date} {visit.time}
-                      </div>
+            return (
+              <article
+                key={visit.id}
+                style={{
+                  background: '#FFFFFF',
+                  borderRadius: 18,
+                  border: '1px solid #E2E8F0',
+                  boxShadow: '0 4px 18px -8px rgba(15,23,42,0.1)',
+                  overflow: 'hidden',
+                  opacity: busy ? 0.75 : 1,
+                }}
+              >
+                <div
+                  style={{
+                    height: 3,
+                    background: critical
+                      ? 'linear-gradient(90deg, #EF4444, #F97316)'
+                      : 'linear-gradient(90deg, #0D9488, #14B8A6)',
+                  }}
+                />
 
-                      {/* ABHA Badge */}
-                      <div style={{ marginTop: '6px' }}>
-                        {visit.verifiedAbhaId ? (
-                          <span
-                            className="badge badge-success"
-                            style={{
-                              fontSize: '10.5px',
-                              gap: '4px',
-                              fontFamily: 'var(--font-mono)',
-                              letterSpacing: '0.3px',
-                              padding: '2px 8px',
-                            }}
-                          >
-                            <ShieldCheck size={12} /> ABDM: {visit.verifiedAbhaId}
-                          </span>
-                        ) : visit.abhaBypassReason ? (
-                          <span
-                            className="badge badge-warning"
-                            style={{ fontSize: '10.5px', gap: '4px', padding: '2px 8px' }}
-                          >
-                            <AlertTriangle size={12} /> Bypass: {visit.abhaBypassReason}
-                          </span>
-                        ) : (
-                          <span
-                            className="badge"
-                            style={{
-                              fontSize: '10.5px',
-                              background: 'rgba(255, 255, 255, 0.05)',
-                              color: 'var(--text-muted)',
-                            }}
-                          >
-                            Unlinked Card
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Healthcare Worker */}
-                    <td>
-                      <div style={{ fontWeight: '700' }}>{visit.workerName}</div>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: 'var(--primary)' }}>
-                        {visit.workerId}
-                      </div>
-                    </td>
-
-                    {/* Physical Visit Photo Proof */}
-                    <td>
-                      {hasPhoto ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          {visit.photoUrl ? (
-                            <div
-                              style={{
-                                width: '42px',
-                                height: '42px',
-                                borderRadius: '8px',
-                                overflow: 'hidden',
-                                border: '1px solid rgba(255, 255, 255, 0.15)',
-                                cursor: 'pointer',
-                                background: '#0F172A',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                position: 'relative',
-                              }}
-                              onClick={() => setSelectedProofVisit(visit)}
-                              title="Click to view visit proof photo"
-                            >
-                              <img
-                                src={getDisplayPhotoUrl(visit.photoUrl)}
-                                alt="Visit Proof"
-                                style={{
-                                  width: '100%',
-                                  height: '100%',
-                                  objectFit: 'cover',
-                                  display: 'block',
-                                }}
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                  const fallback = e.currentTarget.parentElement?.querySelector('.proof-fallback');
-                                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
-                                }}
-                              />
-                              <div
-                                className="proof-fallback"
-                                style={{
-                                  display: 'none',
-                                  width: '100%',
-                                  height: '100%',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  color: 'var(--primary)',
-                                }}
-                              >
-                                <Camera size={18} />
-                              </div>
-                            </div>
-                          ) : (
-                            <div
-                              style={{
-                                width: '42px',
-                                height: '42px',
-                                borderRadius: '8px',
-                                background: 'rgba(13, 148, 136, 0.15)',
-                                border: '1px solid rgba(13, 148, 136, 0.3)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: 'var(--primary)',
-                                cursor: 'pointer',
-                              }}
-                              onClick={() => setSelectedProofVisit(visit)}
-                            >
-                              <Camera size={20} />
-                            </div>
-                          )}
-
-                          <button
-                            className="btn btn-primary"
-                            onClick={() => setSelectedProofVisit(visit)}
-                            style={{
-                              padding: '5px 10px',
-                              fontSize: '11.5px',
-                              gap: '4px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              fontWeight: '700',
-                            }}
-                          >
-                            <ShieldCheck size={13} /> View Complete Audit
-                          </button>
-                        </div>
-                      ) : (
-                        <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>No live photo</span>
-                      )}
-                    </td>
-
-                    {/* Care Provided & Vitals */}
-                    <td>
-                      <div style={{ fontSize: '12.5px', fontWeight: '600', marginBottom: '3px' }}>
-                        {visit.serviceType}
-                      </div>
-                      <div style={{ fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '2px', color: 'var(--text-muted)' }}>
-                        {visit.vitals.bp && (
-                          <span>
-                            BP: <strong style={{ color: 'var(--text-heading)' }}>{visit.vitals.bp}</strong>
-                          </span>
-                        )}
-                        {visit.vitals.spo2 && (
-                          <span>
-                            SpO2: <strong style={{ color: 'var(--text-heading)' }}>{visit.vitals.spo2}</strong>
-                          </span>
-                        )}
-                        {visit.vitals.temperature && (
-                          <span>
-                            Temp: <strong style={{ color: 'var(--text-heading)' }}>{visit.vitals.temperature}</strong>
-                          </span>
-                        )}
-                        {visit.vitals.weight && (
-                          <span>
-                            Weight: <strong style={{ color: 'var(--text-heading)' }}>{visit.vitals.weight}</strong>
-                          </span>
-                        )}
-                      </div>
-
-                      {/* AI Diagnostic Suggestion & Triage for Medical Officer */}
-                      {visit.diagnosticSuggestion && (
+                <div
+                  className="visit-card-grid"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1.15fr 0.85fr 1.2fr 0.9fr',
+                    gap: 0,
+                  }}
+                >
+                  {/* Patient + worker */}
+                  <div style={{ padding: '18px 20px', borderRight: '1px solid #F1F5F9' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start' }}>
+                      <div style={{ minWidth: 0 }}>
                         <div
                           style={{
-                            marginTop: '6px',
-                            display: 'inline-flex',
+                            fontSize: 11,
+                            fontWeight: 800,
+                            color: '#94A3B8',
+                            textTransform: 'uppercase',
+                            letterSpacing: 0.4,
+                            marginBottom: 4,
+                          }}
+                        >
+                          Patient
+                        </div>
+                        <h3
+                          style={{
+                            fontSize: 17,
+                            fontWeight: 800,
+                            color: '#0F172A',
+                            letterSpacing: -0.2,
+                            lineHeight: 1.25,
+                            margin: 0,
+                          }}
+                        >
+                          {visit.patientName}
+                        </h3>
+                        <div
+                          style={{
+                            fontSize: 12.5,
+                            color: '#64748B',
+                            marginTop: 4,
+                            display: 'flex',
                             alignItems: 'center',
-                            gap: '4px',
-                            padding: '3px 8px',
-                            borderRadius: '6px',
-                            fontSize: '11px',
-                            fontWeight: '700',
-                            backgroundColor: 'rgba(168, 85, 247, 0.15)',
-                            border: '1px solid rgba(168, 85, 247, 0.35)',
-                            color: '#C084FC',
-                          }}
-                          title="ML Disease Prediction from ASHA Field Symptoms"
-                        >
-                          <Sparkles size={11} color="#C084FC" />
-                          <span>{visit.diagnosticSuggestion}</span>
-                        </div>
-                      )}
-
-                      {visit.clinicalTriage && (
-                        <div
-                          style={{
-                            marginTop: '3px',
-                            fontSize: '10.5px',
-                            color: visit.clinicalTriage.includes('HIGH') || visit.clinicalTriage.includes('CRITICAL') ? '#F87171' : '#FBBF24',
-                            fontWeight: '600',
+                            gap: 5,
                           }}
                         >
-                          {visit.clinicalTriage}
+                          <MapPin size={12} />
+                          {visit.serviceArea} · {visit.date} {visit.time}
                         </div>
-                      )}
-                    </td>
+                      </div>
+                      <ProofBadge status={visit.proofStatus} />
+                    </div>
 
-                    {/* Geofence Distance */}
-                    <td>
+                    <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {visit.verifiedAbhaId ? (
+                        <span style={chipStyle('#ECFDF5', '#A7F3D0', '#047857')}>
+                          <ShieldCheck size={11} /> ABDM {visit.verifiedAbhaId}
+                        </span>
+                      ) : visit.abhaBypassReason ? (
+                        <span style={chipStyle('#FFFBEB', '#FDE68A', '#B45309')}>
+                          <AlertTriangle size={11} /> Bypass: {visit.abhaBypassReason}
+                        </span>
+                      ) : (
+                        <span style={chipStyle('#F8FAFC', '#E2E8F0', '#64748B')}>No ABHA linked</span>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: 14,
+                        padding: '10px 12px',
+                        borderRadius: 12,
+                        background: '#F8FAFC',
+                        border: '1px solid #F1F5F9',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
                       <div
                         style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '14px',
-                          fontWeight: '800',
-                          color: isVerified ? '#059669' : '#DC2626',
+                          width: 34,
+                          height: 34,
+                          borderRadius: 10,
+                          background: '#CCFBF1',
+                          color: '#0F766E',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
                         }}
                       >
-                        {visit.distanceMeters}m
+                        <UserRound size={16} />
                       </div>
-                      <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
-                        {isVerified ? 'Within 100m geofence' : 'Exceeds threshold'}
-                      </div>
-                    </td>
-
-                    {/* Proof Status */}
-                    <td>
-                      {isVerified ? (
-                        <span className="badge badge-success">
-                          <CheckCircle2 size={12} /> Verified
-                        </span>
-                      ) : visit.proofStatus === 'suspicious' ? (
-                        <span className="badge badge-danger">
-                          <AlertTriangle size={12} /> Suspicious
-                        </span>
-                      ) : (
-                        <span className="badge badge-warning">
-                          <Clock size={12} /> Pending Audit
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Incentive & Audit Actions */}
-                    <td>
-                      <div style={{ fontWeight: '800', fontSize: '15px', color: 'var(--text-heading)' }}>
-                        ₹{visit.incentiveAmount.toFixed(0)}
-                      </div>
-                      {visit.incentiveBreakdown && visit.incentiveBreakdown.length > 0 && (
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A' }}>{visit.workerName}</div>
                         <div
                           style={{
-                            fontSize: '10px',
-                            color: '#0F766E',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: 11.5,
                             fontWeight: 700,
-                            marginTop: '3px',
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: '3px',
+                            color: '#0F766E',
                           }}
                         >
-                          {visit.incentiveBreakdown.map((b, i) => (
+                          {visit.workerId}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Proof + audit CTA — compact stacked panel */}
+                  <div style={{ padding: '16px 16px', borderRight: '1px solid #F1F5F9' }}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#94A3B8',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        marginBottom: 10,
+                      }}
+                    >
+                      Visit proof
+                    </div>
+
+                    <div
+                      style={{
+                        borderRadius: 14,
+                        border: '1px solid #E2E8F0',
+                        background: '#F8FAFC',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {/* Clickable photo strip */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProofVisit(visit)}
+                        style={{
+                          width: '100%',
+                          height: 110,
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          position: 'relative',
+                          background: '#0F172A',
+                          display: 'block',
+                        }}
+                        title="Open complete audit"
+                      >
+                        {visit.photoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={getDisplayPhotoUrl(visit.photoUrl)}
+                            alt="Visit proof"
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              display: 'block',
+                            }}
+                          />
+                        ) : (
+                          <div
+                            style={{
+                              width: '100%',
+                              height: '100%',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              color: '#5EEAD4',
+                            }}
+                          >
+                            <Camera size={26} />
+                            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>
+                              No photo
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Soft overlay label */}
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 8,
+                            bottom: 8,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            padding: '5px 9px',
+                            borderRadius: 8,
+                            background: 'rgba(15, 23, 42, 0.72)',
+                            color: '#FFFFFF',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            backdropFilter: 'blur(4px)',
+                          }}
+                        >
+                          <Camera size={11} />
+                          {hasPhoto ? 'Live capture' : 'No capture'}
+                        </div>
+                      </button>
+
+                      {/* Actions + geofence */}
+                      <div style={{ padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedProofVisit(visit)}
+                          style={{
+                            width: '100%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            height: 36,
+                            padding: '0 12px',
+                            borderRadius: 9,
+                            border: '1px solid #0F766E',
+                            background: '#0F766E',
+                            color: '#FFFFFF',
+                            fontWeight: 700,
+                            fontSize: 12.5,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <ShieldCheck size={14} />
+                          Open audit
+                        </button>
+
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '7px 9px',
+                            borderRadius: 9,
+                            background: within ? '#ECFDF5' : '#FEF2F2',
+                            border: `1px solid ${within ? '#A7F3D0' : '#FECACA'}`,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                            <Navigation size={13} color={within ? '#059669' : '#DC2626'} />
                             <span
-                              key={i}
                               style={{
-                                background: '#F0FDFA',
-                                border: '1px solid #CCFBF1',
-                                borderRadius: '4px',
-                                padding: '1px 5px',
+                                fontSize: 11.5,
+                                fontWeight: 700,
+                                color: within ? '#047857' : '#B91C1C',
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {b.label}: +₹{b.amount}
+                              {formatDistance(visit.distanceMeters)}
                             </span>
-                          ))}
-                        </div>
-                      )}
-                      <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span
-                          className={`badge ${
-                            visit.incentiveStatus === 'approved'
-                              ? 'badge-success'
-                              : visit.incentiveStatus === 'eligible'
-                              ? 'badge-info'
-                              : 'badge-warning'
-                          }`}
-                          style={{ fontSize: '10px' }}
-                        >
-                          {visit.incentiveStatus}
-                        </span>
-
-                        {visit.incentiveStatus !== 'approved' && (
-                          <button
-                            className="btn btn-primary"
-                            disabled={isUpdating === visit.id}
-                            onClick={() => handleUpdateStatus(visit.id, 'approved', 'verified')}
+                          </div>
+                          <span
                             style={{
-                              padding: '3px 8px',
-                              fontSize: '10.5px',
-                              gap: '3px',
-                              height: '24px',
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              color: '#64748B',
+                              whiteSpace: 'nowrap',
                             }}
                           >
-                            <Check size={11} /> Approve
-                          </button>
+                            {within ? 'OK · ≤100m' : 'Over 100m'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Care & vitals */}
+                  <div style={{ padding: '18px 18px', borderRight: '1px solid #F1F5F9' }}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#94A3B8',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        marginBottom: 8,
+                      }}
+                    >
+                      Care & vitals
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: 800,
+                        color: '#0F172A',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <Stethoscope size={14} color="#0F766E" />
+                      {visit.serviceType}
+                    </div>
+
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {visit.vitals.bp && <VitalPill label="BP" value={visit.vitals.bp} tone="blue" />}
+                      {visit.vitals.spo2 && <VitalPill label="SpO2" value={visit.vitals.spo2} tone="teal" />}
+                      {visit.vitals.temperature && (
+                        <VitalPill label="Temp" value={visit.vitals.temperature} tone="amber" />
+                      )}
+                      {visit.vitals.weight && <VitalPill label="Wt" value={visit.vitals.weight} />}
+                      {visit.vitals.pulse && <VitalPill label="Pulse" value={`${visit.vitals.pulse}`} tone="rose" />}
+                    </div>
+
+                    {visit.diagnosticSuggestion && (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '5px 9px',
+                          borderRadius: 8,
+                          background: '#F5F3FF',
+                          border: '1px solid #DDD6FE',
+                          color: '#6D28D9',
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                        }}
+                      >
+                        <Sparkles size={12} />
+                        {visit.diagnosticSuggestion}
+                      </div>
+                    )}
+
+                    {visit.clinicalTriage && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: critical ? '#DC2626' : '#D97706',
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        {visit.clinicalTriage}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Incentive + approve */}
+                  <div style={{ padding: '18px 18px', background: '#FAFFFE' }}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#94A3B8',
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.4,
+                        marginBottom: 8,
+                      }}
+                    >
+                      Incentive & audit
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                      <IndianRupee size={18} color="#0F766E" />
+                      <span style={{ fontSize: 26, fontWeight: 800, color: '#0F172A', letterSpacing: -0.5 }}>
+                        {visit.incentiveAmount.toFixed(0)}
+                      </span>
+                      <IncentiveBadge status={visit.incentiveStatus} />
+                    </div>
+
+                    {visit.incentiveBreakdown && visit.incentiveBreakdown.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
+                        {visit.incentiveBreakdown.slice(0, 3).map((b, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              fontSize: 11.5,
+                              color: '#475569',
+                              fontWeight: 600,
+                            }}
+                          >
+                            <span>{b.label}</span>
+                            <span style={{ color: '#0F766E', fontWeight: 800 }}>+₹{b.amount}</span>
+                          </div>
+                        ))}
+                        {visit.incentiveBreakdown.length > 3 && (
+                          <div style={{ fontSize: 11, color: '#94A3B8' }}>
+                            +{visit.incentiveBreakdown.length - 3} more in audit
+                          </div>
                         )}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                    )}
 
-      {/* Proof Audit Lightbox Modal */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
+                      {visit.incentiveStatus !== 'approved' && visit.incentiveStatus !== 'paid' ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleUpdateStatus(visit.id, 'approved', 'verified')}
+                          style={{
+                            width: '100%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 7,
+                            padding: '11px 12px',
+                            borderRadius: 11,
+                            border: 'none',
+                            background: '#059669',
+                            color: '#FFFFFF',
+                            fontWeight: 800,
+                            fontSize: 13,
+                            cursor: busy ? 'wait' : 'pointer',
+                            boxShadow: '0 6px 14px rgba(5,150,105,0.28)',
+                          }}
+                        >
+                          {busy ? <Loader2 size={15} className="spin" /> : <Check size={15} />}
+                          Approve incentive
+                        </button>
+                      ) : (
+                        <div
+                          style={{
+                            width: '100%',
+                            padding: '10px 12px',
+                            borderRadius: 11,
+                            background: '#ECFDF5',
+                            border: '1px solid #A7F3D0',
+                            color: '#047857',
+                            fontWeight: 800,
+                            fontSize: 12.5,
+                            textAlign: 'center',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          <CheckCircle2 size={14} />
+                          Incentive approved
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProofVisit(visit)}
+                        style={{
+                          width: '100%',
+                          padding: '8px',
+                          borderRadius: 10,
+                          border: '1px solid #E2E8F0',
+                          background: '#FFFFFF',
+                          color: '#475569',
+                          fontWeight: 700,
+                          fontSize: 12,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Open full audit
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Complete Audit Modal */}
       {selectedProofVisit && (
         <div
+          role="dialog"
+          aria-modal="true"
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
-            backdropFilter: 'blur(8px)',
+            background: 'rgba(15, 23, 42, 0.55)',
+            backdropFilter: 'blur(6px)',
             zIndex: 1000,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '20px',
+            padding: 16,
           }}
           onClick={() => setSelectedProofVisit(null)}
         >
           <div
-            className="card"
-            style={{
-              maxWidth: '640px',
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              padding: '24px',
-              position: 'relative',
-              background: '#0F172A',
-            }}
             onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 980,
+              maxHeight: '92vh',
+              background: '#FFFFFF',
+              borderRadius: 22,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 28px 64px rgba(0,0,0,0.28)',
+            }}
           >
-            {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ShieldCheck size={20} color="#0D9488" />
-                  <h3 style={{ fontSize: '17px', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>
-                    Physical Field Visit Audit
-                  </h3>
-                </div>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-                  Citizen: <strong>{selectedProofVisit.patientName}</strong> · Worker:{' '}
-                  <strong>{selectedProofVisit.workerName}</strong> ({selectedProofVisit.workerId})
-                </p>
-              </div>
-
-              <button
-                className="btn btn-secondary"
-                onClick={() => setSelectedProofVisit(null)}
-                style={{ padding: '6px', borderRadius: '50%' }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Photo Viewport */}
+            {/* Modal header */}
             <div
               style={{
-                borderRadius: '12px',
-                overflow: 'hidden',
-                background: '#020617',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                marginBottom: '16px',
-                position: 'relative',
+                padding: '16px 20px',
+                borderBottom: '1px solid #E2E8F0',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                background: 'linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 100%)',
               }}
             >
-              {selectedProofVisit.photoUrl ? (
-                <div style={{ position: 'relative', minHeight: '220px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#020617' }}>
-                  <img
-                    src={getDisplayPhotoUrl(selectedProofVisit.photoUrl)}
-                    alt="Field Visit Proof"
-                    style={{ width: '100%', maxHeight: '420px', objectFit: 'contain', display: 'block' }}
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display = 'none';
-                      const fallback = e.currentTarget.parentElement?.querySelector('.modal-fallback');
-                      if (fallback) (fallback as HTMLElement).style.display = 'block';
-                    }}
-                  />
-                  <div
-                    className="modal-fallback"
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <div
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 12,
+                    background: '#0F766E',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ShieldCheck size={20} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <h3
                     style={{
-                      display: 'none',
-                      padding: '40px 20px',
-                      textAlign: 'center',
-                      color: 'var(--text-muted)',
+                      margin: 0,
+                      fontSize: 17,
+                      fontWeight: 800,
+                      color: '#0F172A',
+                      letterSpacing: -0.2,
                     }}
                   >
-                    <Camera size={36} color="#94A3B8" style={{ margin: '0 auto 8px auto', display: 'block' }} />
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#38BDF8' }}>In-App Camera Capture Logged</div>
-                    <div style={{ fontSize: '11.5px', marginTop: '4px' }}>Geo-watermarked proof stored in cloud archive.</div>
-                  </div>
+                    Complete visit audit
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: 12.5, color: '#64748B', fontWeight: 600 }}>
+                    {selectedProofVisit.patientName} · {selectedProofVisit.workerName} (
+                    {selectedProofVisit.workerId})
+                  </p>
                 </div>
-              ) : (
-                <div style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  <Camera size={40} color="#94A3B8" style={{ margin: '0 auto 12px auto', display: 'block' }} />
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>In-App Camera Capture Logged</div>
-                  <div style={{ fontSize: '12px', marginTop: '6px' }}>
-                    Photo registered locally with anti-tamper watermark.
-                  </div>
-                </div>
-              )}
-
-              {/* Watermark HUD Tag & Full Screen Action */}
-              <div
-                style={{
-                  background: 'rgba(0, 0, 0, 0.88)',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-                  padding: '10px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                }}
-              >
-                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#2DD4BF', lineHeight: '1.4' }}>
-                  <div style={{ fontWeight: 800, color: '#38BDF8', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <CheckCircle2 size={13} color="#38BDF8" /> GEO-WATERMARK AUDIT METADATA
-                  </div>
-                  {selectedProofVisit.photoWatermark || 'Verified field capture · Anti-tamper active'}
-                </div>
-                {selectedProofVisit.photoUrl && (
-                  <a
-                    href={getDisplayPhotoUrl(selectedProofVisit.photoUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary"
-                    style={{
-                      padding: '5px 10px',
-                      fontSize: '11px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      whiteSpace: 'nowrap',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <ExternalLink size={12} /> Open Full
-                  </a>
-                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ProofBadge status={selectedProofVisit.proofStatus} />
+                <button
+                  type="button"
+                  onClick={() => setSelectedProofVisit(null)}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    border: '1px solid #E2E8F0',
+                    background: '#FFFFFF',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    color: '#64748B',
+                  }}
+                  aria-label="Close"
+                >
+                  <X size={16} />
+                </button>
               </div>
             </div>
 
-            {/* MO Clinical Triage & AI Diagnostic Suggestion (Review for Doctor/Admin) */}
-            {(selectedProofVisit.diagnosticSuggestion || selectedProofVisit.clinicalTriage || selectedProofVisit.symptoms) && (
-              <div
-                style={{
-                  background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%)',
-                  border: '1px solid rgba(168, 85, 247, 0.3)',
-                  borderRadius: '10px',
-                  padding: '13px 15px',
-                  marginBottom: '18px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Sparkles size={15} color="#C084FC" />
-                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '0.2px' }}>
-                      AI Triage & Disease Diagnostic Suggestion
-                    </span>
-                  </div>
-                  <span
-                    className="badge badge-info"
-                    style={{ fontSize: '9.5px', padding: '2px 7px', backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38BDF8' }}
-                  >
-                    ML Model Output
-                  </span>
-                </div>
-
-                {selectedProofVisit.diagnosticSuggestion && (
-                  <div style={{ fontSize: '13px', marginBottom: '5px', color: '#F1F5F9' }}>
-                    <strong style={{ color: '#C084FC' }}>Predicted Condition:</strong>{' '}
-                    <span style={{ fontWeight: 800, color: '#38BDF8' }}>{selectedProofVisit.diagnosticSuggestion}</span>
-                  </div>
-                )}
-
-                {selectedProofVisit.clinicalTriage && (
-                  <div style={{ fontSize: '12px', marginBottom: '5px', color: '#CBD5E1' }}>
-                    <strong style={{ color: '#FBBF24' }}>Clinical Triage Severity:</strong>{' '}
-                    <span style={{ fontWeight: 700 }}>{selectedProofVisit.clinicalTriage}</span>
-                  </div>
-                )}
-
-                {selectedProofVisit.symptoms && (
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                    <strong>ASHA Dictated Symptoms:</strong> {selectedProofVisit.symptoms}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Audit Details Grid */}
+            {/* Body */}
             <div
+              className="audit-body"
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '12px',
-                marginBottom: '20px',
-                background: 'rgba(255, 255, 255, 0.03)',
-                padding: '14px',
-                borderRadius: '10px',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
+                gridTemplateColumns: '1.05fr 1fr',
+                minHeight: 0,
+                flex: 1,
+                overflow: 'hidden',
               }}
             >
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  ABDM Identity Check
-                </div>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#FFFFFF', marginTop: '2px' }}>
-                  {selectedProofVisit.verifiedAbhaId ? (
-                    <span style={{ color: '#34D399' }}>Verified · {selectedProofVisit.verifiedAbhaId}</span>
-                  ) : selectedProofVisit.abhaBypassReason ? (
-                    <span style={{ color: '#FBBF24' }}>Bypassed · {selectedProofVisit.abhaBypassReason}</span>
-                  ) : (
-                    'Not Specified'
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  GPS Household Distance
-                </div>
-                <div
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: 800,
-                    color: selectedProofVisit.proofStatus === 'verified' ? '#34D399' : '#F87171',
-                    marginTop: '2px',
-                  }}
-                >
-                  {selectedProofVisit.distanceMeters} meters{' '}
-                  <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)' }}>
-                    ({selectedProofVisit.distanceMeters <= 100 ? 'Within threshold' : 'Exceeds 100m'})
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Service & Date
-                </div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#FFFFFF', marginTop: '2px' }}>
-                  {selectedProofVisit.date} at {selectedProofVisit.time}
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Incentive Valuation
-                </div>
-                <div style={{ fontSize: '13px', fontWeight: 800, color: '#38BDF8', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>₹{selectedProofVisit.incentiveAmount.toFixed(2)}</span>
-                  <span className={`badge ${selectedProofVisit.incentiveStatus === 'approved' ? 'badge-success' : 'badge-warning'}`} style={{ fontSize: '10px' }}>
-                    {selectedProofVisit.incentiveStatus.toUpperCase()}
-                  </span>
-                </div>
-                <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  Auto-calculated via dynamic NHM rate rules
-                </div>
-              </div>
-
-              {/* Recorded Physical Vitals */}
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  Recorded Clinical Vitals
-                </div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF', marginTop: '3px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  {selectedProofVisit.vitals.bp && <span>BP: <strong style={{ color: '#38BDF8' }}>{selectedProofVisit.vitals.bp}</strong></span>}
-                  {selectedProofVisit.vitals.spo2 && <span>SpO2: <strong style={{ color: '#34D399' }}>{selectedProofVisit.vitals.spo2}</strong></span>}
-                  {selectedProofVisit.vitals.temperature && <span>Temp: <strong style={{ color: '#FBBF24' }}>{selectedProofVisit.vitals.temperature}</strong></span>}
-                  {selectedProofVisit.vitals.weight && <span>Weight: <strong style={{ color: '#E2E8F0' }}>{selectedProofVisit.vitals.weight}</strong></span>}
-                  {selectedProofVisit.vitals.pulse && <span>Pulse: <strong style={{ color: '#F472B6' }}>{selectedProofVisit.vitals.pulse} bpm</strong></span>}
-                  {!selectedProofVisit.vitals.bp && !selectedProofVisit.vitals.spo2 && !selectedProofVisit.vitals.temperature && (
-                    <span style={{ color: 'var(--text-muted)' }}>Vitals logged as stable</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Geo-Coordinates & Audit Status */}
-              <div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
-                  GPS Coordinates & Audit Status
-                </div>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: '#E2E8F0', marginTop: '3px' }}>
-                  {selectedProofVisit.latitude && selectedProofVisit.longitude ? (
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#2DD4BF' }}>
-                      {selectedProofVisit.latitude.toFixed(4)}°N, {selectedProofVisit.longitude.toFixed(4)}°E
-                    </span>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)' }}>GPS geofence logged</span>
-                  )}{' '}
-                  · <span style={{ textTransform: 'uppercase', fontWeight: 800, color: selectedProofVisit.proofStatus === 'verified' ? '#34D399' : '#FBBF24' }}>
-                    {selectedProofVisit.proofStatus}
-                  </span>
-                </div>
-              </div>
-
-              {/* Dynamic Task-Based Incentive Breakdown */}
+              {/* Photo column */}
               <div
                 style={{
-                  gridColumn: '1 / -1',
-                  background: 'rgba(15, 118, 110, 0.12)',
-                  border: '1px solid rgba(45, 212, 191, 0.25)',
-                  borderRadius: '10px',
-                  padding: '12px 14px',
-                  marginTop: '4px',
+                  background: '#0B1220',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  minHeight: 0,
+                  borderRight: '1px solid #1E293B',
                 }}
               >
                 <div
                   style={{
-                    fontSize: '11px',
-                    color: '#99F6E4',
-                    textTransform: 'uppercase',
-                    fontWeight: 800,
-                    letterSpacing: '0.4px',
-                    marginBottom: '8px',
+                    flex: 1,
+                    minHeight: 280,
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
+                    justifyContent: 'center',
+                    position: 'relative',
+                    overflow: 'auto',
                   }}
                 >
-                  <span>NHM Task-Based Incentive Breakdown</span>
-                  <span style={{ color: '#FFFFFF', fontSize: '12px' }}>
-                    Total: <strong style={{ color: '#34D399' }}>₹{selectedProofVisit.incentiveAmount.toFixed(2)}</strong>
-                  </span>
+                  {selectedProofVisit.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={getDisplayPhotoUrl(selectedProofVisit.photoUrl)}
+                      alt="Field visit proof"
+                      style={{
+                        width: '100%',
+                        maxHeight: '100%',
+                        objectFit: 'contain',
+                        display: 'block',
+                      }}
+                    />
+                  ) : (
+                    <div style={{ textAlign: 'center', color: '#94A3B8', padding: 32 }}>
+                      <ImageIcon size={40} style={{ margin: '0 auto 10px', display: 'block' }} />
+                      <div style={{ fontWeight: 700, color: '#E2E8F0' }}>No photo preview</div>
+                      <div style={{ fontSize: 12.5, marginTop: 4 }}>
+                        Capture was logged with geo-watermark metadata.
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
-                  {selectedProofVisit.incentiveBreakdown && selectedProofVisit.incentiveBreakdown.length > 0 ? (
-                    selectedProofVisit.incentiveBreakdown.map((item, idx) => (
+                <div
+                  style={{
+                    padding: '12px 16px',
+                    background: 'rgba(0,0,0,0.55)',
+                    borderTop: '1px solid rgba(255,255,255,0.08)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        color: '#38BDF8',
+                        letterSpacing: 0.4,
+                        textTransform: 'uppercase',
+                        marginBottom: 4,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}
+                    >
+                      <CheckCircle2 size={12} /> Geo-watermark metadata
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 11,
+                        color: '#5EEAD4',
+                        lineHeight: 1.45,
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {selectedProofVisit.photoWatermark ||
+                        'Verified field capture · Anti-tamper active'}
+                    </div>
+                  </div>
+                  {selectedProofVisit.photoUrl && (
+                    <a
+                      href={getDisplayPhotoUrl(selectedProofVisit.photoUrl)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        flexShrink: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        background: 'rgba(255,255,255,0.08)',
+                        border: '1px solid rgba(255,255,255,0.15)',
+                        color: '#E2E8F0',
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <ExternalLink size={12} /> Full size
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Details column */}
+              <div
+                style={{
+                  overflowY: 'auto',
+                  padding: 20,
+                  background: '#FFFFFF',
+                  minHeight: 0,
+                }}
+              >
+                {(selectedProofVisit.diagnosticSuggestion ||
+                  selectedProofVisit.clinicalTriage ||
+                  selectedProofVisit.symptoms) && (
+                  <div
+                    style={{
+                      background: criticalBox(selectedProofVisit.clinicalTriage).bg,
+                      border: `1px solid ${criticalBox(selectedProofVisit.clinicalTriage).border}`,
+                      borderRadius: 14,
+                      padding: '14px 16px',
+                      marginBottom: 16,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 7,
+                        marginBottom: 8,
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: criticalBox(selectedProofVisit.clinicalTriage).title,
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.3,
+                      }}
+                    >
+                      <Activity size={14} />
+                      Clinical triage & AI suggestion
+                    </div>
+                    {selectedProofVisit.diagnosticSuggestion && (
+                      <div style={{ fontSize: 14, fontWeight: 800, color: '#0F172A', marginBottom: 4 }}>
+                        {selectedProofVisit.diagnosticSuggestion}
+                      </div>
+                    )}
+                    {selectedProofVisit.clinicalTriage && (
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: criticalBox(selectedProofVisit.clinicalTriage).title,
+                          marginBottom: 4,
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {selectedProofVisit.clinicalTriage}
+                      </div>
+                    )}
+                    {selectedProofVisit.symptoms && (
+                      <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 4 }}>
+                        <strong>Symptoms:</strong> {selectedProofVisit.symptoms}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 10,
+                    marginBottom: 16,
+                  }}
+                >
+                  <InfoTile
+                    label="ABDM identity"
+                    value={
+                      selectedProofVisit.verifiedAbhaId
+                        ? `Verified · ${selectedProofVisit.verifiedAbhaId}`
+                        : selectedProofVisit.abhaBypassReason
+                          ? `Bypassed · ${selectedProofVisit.abhaBypassReason}`
+                          : 'Not specified'
+                    }
+                    tone={selectedProofVisit.verifiedAbhaId ? 'good' : 'warn'}
+                  />
+                  <InfoTile
+                    label="Geofence distance"
+                    value={`${formatDistance(selectedProofVisit.distanceMeters)} · ${
+                      isWithinGeofence(selectedProofVisit.distanceMeters)
+                        ? 'Within 100m'
+                        : 'Over 100m limit'
+                    }`}
+                    tone={isWithinGeofence(selectedProofVisit.distanceMeters) ? 'good' : 'bad'}
+                  />
+                  <InfoTile
+                    label="Service & time"
+                    value={`${selectedProofVisit.serviceType} · ${selectedProofVisit.date} ${selectedProofVisit.time}`}
+                  />
+                  <InfoTile
+                    label="GPS coordinates"
+                    value={
+                      selectedProofVisit.latitude != null && selectedProofVisit.longitude != null
+                        ? `${selectedProofVisit.latitude.toFixed(4)}°N, ${selectedProofVisit.longitude.toFixed(4)}°E`
+                        : 'GPS geofence logged'
+                    }
+                  />
+                </div>
+
+                <div style={{ marginBottom: 16 }}>
+                  <div style={sectionLabel}>Recorded vitals</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    {selectedProofVisit.vitals.bp && (
+                      <VitalPill label="BP" value={selectedProofVisit.vitals.bp} tone="blue" />
+                    )}
+                    {selectedProofVisit.vitals.spo2 && (
+                      <VitalPill label="SpO2" value={selectedProofVisit.vitals.spo2} tone="teal" />
+                    )}
+                    {selectedProofVisit.vitals.temperature && (
+                      <VitalPill label="Temp" value={selectedProofVisit.vitals.temperature} tone="amber" />
+                    )}
+                    {selectedProofVisit.vitals.weight && (
+                      <VitalPill label="Weight" value={selectedProofVisit.vitals.weight} />
+                    )}
+                    {selectedProofVisit.vitals.pulse && (
+                      <VitalPill label="Pulse" value={`${selectedProofVisit.vitals.pulse} bpm`} tone="rose" />
+                    )}
+                    {!selectedProofVisit.vitals.bp &&
+                      !selectedProofVisit.vitals.spo2 &&
+                      !selectedProofVisit.vitals.temperature && (
+                        <span style={{ fontSize: 13, color: '#94A3B8' }}>No vitals recorded</span>
+                      )}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    background: '#F0FDFA',
+                    border: '1px solid #99F6E4',
+                    borderRadius: 14,
+                    padding: 14,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 10,
+                    }}
+                  >
+                    <div style={{ ...sectionLabel, marginBottom: 0, color: '#0F766E' }}>
+                      NHM incentive breakdown
+                    </div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: '#0F172A' }}>
+                      ₹{selectedProofVisit.incentiveAmount.toFixed(0)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {(selectedProofVisit.incentiveBreakdown &&
+                    selectedProofVisit.incentiveBreakdown.length > 0
+                      ? selectedProofVisit.incentiveBreakdown
+                      : [{ label: 'Base Household Survey', amount: selectedProofVisit.incentiveAmount }]
+                    ).map((item, idx) => (
                       <div
                         key={idx}
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          background: 'rgba(255, 255, 255, 0.05)',
-                          borderRadius: '6px',
-                          padding: '6px 10px',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          background: '#FFFFFF',
+                          borderRadius: 9,
+                          padding: '8px 11px',
+                          border: '1px solid #CCFBF1',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: '#334155',
                         }}
                       >
-                        <span style={{ fontSize: '11.5px', color: '#E2E8F0', fontWeight: 600 }}>
-                          ✓ {item.label}
-                        </span>
-                        <strong style={{ fontSize: '12px', color: '#34D399', fontWeight: 800 }}>
-                          +₹{item.amount.toFixed(0)}
-                        </strong>
+                        <span>✓ {item.label}</span>
+                        <strong style={{ color: '#0F766E' }}>+₹{item.amount.toFixed(0)}</strong>
                       </div>
-                    ))
-                  ) : (
-                    <div style={{ fontSize: '11.5px', color: '#E2E8F0' }}>
-                      ✓ Base Household Survey: +₹{selectedProofVisit.incentiveAmount.toFixed(0)}
-                    </div>
-                  )}
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 10 }}>
+                    <IncentiveBadge status={selectedProofVisit.incentiveStatus} />
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Action Bar */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-              {selectedProofVisit.incentiveStatus === 'approved' ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#34D399', fontSize: '12.5px', fontWeight: 800 }}>
-                  <CheckCircle2 size={16} color="#34D399" />
-                  Visit Verified & Approved · Incentive ₹{selectedProofVisit.incentiveAmount} Disbursed
+            {/* Sticky action bar */}
+            <div
+              style={{
+                padding: '14px 20px',
+                borderTop: '1px solid #E2E8F0',
+                background: '#F8FAFC',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              {selectedProofVisit.incentiveStatus === 'approved' ||
+              selectedProofVisit.incentiveStatus === 'paid' ? (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    color: '#047857',
+                    fontSize: 13,
+                    fontWeight: 800,
+                  }}
+                >
+                  <CheckCircle2 size={16} />
+                  Visit verified · Incentive ₹{selectedProofVisit.incentiveAmount.toFixed(0)} approved
                 </div>
               ) : (
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Awaiting Medical Officer audit decision
+                <div style={{ fontSize: 13, color: '#64748B', fontWeight: 600 }}>
+                  Medical officer decision required before disbursement
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
+              <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', flexWrap: 'wrap' }}>
                 <button
-                  className="btn btn-secondary"
+                  type="button"
                   disabled={isUpdating === selectedProofVisit.id}
-                  onClick={() => handleUpdateStatus(selectedProofVisit.id, 'pending', 'suspicious')}
-                  style={{ fontSize: '12.5px', color: '#F87171', gap: '6px' }}
+                  onClick={() =>
+                    handleUpdateStatus(selectedProofVisit.id, 'pending', 'suspicious')
+                  }
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '11px 14px',
+                    borderRadius: 11,
+                    border: '1.5px solid #FECACA',
+                    background: '#FEF2F2',
+                    color: '#B91C1C',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                  }}
                 >
-                  <Ban size={14} /> Flag as Suspicious
+                  <Ban size={14} />
+                  Flag suspicious
                 </button>
-
                 <button
-                  className="btn btn-primary"
-                  disabled={isUpdating === selectedProofVisit.id}
-                  onClick={() => handleUpdateStatus(selectedProofVisit.id, 'approved', 'verified')}
-                  style={{ fontSize: '12.5px', gap: '6px', background: '#059669', borderColor: '#059669' }}
+                  type="button"
+                  disabled={
+                    isUpdating === selectedProofVisit.id ||
+                    selectedProofVisit.incentiveStatus === 'approved' ||
+                    selectedProofVisit.incentiveStatus === 'paid'
+                  }
+                  onClick={() =>
+                    handleUpdateStatus(selectedProofVisit.id, 'approved', 'verified')
+                  }
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '11px 16px',
+                    borderRadius: 11,
+                    border: 'none',
+                    background:
+                      selectedProofVisit.incentiveStatus === 'approved' ||
+                      selectedProofVisit.incentiveStatus === 'paid'
+                        ? '#94A3B8'
+                        : 'linear-gradient(180deg, #10B981 0%, #059669 100%)',
+                    color: '#FFFFFF',
+                    fontWeight: 800,
+                    fontSize: 13,
+                    cursor:
+                      selectedProofVisit.incentiveStatus === 'approved' ||
+                      selectedProofVisit.incentiveStatus === 'paid'
+                        ? 'default'
+                        : 'pointer',
+                    boxShadow: '0 6px 16px rgba(5,150,105,0.3)',
+                  }}
                 >
-                  <Check size={14} /> Approve Visit & Disburse ₹{selectedProofVisit.incentiveAmount}
+                  {isUpdating === selectedProofVisit.id ? (
+                    <Loader2 size={15} className="spin" />
+                  ) : (
+                    <Check size={15} />
+                  )}
+                  Approve & disburse ₹{selectedProofVisit.incentiveAmount.toFixed(0)}
                 </button>
               </div>
             </div>
           </div>
         </div>
       )}
+
+      <style>{`
+        @keyframes visit-spin { to { transform: rotate(360deg); } }
+        .spin { animation: visit-spin 0.8s linear infinite; }
+        @media (max-width: 1100px) {
+          .visit-card-grid { grid-template-columns: 1fr 1fr !important; }
+          .visit-card-grid > div { border-right: none !important; border-bottom: 1px solid #F1F5F9; }
+        }
+        @media (max-width: 720px) {
+          .visit-card-grid { grid-template-columns: 1fr !important; }
+          .audit-body { grid-template-columns: 1fr !important; }
+        }
+      `}</style>
     </>
+  );
+}
+
+const sectionLabel: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 800,
+  color: '#94A3B8',
+  textTransform: 'uppercase',
+  letterSpacing: 0.4,
+  marginBottom: 8,
+};
+
+function criticalBox(triage?: string) {
+  const bad = triage?.includes('CRITICAL') || triage?.includes('HIGH');
+  if (bad) {
+    return { bg: '#FEF2F2', border: '#FECACA', title: '#B91C1C' };
+  }
+  return { bg: '#FFFBEB', border: '#FDE68A', title: '#B45309' };
+}
+
+function InfoTile({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: 'good' | 'bad' | 'warn';
+}) {
+  const color =
+    tone === 'good' ? '#047857' : tone === 'bad' ? '#B91C1C' : tone === 'warn' ? '#B45309' : '#0F172A';
+  return (
+    <div
+      style={{
+        background: '#F8FAFC',
+        border: '1px solid #F1F5F9',
+        borderRadius: 12,
+        padding: '11px 12px',
+      }}
+    >
+      <div style={{ ...sectionLabel, marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color, lineHeight: 1.35, wordBreak: 'break-word' }}>
+        {value}
+      </div>
+    </div>
   );
 }

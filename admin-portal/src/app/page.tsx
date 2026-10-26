@@ -6,6 +6,7 @@ import {
   getVisitProofs,
   getCitizenRequests,
   getCitizens,
+  getNutritionCases,
 } from '@/lib/data-service';
 import {
   Users,
@@ -26,22 +27,25 @@ import {
   GitPullRequest,
   Wallet,
   Activity,
+  Apple,
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function DashboardPage() {
-  const [stats, recentVisits, citizenRequests, citizens] = await Promise.all([
+  const [stats, recentVisits, citizenRequests, citizens, nutritionCases] = await Promise.all([
     getPlatformStats(),
     getVisitProofs(),
     getCitizenRequests(),
     getCitizens(),
+    getNutritionCases(),
   ]);
 
   const pendingRequests = citizenRequests.filter((r) => r.status === 'REQUESTED');
   const activeRequests = citizenRequests.slice(0, 5);
   const latestVisits = recentVisits.slice(0, 5);
+  const openNutritionCases = nutritionCases.slice(0, 8);
 
   return (
     <>
@@ -264,8 +268,176 @@ export default async function DashboardPage() {
           </div>
         </div>
 
+        {/* Newborn / Child Nutrition Monitoring */}
+        <div style={{ marginBottom: '14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <h3 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--text-heading)' }}>
+              Newborn & Child Nutrition Monitoring
+            </h3>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Unresolved nutrition risk, overdue check-ups, and pending referrals from family profiles
+            </p>
+          </div>
+          <Link
+            href="/nutrition"
+            style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--primary)', textDecoration: 'none' }}
+          >
+            Open full nutrition board →
+          </Link>
+        </div>
+
+        <div className="stats-grid" style={{ marginBottom: '16px' }}>
+          <div className="stat-card">
+            <div>
+              <div className="stat-info-title">Open Nutrition Cases</div>
+              <div className="stat-info-value">{stats.nutritionCasesTotal}</div>
+              <div className="stat-info-sub">Risk, overdue & referral queue</div>
+            </div>
+            <div className="stat-icon-wrapper" style={{ background: '#ECFDF5', color: '#047857' }}>
+              <Apple size={24} />
+            </div>
+          </div>
+          <div className="stat-card">
+            <div>
+              <div className="stat-info-title">Nutrition Risk Flags</div>
+              <div className="stat-info-value" style={{ color: '#DC2626' }}>
+                {stats.nutritionRiskOpen}
+              </div>
+              <div className="stat-info-sub" style={{ color: '#DC2626', fontWeight: 600 }}>
+                MUAC / feeding / worker flags
+              </div>
+            </div>
+            <div className="stat-icon-wrapper" style={{ background: '#FEE2E2', color: '#DC2626' }}>
+              <AlertTriangle size={24} />
+            </div>
+          </div>
+          <div className="stat-card">
+            <div>
+              <div className="stat-info-title">Overdue Check-ups</div>
+              <div className="stat-info-value" style={{ color: '#D97706' }}>
+                {stats.nutritionOverdue}
+              </div>
+              <div className="stat-info-sub">Past nextCheckupDue date</div>
+            </div>
+            <div className="stat-icon-wrapper" style={{ background: '#FEF3C7', color: '#D97706' }}>
+              <Clock size={24} />
+            </div>
+          </div>
+          <div className="stat-card">
+            <div>
+              <div className="stat-info-title">Pending Referrals</div>
+              <div className="stat-info-value" style={{ color: '#7C3AED' }}>
+                {stats.nutritionReferralsPending}
+              </div>
+              <div className="stat-info-sub">PENDING / REFERRED status</div>
+            </div>
+            <div className="stat-icon-wrapper" style={{ background: '#EDE9FE', color: '#7C3AED' }}>
+              <GitPullRequest size={24} />
+            </div>
+          </div>
+        </div>
+
+        <div className="card-container" style={{ marginBottom: '28px' }}>
+          <div className="card-header">
+            <div>
+              <h3 className="card-title">Unresolved Nutrition Follow-ups</h3>
+              <p className="card-subtitle">
+                Children with nutrition risk, overdue visits, or open referrals
+              </p>
+            </div>
+          </div>
+
+          {openNutritionCases.length === 0 ? (
+            <div style={{ padding: '28px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+              <Baby size={28} color="#94A3B8" style={{ margin: '0 auto 8px auto' }} />
+              <div style={{ fontWeight: 700, color: 'var(--text-heading)' }}>No open nutrition cases</div>
+              <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                Newborn registrations and ASHA nutrition flags will appear here.
+              </div>
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <thead>
+                  <tr style={{ textAlign: 'left', color: 'var(--text-muted)', borderBottom: '1px solid var(--border)' }}>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Child</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Card / Category</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Household</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Growth</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Next due</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Status</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Audit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {openNutritionCases.map((c) => (
+                    <tr key={c.id} style={{ borderBottom: '1px solid var(--border)' }}>
+                      <td style={{ padding: '12px' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text-heading)' }}>{c.childName}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {c.age}
+                          {c.guardianName ? ` · Guardian: ${c.guardianName}` : ''}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        <div style={{ fontFamily: 'monospace', fontSize: '12px' }}>
+                          {c.childHealthCardId || '—'}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{c.memberCategory}</div>
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        <div>{c.householdName}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {c.village || c.serviceArea} · {c.householdPhone}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        {c.lastWeightKg ? `${c.lastWeightKg} kg` : '—'}
+                        {c.lastLengthCm ? ` / ${c.lastLengthCm} cm` : ''}
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        <span style={{ color: c.checkupOverdue ? '#DC2626' : 'inherit', fontWeight: c.checkupOverdue ? 700 : 400 }}>
+                          {c.nextCheckupDue || '—'}
+                          {c.checkupOverdue ? ' (overdue)' : ''}
+                        </span>
+                      </td>
+                      <td style={{ padding: '12px' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                          {c.nutritionRisk ? (
+                            <span className="badge" style={{ background: '#FEE2E2', color: '#991B1B' }}>
+                              Risk
+                            </span>
+                          ) : null}
+                          {c.referralStatus !== 'NONE' ? (
+                            <span className="badge" style={{ background: '#EDE9FE', color: '#5B21B6' }}>
+                              {c.referralStatus}
+                            </span>
+                          ) : null}
+                          {!c.nutritionRisk && c.referralStatus === 'NONE' && c.checkupOverdue ? (
+                            <span className="badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
+                              Follow-up
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td style={{ padding: '12px', fontSize: '11px', color: 'var(--text-muted)', maxWidth: 160 }}>
+                        {c.nutritionRiskFlaggedBy
+                          ? `Flagged: ${c.nutritionRiskFlaggedBy}`
+                          : '—'}
+                        {c.nutritionRiskReasons ? (
+                          <div style={{ marginTop: 2 }}>{c.nutritionRiskReasons}</div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
         {/* Action Prompt Banner if pending citizen requests or worker approvals exist */}
-        {(stats.pendingRequests > 0 || stats.pendingApprovals > 0) && (
+        {(stats.pendingRequests > 0 || stats.pendingApprovals > 0 || stats.nutritionRiskOpen > 0 || stats.nutritionOverdue > 0) && (
           <div
             style={{
               background: 'linear-gradient(90deg, #FEF3C7 0%, #FFFBEB 100%)',
@@ -298,12 +470,11 @@ export default async function DashboardPage() {
               </div>
               <div>
                 <div style={{ fontWeight: '800', color: '#78350F', fontSize: '14.5px' }}>
-                  Action Required: {stats.pendingRequests} Citizen Requests & {stats.pendingApprovals} Worker
-                  Registrations Pending
+                  Action Required: {stats.pendingRequests} requests · {stats.pendingApprovals} workers ·{' '}
+                  {stats.nutritionRiskOpen + stats.nutritionOverdue} nutrition follow-ups
                 </div>
                 <div style={{ color: '#92400E', fontSize: '12.5px', marginTop: '2px' }}>
-                  Dispatch ASHA workers to household requests and verify pending worker credentials to ensure field
-                  coverage.
+                  Dispatch ASHA workers, review credentials, and escalate unresolved newborn / nutrition cases.
                 </div>
               </div>
             </div>

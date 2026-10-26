@@ -12,17 +12,25 @@ export default async function VisitsPage() {
   return (
     <>
       <Header
-        title="3. Completed Visits & Approval Engine"
-        subtitle="Step 3 in Field Workflow: Verify submitted visits with live photo proof, GPS geofencing, ABDM ABHA ID, AI clinical diagnosis, and approve incentives"
+        title="Completed Visits & Approval Engine"
+        subtitle="Review field proofs, geofence compliance, clinical vitals, and approve NHM incentives"
       />
 
       <main className="main-content">
-        <div style={{ marginBottom: '24px' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-heading)' }}>
-            Completed Field Visits & Medical Audit
+        <div style={{ marginBottom: 20 }}>
+          <h2
+            style={{
+              fontSize: 20,
+              fontWeight: 800,
+              color: 'var(--text-heading)',
+              letterSpacing: -0.3,
+              margin: 0,
+            }}
+          >
+            Medical audit queue
           </h2>
-          <p style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-            Review completed visits submitted by ASHA workers: Inspect anti-tamper camera proofs, ABDM verified health records, GPS geofence compliance, and AI clinical triage before approving incentives.
+          <p style={{ fontSize: 13.5, color: 'var(--text-muted)', marginTop: 6, maxWidth: 640, lineHeight: 1.5 }}>
+            Inspect live camera proofs, ABHA identity, GPS distance, and AI triage — then approve or flag each visit for incentive disbursement.
           </p>
         </div>
 

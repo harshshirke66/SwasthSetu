@@ -3,7 +3,7 @@ import './globals.css';
 import AdminLayoutShell from '@/components/AdminLayoutShell';
 
 export const metadata: Metadata = {
-  title: 'SwasthyaSetu — Central Healthcare Admin Portal',
+  title: 'SwasthSetu — Central Healthcare Admin Portal',
   description: 'Operations management, worker allocation, and geofenced visit verification for community healthcare',
   icons: {
     icon: '/logo.png',

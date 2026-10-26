@@ -17,6 +17,7 @@ import {
   Activity,
   FileText,
   Coins,
+  Baby,
 } from 'lucide-react';
 import { useMobileNav } from '@/components/AdminLayoutShell';
 
@@ -37,6 +38,7 @@ const WORKFLOW_NAV_ITEMS: NavItem[] = [
 
 const REGISTRY_NAV_ITEMS: NavItem[] = [
   { href: '/surveillance', label: 'Disease Outbreak GIS Map', icon: Activity, badge: 'LIVE' },
+  { href: '/nutrition', label: 'Newborn & Child Nutrition', icon: Baby, badge: 'CHILD' },
   { href: '/citizens', label: 'Citizens & Family Roster', icon: Home },
   { href: '/workers', label: 'Worker Approvals & Roster', icon: UserCheck },
   { href: '/incentive-rates', label: 'Worker Income & Rates', icon: Coins, badge: 'PRICING' },
@@ -62,10 +64,10 @@ export default function Sidebar() {
     <aside className={`sidebar ${isOpen ? 'mobile-open' : ''}`}>
       <div className="sidebar-header">
         <div className="brand-icon-box" style={{ background: '#FFFFFF', padding: '4px', overflow: 'hidden' }}>
-          <img src="/logo.png" alt="SwasthyaSetu Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          <img src="/logo.png" alt="SwasthSetu Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 className="brand-title">SwasthyaSetu</h2>
+          <h2 className="brand-title">SwasthSetu</h2>
           <span className="brand-sub">District Health Command</span>
         </div>
         <button
