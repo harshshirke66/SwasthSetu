@@ -22,7 +22,7 @@ export function getApiBaseUrl(): string {
     return envUrl.trim().replace(/\/+$/, '');
   }
 
-  return 'https://swastyasetuportal.vercel.app';
+  return 'https://swasthsetuportal.vercel.app';
 }
 
 export const API_BASE_URL = getApiBaseUrl();
@@ -55,8 +55,21 @@ export type FamilyMember = {
   highRisk: boolean;
   healthId?: string | null;
   notes?: string | null;
+  dateOfBirth?: string | null;
+  memberCategory?: string;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  birthWeight?: string | null;
+  childHealthCardId?: string | null;
+  feedingType?: string | null;
+  nutritionRisk?: boolean;
+  nextCheckupDue?: string | null;
+  referralStatus?: string;
+  lastLengthCm?: string | null;
+  lastWeightKg?: string | null;
   createdAt: string;
   visits?: any[];
+  appointments?: any[];
 };
 
 export type AssignedWorkerInfo = {
@@ -229,7 +242,7 @@ export async function fetchFamilyMembers(userId: string): Promise<FamilyMember[]
 export async function addFamilyMember(memberData: {
   userId: string;
   fullName: string;
-  age: string;
+  age?: string;
   gender: string;
   relationship: string;
   bloodGroup?: string;
@@ -238,6 +251,13 @@ export async function addFamilyMember(memberData: {
   highRisk?: boolean;
   healthId?: string;
   notes?: string;
+  isNewborn?: boolean;
+  dateOfBirth?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  birthWeight?: string;
+  feedingType?: string;
+  memberCategory?: string;
 }): Promise<{ success: boolean; member?: FamilyMember; error?: string }> {
   const baseUrl = getApiBaseUrl();
   try {
@@ -250,6 +270,129 @@ export async function addFamilyMember(memberData: {
   } catch (err: any) {
     return { success: false, error: err.message };
   }
+}
+
+export async function fetchChildHealthCard(
+  memberId: string,
+  userId: string
+): Promise<{ success: boolean; card?: any; error?: string }> {
+  const baseUrl = getApiBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    const response = await fetch(
+      `${baseUrl}/api/user/child-health-card?memberId=${encodeURIComponent(memberId)}&userId=${encodeURIComponent(userId)}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timeout);
+    const text = await response.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {
+        success: false,
+        error: response.ok
+          ? 'Invalid server response.'
+          : `Growth records API unavailable (${response.status}).`,
+      };
+    }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Network error loading growth records.' };
+  }
+}
+
+/** Build growth/nutrition view from already-fetched family member (offline / API fallback). */
+export function buildLocalGrowthCard(
+  member: FamilyMember,
+  user: UserProfile
+): any {
+  const visits = Array.isArray(member.visits) ? member.visits : [];
+  const appointments = Array.isArray(member.appointments) ? member.appointments : [];
+  const growthHistory = visits
+    .filter((v: any) => v.weight || v.lengthCm)
+    .map((v: any) => ({
+      id: v.id,
+      date: v.createdAt,
+      weightKg: v.weight,
+      lengthCm: v.lengthCm || null,
+      muacCm: v.muacCm || null,
+      feedingHistory: v.feedingHistory || null,
+      malnutritionRisk: Boolean(v.malnutritionRisk),
+      workerName: v.worker?.fullName || null,
+    }));
+
+  return {
+    type: 'GROWTH_NUTRITION_RECORDS',
+    disclaimer:
+      'Showing family roster records. Full UIP schedule loads when the server is reachable.',
+    childHealthCardId: member.childHealthCardId || null,
+    officialAbhaId: member.healthId || null,
+    hasOfficialAbha: Boolean(member.healthId?.trim()),
+    member: {
+      id: member.id,
+      fullName: member.fullName,
+      age: member.age,
+      gender: member.gender,
+      relationship: member.relationship,
+      dateOfBirth: member.dateOfBirth || null,
+      memberCategory: member.memberCategory || 'GENERAL',
+      birthWeight: member.birthWeight || null,
+      feedingType: member.feedingType || null,
+      nutritionRisk: Boolean(member.nutritionRisk),
+      nextCheckupDue: member.nextCheckupDue || null,
+      checkupOverdue: Boolean(
+        member.nextCheckupDue &&
+          member.nextCheckupDue < new Date().toISOString().slice(0, 10)
+      ),
+      referralStatus: member.referralStatus || 'NONE',
+      lastLengthCm: member.lastLengthCm || null,
+      lastWeightKg: member.lastWeightKg || null,
+      guardianName: member.guardianName || null,
+      guardianPhone: member.guardianPhone || null,
+    },
+    household: {
+      fullName: user.fullName,
+      phone: user.phone,
+      village: user.village,
+      serviceArea: user.serviceArea,
+    },
+    audit: {},
+    uipSchedule: [],
+    referralPacket: [
+      'SWASTHSETU — GROWTH / NUTRITION SUMMARY',
+      `Child: ${member.fullName}`,
+      `Age: ${member.age}`,
+      `Guardian: ${member.guardianName || user.fullName}`,
+      `Weight: ${member.lastWeightKg || '—'} kg`,
+      `Length: ${member.lastLengthCm || '—'} cm`,
+      `Feeding: ${member.feedingType || '—'}`,
+      `Nutrition risk: ${member.nutritionRisk ? 'YES' : 'No'}`,
+    ].join('\n'),
+    growthHistory,
+    visitHistory: visits.map((v: any) => ({
+      id: v.id,
+      date: v.createdAt,
+      weight: v.weight,
+      lengthCm: v.lengthCm,
+      malnutritionRisk: Boolean(v.malnutritionRisk),
+      referralNeeded: Boolean(v.referralNeeded),
+      followUpDueDate: v.followUpDueDate,
+      notes: v.nutritionNotes || v.notes,
+      workerName: v.worker?.fullName,
+    })),
+    upcomingCheckups: appointments.filter((a: any) =>
+      ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'].includes(a.status)
+    ),
+    vaccinations: [],
+  };
+}
+
+export function isChildTrackMember(m?: FamilyMember | null): boolean {
+  if (!m) return false;
+  const cat = (m.memberCategory || '').toUpperCase();
+  if (['NEWBORN', 'INFANT', 'CHILD'].includes(cat)) return true;
+  const rel = (m.relationship || '').toLowerCase();
+  return ['newborn', 'infant', 'child', 'son', 'daughter'].includes(rel) || Boolean(m.childHealthCardId);
 }
 
 export async function deleteFamilyMember(

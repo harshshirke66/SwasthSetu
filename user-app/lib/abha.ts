@@ -1,8 +1,48 @@
 import { FamilyMember, UserProfile } from './api';
 
+/** True only when a real ABHA / health ID was supplied — never invent official ABHA. */
+export function hasOfficialAbha(member?: FamilyMember | null): boolean {
+  return Boolean(member?.healthId?.trim());
+}
+
 /**
- * Deterministically generates a standardized 14-digit Indian ABHA ID (e.g. 91-4829-1092-3841)
- * based on the member's unique ID or existing health ID.
+ * Live ABHA number formatting while typing.
+ * Digits → `91-XXXX-XXXX-XXXX` style (14 digits). PHR handles (`name@abdm`) pass through.
+ */
+export function formatAbhaAsYouType(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+
+  // ABHA address / PHR handle — keep as typed (lowercase domain)
+  if (trimmed.includes('@')) {
+    return trimmed.replace(/\s+/g, '').toLowerCase();
+  }
+
+  const digits = trimmed.replace(/\D/g, '').slice(0, 14);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  if (digits.length <= 10) {
+    return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}-${digits.slice(10)}`;
+}
+
+/** Normalize stored ABHA for API (formatted number or clean PHR handle). */
+export function normalizeAbhaForSave(raw?: string | null): string | undefined {
+  if (!raw?.trim()) return undefined;
+  const formatted = formatAbhaAsYouType(raw);
+  if (formatted.includes('@')) return formatted;
+  const digits = formatted.replace(/\D/g, '');
+  if (digits.length === 14) {
+    return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}-${digits.slice(10, 14)}`;
+  }
+  // Incomplete number — still save trimmed digits/text if user entered something real
+  return formatted || undefined;
+}
+
+/**
+ * Formats a real ABHA number when present. Returns empty string if not linked
+ * (does not invent fake official ABHA IDs).
  */
 export function formatOrGenerateAbhaNumber(member: FamilyMember): string {
   if (member.healthId && member.healthId.trim()) {
@@ -13,37 +53,20 @@ export function formatOrGenerateAbhaNumber(member: FamilyMember): string {
     if (member.healthId.includes('-')) {
       return member.healthId.toUpperCase();
     }
+    return member.healthId.trim();
   }
-
-  // Generate deterministic 12 digits using member ID hash
-  let hash = 0;
-  const str = member.id + (member.fullName || '') + (member.createdAt || '');
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  const positiveHash = Math.abs(hash).toString().padStart(10, '7');
-  const d1 = positiveHash.slice(0, 4);
-  const d2 = positiveHash.slice(4, 8);
-  const d3 = (Math.abs(hash * 31) % 9000 + 1000).toString();
-
-  return `91-${d1}-${d2}-${d3}`;
+  return '';
 }
 
 /**
- * Generates an official ABHA Address (PHR handle) e.g. anita.sharma@abdm
+ * Official ABHA Address (PHR handle) only when the stored healthId is already a PHR handle.
+ * Never invent @abdm addresses from member names (especially not for children).
  */
 export function generateAbhaAddress(member: FamilyMember): string {
-  const cleanName = member.fullName
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '.')
-    .replace(/\.+/g, '.')
-    .replace(/^\.|\.$/g, '');
-
-  let shortId = member.id.slice(-4).toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!shortId) shortId = '2026';
-
-  return `${cleanName}.${shortId}@abdm`;
+  if (!hasOfficialAbha(member)) return '';
+  const raw = member.healthId!.trim();
+  if (raw.includes('@')) return raw.toLowerCase().replace(/\s+/g, '');
+  return '';
 }
 
 /**
@@ -80,7 +103,7 @@ export function buildAbhaVerificationUrl(member: FamilyMember, user?: UserProfil
 }
 
 /**
- * Builds the official ABDM/SwasthyaSetu standardized JSON QR payload
+ * Builds the official ABDM/SwasthSetu standardized JSON QR payload
  */
 export function buildAbhaQrJsonPayload(member: FamilyMember, user?: UserProfile | null): string {
   const abhaNumber = formatOrGenerateAbhaNumber(member);
@@ -103,7 +126,7 @@ export function buildAbhaQrJsonPayload(member: FamilyMember, user?: UserProfile 
     address: user?.address || 'Registered Household',
     emergencyContact: user?.emergencyContact || user?.phone || '108',
     headOfHousehold: user?.fullName || 'Self',
-    issuer: 'SwasthyaSetu National Digital Health Mission',
+    issuer: 'SwasthSetu National Digital Health Mission',
     securityBadge: 'VERIFIED_ABDM_COMPLIANT',
   };
 

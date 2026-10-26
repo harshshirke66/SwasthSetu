@@ -3,16 +3,22 @@ import Constants from 'expo-constants';
 import { isRunningInExpoGo } from 'expo';
 
 // In Expo SDK 53+, Android remote push was removed from Expo Go client.
-// We lazily load expo-notifications only when NOT running in Expo Go on Android.
+// Load expo-notifications lazily so a native init failure cannot kill app startup.
 const isExpoGoAndroid = isRunningInExpoGo() && Platform.OS === 'android';
 
 let Notifications: typeof import('expo-notifications') | null = null;
+let loadAttempted = false;
 
-if (!isExpoGoAndroid) {
+function getNotifications(): typeof import('expo-notifications') | null {
+  if (isExpoGoAndroid) return null;
+  if (loadAttempted) return Notifications;
+  loadAttempted = true;
+
   try {
-    Notifications = require('expo-notifications');
-    // Configure foreground notification behavior
-    Notifications?.setNotificationHandler({
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('expo-notifications') as typeof import('expo-notifications');
+    Notifications = mod;
+    mod.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowBanner: true,
         shouldShowList: true,
@@ -22,17 +28,17 @@ if (!isExpoGoAndroid) {
     });
   } catch (err) {
     console.warn('[Notifications] Could not load expo-notifications:', err);
+    Notifications = null;
   }
-} else {
-  console.log(
-    '[SwasthyaSetu User] Running in Expo Go on Android. Push notifications are disabled in Expo Go and will activate in standalone APK builds.'
-  );
+
+  return Notifications;
 }
 
 /**
  * Initialize Android channels
  */
 export async function setupNotificationChannels(): Promise<void> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid || Platform.OS !== 'android') return;
 
   try {
@@ -64,6 +70,7 @@ export async function setupNotificationChannels(): Promise<void> {
  * Request notification permissions from user
  */
 export async function requestNotificationPermissions(): Promise<boolean> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) return false;
 
   try {
@@ -87,6 +94,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
  * Retrieve Expo Push Token for remote cloud notifications
  */
 export async function getExpoPushTokenAsync(): Promise<string | null> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) return null;
 
   try {
@@ -104,6 +112,36 @@ export async function getExpoPushTokenAsync(): Promise<string | null> {
     return tokenData.data;
   } catch (err) {
     console.warn('Expo Push Token could not be retrieved:', err);
+    return null;
+  }
+}
+
+/**
+ * Obtain Expo push token and POST it to admin-portal so remote pushes can reach this device.
+ */
+export async function registerUserPushToken(userId: string): Promise<string | null> {
+  if (!userId || isExpoGoAndroid) return null;
+
+  try {
+    const token = await getExpoPushTokenAsync();
+    if (!token) return null;
+
+    const { getApiBaseUrl } = await import('./api');
+    const baseUrl = getApiBaseUrl();
+    const res = await fetch(`${baseUrl}/api/user/push-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, token }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success) {
+      console.warn('[Push] Failed to register user token:', data?.error || res.status);
+      return null;
+    }
+    console.log('[Push] User Expo token registered');
+    return token;
+  } catch (err) {
+    console.warn('[Push] registerUserPushToken error:', err);
     return null;
   }
 }
@@ -136,6 +174,7 @@ export async function scheduleMedicineReminders(medicine: {
   scheduledTimes?: string[];
   instructions?: string;
 }): Promise<string[]> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) {
     console.log(`[Medicine Reminder (Expo Go Emulated)]: ${medicine.name} scheduled`);
     return [];
@@ -198,6 +237,7 @@ export async function scheduleMedicineReminders(medicine: {
  * Cancel all alarms for a specific medicine
  */
 export async function cancelMedicineReminders(medicineId: string): Promise<void> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) return;
 
   try {
@@ -224,6 +264,7 @@ export async function triggerInstantNotification(
   data?: Record<string, unknown>,
   channelId: 'medicine-reminders' | 'health-alerts' = 'health-alerts'
 ): Promise<string | null> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) {
     console.log(`[Instant Notification (Expo Go Emulated)]: ${title} - ${body}`);
     return null;
@@ -251,6 +292,7 @@ export async function triggerInstantNotification(
  * Quick diagnostic test notification (fires in 2 seconds)
  */
 export async function testPushNotification(): Promise<boolean> {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) {
     return false;
   }
@@ -261,7 +303,7 @@ export async function testPushNotification(): Promise<boolean> {
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'SwasthyaSetu नोटिफिकेशन सक्रिय',
+        title: 'SwasthSetu नोटिफिकेशन सक्रिय',
         body: 'दवाई अलार्म और स्वास्थ्य अलर्ट चालू हैं। आपकी सूचनाएं समय पर प्राप्त होंगी।',
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.HIGH,
@@ -285,6 +327,7 @@ export async function testPushNotification(): Promise<boolean> {
 export function addUserNotificationResponseListener(
   callback: (response: any) => void
 ): { remove: () => void } {
+  const Notifications = getNotifications();
   if (!Notifications || isExpoGoAndroid) {
     return { remove: () => {} };
   }

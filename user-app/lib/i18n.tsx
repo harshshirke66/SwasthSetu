@@ -300,7 +300,7 @@ const translations: Record<Language, Translations> = {
     healthcareWard: 'Healthcare Ward / Village:',
     notSpecified: 'Not specified',
     cancel: 'Cancel',
-    confirmSignOut: 'Sign Out of SwasthyaSetu?',
+    confirmSignOut: 'Sign Out of SwasthSetu?',
     confirmSignOutSub: 'You will need your phone number and OTP to log back in.',
 
     visitsTitle: 'Doorstep Healthcare Visits',
@@ -370,7 +370,7 @@ const translations: Record<Language, Translations> = {
     serviceFollowup: 'Follow-up / Medication Review',
     serviceFollowupSub: 'Routine recovery check after treatment',
 
-    assistantTitle: 'SwasthyaSetu AI Assistant',
+    assistantTitle: 'SwasthSetu AI Assistant',
     assistantSubtitle: 'Ask in English, हिन्दी, or मराठी for maternal & family health guidance',
     askAnything: 'Type your health question here...',
     send: 'Send',

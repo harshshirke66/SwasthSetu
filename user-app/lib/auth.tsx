@@ -50,6 +50,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (token) {
       await AsyncStorage.setItem('user_token', token);
     }
+    try {
+      const { registerUserPushToken } = await import('./notifications');
+      if (newUser?.id) void registerUserPushToken(newUser.id);
+    } catch {
+      // non-fatal
+    }
   };
 
   const logout = async () => {
