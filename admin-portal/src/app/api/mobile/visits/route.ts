@@ -2,9 +2,23 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { uploadBase64ImageToS3 } from '@/lib/s3';
 import { getIncentiveRules, calculateVisitBreakdown } from '@/lib/incentive-rules';
+import { sendAssignmentEmailsForAppointment } from '@/lib/data-service';
+import {
+  ageInMonthsFromDob,
+  assessNutritionRisk,
+  suggestNextCheckupDue,
+} from '@/lib/child-nutrition';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+function isIsoDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export async function POST(request: Request) {
   try {
@@ -32,6 +46,14 @@ export async function POST(request: Request) {
       checkOutLongitude,
       distanceFromHousehold,
       proofStatus,
+      // Child nutrition capture
+      lengthCm,
+      muacCm,
+      feedingHistory,
+      nutritionNotes,
+      referralNeeded,
+      followUpDueDate,
+      feedingType,
     } = body;
 
     if (!workerId) {
@@ -55,44 +77,56 @@ export async function POST(request: Request) {
       );
     }
 
-    // Resolve family member / patient
+    // Resolve family member — appointment wins (correct child/baby), never random findFirst
     let familyMember = null;
-    if (patientId) {
+
+    if (appointmentId) {
+      const appt = await prisma.appointmentRequest.findUnique({
+        where: { id: String(appointmentId) },
+        include: { familyMember: { include: { user: true } } },
+      });
+      if (appt?.familyMember) {
+        familyMember = appt.familyMember;
+      }
+    }
+
+    if (!familyMember && patientId) {
       familyMember = await prisma.familyMember.findUnique({
         where: { id: String(patientId) },
         include: { user: true },
       });
     }
 
-    if (!familyMember) {
-      // Fallback find first or create temporary
-      const firstMember = await prisma.familyMember.findFirst({
-        include: { user: true },
-      });
-      if (firstMember) {
-        familyMember = firstMember;
-      } else {
-        // Create user & member
-        const defaultUser = await prisma.user.create({
-          data: {
-            fullName: 'Registered Patient Household',
-            phone: `TEMP-${Date.now()}`,
-            address: `${worker.serviceArea}, Maharashtra`,
-            village: worker.serviceArea,
-            serviceArea: worker.serviceArea,
-          },
-        });
-        familyMember = await prisma.familyMember.create({
-          data: {
-            userId: defaultUser.id,
-            fullName: 'Registered Patient',
-            age: '35',
-            gender: 'Female',
-            relationship: 'Self',
+    // Soft match by name within worker's service area (cuid mismatch / stale local id)
+    if (!familyMember && body.patientName) {
+      const name = String(body.patientName).trim();
+      if (name) {
+        familyMember = await prisma.familyMember.findFirst({
+          where: {
+            fullName: { equals: name, mode: 'insensitive' },
+            user: {
+              OR: [
+                { serviceArea: worker.serviceArea },
+                { village: worker.serviceArea },
+                { serviceArea: { contains: worker.serviceArea || '', mode: 'insensitive' } },
+              ],
+            },
           },
           include: { user: true },
+          orderBy: { updatedAt: 'desc' },
         });
       }
+    }
+
+    if (!familyMember) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Could not match this visit to a family member. Open the case from Assigned Visits and save again.',
+        },
+        { status: 400 }
+      );
     }
 
     // Determine geofence distance
@@ -152,6 +186,35 @@ export async function POST(request: Request) {
       }
     }
 
+    const weightNum = weight != null && weight !== '' ? Number(weight) : null;
+    const muacNum = muacCm != null && muacCm !== '' ? Number(muacCm) : null;
+    const ageMonths = ageInMonthsFromDob(familyMember.dateOfBirth);
+    // Only true malnutrition toggle / CDSS — do NOT treat referral as malnutrition
+    const nutritionAssess = assessNutritionRisk({
+      ageMonths,
+      weightKg: Number.isFinite(weightNum as number) ? (weightNum as number) : null,
+      muacCm: Number.isFinite(muacNum as number) ? (muacNum as number) : null,
+      feedingType: feedingType || feedingHistory || familyMember.feedingType,
+      explicitFlag: Boolean(malnutritionRisk),
+    });
+    const resolvedMalnutrition = Boolean(malnutritionRisk) || nutritionAssess.nutritionRisk;
+    const resolvedReferral = Boolean(referralNeeded);
+    const explicitFollowUp = isIsoDate(followUpDueDate) ? followUpDueDate.trim() : null;
+    const resolvedFollowUp =
+      explicitFollowUp ||
+      (resolvedMalnutrition
+        ? suggestNextCheckupDue(familyMember.dateOfBirth)
+        : null);
+
+    if (nutritionAssess.reasons.length > 0) {
+      const riskTag = `[Nutrition Risk: ${nutritionAssess.reasons.join('; ')}]`;
+      auditNotes = auditNotes ? `${auditNotes}\n${riskTag}` : riskTag;
+    }
+    if (resolvedReferral && !resolvedMalnutrition) {
+      const referralTag = '[Referral: PHC / Medical Officer follow-up — not a malnutrition flag]';
+      auditNotes = auditNotes ? `${auditNotes}\n${referralTag}` : referralTag;
+    }
+
     const visit = await prisma.visit.create({
       data: {
         familyMemberId: familyMember.id,
@@ -164,10 +227,16 @@ export async function POST(request: Request) {
         weight: weight || null,
         pregnant: Boolean(pregnant),
         vaccinationDue: Boolean(vaccinationDue),
-        malnutritionRisk: Boolean(malnutritionRisk),
-        highRisk: Boolean(highRisk),
+        malnutritionRisk: resolvedMalnutrition,
+        highRisk: Boolean(highRisk) || resolvedMalnutrition,
         symptoms: symptoms || null,
         notes: auditNotes || null,
+        lengthCm: lengthCm || null,
+        muacCm: muacCm || null,
+        feedingHistory: feedingHistory || feedingType || null,
+        nutritionNotes: nutritionNotes || null,
+        referralNeeded: resolvedReferral,
+        followUpDueDate: resolvedFollowUp,
         checkInTime: checkInTime ? new Date(checkInTime) : new Date(),
         checkOutTime: checkOutTime ? new Date(checkOutTime) : new Date(),
         checkInLatitude: checkInLatitude ? Number(checkInLatitude) : null,
@@ -181,67 +250,176 @@ export async function POST(request: Request) {
       },
     });
 
-    // If patient is flagged as high-risk, update familyMember record in database
-    if (highRisk && familyMember?.id) {
+    // Sync growth / nutrition flags onto family member (same profile — no duplicate)
+    if (familyMember?.id) {
       try {
+        const workerLabel = `${worker.fullName || 'ASHA'} (${worker.workerId || worker.id})`;
+        const wasAtRisk = familyMember.nutritionRisk;
+        const memberUpdate: Record<string, unknown> = {
+          ...(highRisk || resolvedMalnutrition ? { highRisk: true } : {}),
+          nutritionRisk: resolvedMalnutrition,
+          ...(weight ? { lastWeightKg: String(weight) } : {}),
+          ...(lengthCm ? { lastLengthCm: String(lengthCm) } : {}),
+          ...(feedingType ? { feedingType: String(feedingType) } : {}),
+          nextCheckupDue: resolvedFollowUp || familyMember.nextCheckupDue,
+          referralStatus: resolvedReferral
+            ? familyMember.referralStatus === 'RESOLVED'
+              ? 'PENDING'
+              : familyMember.referralStatus === 'NONE'
+                ? 'PENDING'
+                : familyMember.referralStatus
+            : familyMember.referralStatus,
+        };
+
+        if (resolvedMalnutrition) {
+          memberUpdate.nutritionRiskReasons =
+            nutritionAssess.reasons.join('; ') || 'Worker toggled Malnutrition / Growth Risk';
+          if (!wasAtRisk) {
+            memberUpdate.nutritionRiskFlaggedAt = new Date();
+            memberUpdate.nutritionRiskFlaggedBy = workerLabel;
+            memberUpdate.nutritionResolvedAt = null;
+            memberUpdate.nutritionResolvedBy = null;
+          } else if (!familyMember.nutritionRiskFlaggedBy) {
+            memberUpdate.nutritionRiskFlaggedAt = new Date();
+            memberUpdate.nutritionRiskFlaggedBy = workerLabel;
+          }
+        } else if (wasAtRisk && !resolvedMalnutrition) {
+          // Clear false RISK if this visit has no malnutrition (e.g. referral-only re-visit)
+          memberUpdate.nutritionRisk = false;
+          memberUpdate.nutritionRiskReasons = null;
+          memberUpdate.nutritionResolvedAt = new Date();
+          memberUpdate.nutritionResolvedBy = workerLabel;
+          if (!resolvedReferral) {
+            memberUpdate.referralStatus =
+              familyMember.referralStatus === 'PENDING' || familyMember.referralStatus === 'REFERRED'
+                ? 'RESOLVED'
+                : familyMember.referralStatus;
+          }
+        }
+
         await prisma.familyMember.update({
           where: { id: familyMember.id },
-          data: { highRisk: true },
+          data: memberUpdate as any,
         });
       } catch (err) {
-        console.warn('Could not update familyMember highRisk:', err);
+        console.warn('Could not update familyMember nutrition fields:', err);
       }
     }
 
-    // If appointment ID was associated, mark appointment as COMPLETED
+    // Close due/today appointments only — never wipe future scheduled follow-ups
+    const today = todayIsoDate();
+    const closeActiveDueAppointments = async (memberId: string, exceptId?: string) => {
+      const open = await prisma.appointmentRequest.findMany({
+        where: {
+          familyMemberId: memberId,
+          status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
+          ...(exceptId ? { id: { not: exceptId } } : {}),
+        },
+        select: { id: true, preferredDate: true },
+      });
+      const toClose = open
+        .filter((a) => !a.preferredDate || a.preferredDate <= today)
+        .map((a) => a.id);
+      if (toClose.length === 0) return;
+      await prisma.appointmentRequest.updateMany({
+        where: { id: { in: toClose } },
+        data: { status: 'COMPLETED', completedAt: new Date() },
+      });
+    };
+
     if (appointmentId) {
       try {
-        const updatedAppt = await prisma.appointmentRequest.update({
+        await prisma.appointmentRequest.update({
           where: { id: appointmentId },
           data: {
             status: 'COMPLETED',
             completedAt: new Date(),
           },
         });
-
-        // Close any lingering active duplicate appointments for this patient
-        if (updatedAppt.familyMemberId) {
-          await prisma.appointmentRequest.updateMany({
-            where: {
-              familyMemberId: updatedAppt.familyMemberId,
-              id: { not: updatedAppt.id },
-              status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
-            },
-            data: {
-              status: 'COMPLETED',
-              completedAt: new Date(),
-            },
-          });
+        if (familyMember?.id) {
+          await closeActiveDueAppointments(familyMember.id, String(appointmentId));
         }
       } catch {
         // Safe ignore
       }
     } else if (familyMember?.id) {
-      // If no appointmentId was explicitly sent, mark any active requests for this family member completed
       try {
-        await prisma.appointmentRequest.updateMany({
-          where: {
-            familyMemberId: familyMember.id,
-            status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
-          },
-          data: {
-            status: 'COMPLETED',
-            completedAt: new Date(),
-          },
-        });
+        await closeActiveDueAppointments(familyMember.id);
       } catch {
         // Safe ignore
       }
     }
 
+    // Auto-create follow-up case for the SAME worker when due date was set
+    let followUpAppointmentId: string | null = null;
+    const scheduleDate = explicitFollowUp || resolvedFollowUp;
+    if (familyMember?.id && isIsoDate(scheduleDate) && scheduleDate >= today) {
+      try {
+        const services = ['Follow-up Visit'];
+        if (resolvedMalnutrition) services.push('Nutrition / Growth Check');
+        if (resolvedReferral) services.push('PHC Referral Follow-up');
+
+        const existingFollowUp = await prisma.appointmentRequest.findFirst({
+          where: {
+            familyMemberId: familyMember.id,
+            workerId: worker.id,
+            preferredDate: scheduleDate,
+            status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
+          },
+        });
+
+        if (existingFollowUp) {
+          followUpAppointmentId = existingFollowUp.id;
+          await prisma.appointmentRequest.update({
+            where: { id: existingFollowUp.id },
+            data: {
+              workerId: worker.id,
+              status: 'ASSIGNED',
+              requestedServices: services,
+              priority:
+                resolvedMalnutrition || Boolean(highRisk) || resolvedReferral ? 'HIGH' : 'NORMAL',
+              preferredStartTime: existingFollowUp.preferredStartTime || '10:00',
+              preferredEndTime: existingFollowUp.preferredEndTime || '13:00',
+            },
+          });
+        } else {
+          const serviceArea =
+            familyMember.user?.serviceArea ||
+            familyMember.user?.village ||
+            worker.serviceArea ||
+            'Field';
+
+          const followUpAppt = await prisma.appointmentRequest.create({
+            data: {
+              userId: familyMember.userId,
+              familyMemberId: familyMember.id,
+              workerId: worker.id,
+              serviceArea,
+              requestedServices: services,
+              preferredDate: scheduleDate,
+              preferredStartTime: '10:00',
+              preferredEndTime: '13:00',
+              status: 'ASSIGNED',
+              priority:
+                resolvedMalnutrition || Boolean(highRisk) || resolvedReferral ? 'HIGH' : 'NORMAL',
+            },
+          });
+          followUpAppointmentId = followUpAppt.id;
+        }
+
+        if (followUpAppointmentId) {
+          await sendAssignmentEmailsForAppointment(followUpAppointmentId);
+        }
+      } catch (followUpErr) {
+        console.warn('Could not auto-create follow-up appointment:', followUpErr);
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      message: 'Field visit proof recorded and validated successfully.',
+      message: followUpAppointmentId
+        ? 'Visit saved. Follow-up visit auto-assigned to the same worker.'
+        : 'Field visit proof recorded and validated successfully.',
       visit: {
         id: visit.id,
         proofStatus: visit.proofStatus,
@@ -249,6 +427,8 @@ export async function POST(request: Request) {
         incentiveAmount: visit.incentiveAmount,
         incentiveStatus: visit.incentiveStatus,
       },
+      followUpAppointmentId,
+      followUpDueDate: scheduleDate || null,
     });
   } catch (error: any) {
     console.error('Error recording mobile visit:', error);

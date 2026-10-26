@@ -10,7 +10,7 @@ export async function GET(request: Request) {
 
   const apiData = {
     status: 'online',
-    service: 'SwasthyaSetu Central Healthcare API Engine',
+    service: 'SwasthSetu Central Healthcare API Engine',
     database: 'Neon PostgreSQL (Active)',
     timestamp: new Date().toISOString(),
     endpoints: {
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SwasthyaSetu Central API</title>
+  <title>SwasthSetu Central API</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -339,7 +339,7 @@ export async function GET(request: Request) {
         <div class="logo-badge">
           <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
         </div>
-        <div class="brand-title">SwasthyaSetu API</div>
+        <div class="brand-title">SwasthSetu API</div>
       </div>
       <div class="status-badge">
         <div class="status-dot"></div>

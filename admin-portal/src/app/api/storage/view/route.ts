@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     if (!key && url) {
       // Decode URL if needed
       const decodedUrl = decodeURIComponent(url);
-      const match = decodedUrl.match(/swasthyasetu-uploads\/(.+)$/);
+      const match = decodedUrl.match(/swasth(?:ya)?setu-uploads\/(.+)$/);
       if (match) {
         key = match[1];
       } else {

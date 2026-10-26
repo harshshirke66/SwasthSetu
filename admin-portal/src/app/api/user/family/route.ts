@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import {
+  ageLabelFromDob,
+  deriveMemberCategory,
+  generateChildHealthCardId,
+  suggestNextCheckupDue,
+} from '@/lib/child-nutrition';
 
 export async function GET(request: Request) {
   try {
@@ -18,11 +24,29 @@ export async function GET(request: Request) {
       include: {
         visits: {
           orderBy: { createdAt: 'desc' },
-          take: 5,
+          take: 20,
+          include: {
+            worker: { select: { fullName: true, workerId: true } },
+          },
         },
         appointments: {
-          orderBy: { createdAt: 'desc' },
-          take: 3,
+          where: {
+            status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED', 'COMPLETED'] },
+          },
+          orderBy: [{ preferredDate: 'asc' }, { createdAt: 'desc' }],
+          take: 15,
+          include: {
+            worker: {
+              select: {
+                id: true,
+                workerId: true,
+                fullName: true,
+                designation: true,
+                phone: true,
+                serviceArea: true,
+              },
+            },
+          },
         },
       },
       orderBy: { createdAt: 'asc' },
@@ -59,19 +83,54 @@ export async function POST(request: Request) {
       highRisk,
       healthId,
       notes,
+      // Newborn / child fields
+      isNewborn,
+      dateOfBirth,
+      guardianName,
+      guardianPhone,
+      birthWeight,
+      feedingType,
+      memberCategory: categoryInput,
     } = body;
 
-    if (!userId || !fullName || !age || !gender || !relationship) {
+    const newbornMode =
+      Boolean(isNewborn) ||
+      String(relationship || '')
+        .trim()
+        .toLowerCase() === 'newborn';
+
+    const missing: string[] = [];
+    if (!userId) missing.push('user account');
+    if (!fullName?.trim()) missing.push('full name');
+    if (!gender?.trim()) missing.push('gender');
+    if (!relationship?.trim() && !newbornMode) missing.push('relationship');
+    // Age is optional when newborn + DOB, or when DOB alone can derive age
+    if (!age && !dateOfBirth && !newbornMode) missing.push('age or date of birth');
+
+    if (missing.length > 0) {
       return NextResponse.json(
         {
           success: false,
-          error: 'User ID, full name, age, gender, and relationship are required.',
+          error: `Please fill: ${missing.join(', ')}.`,
         },
         { status: 400 }
       );
     }
 
-    // Verify user exists
+    if (newbornMode && !dateOfBirth) {
+      return NextResponse.json(
+        { success: false, error: 'Date of birth is required for newborn registration.' },
+        { status: 400 }
+      );
+    }
+
+    if (newbornMode && !guardianName?.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'Guardian name is required for newborn registration.' },
+        { status: 400 }
+      );
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
     });
@@ -83,8 +142,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Prevent duplicate: If relationship is "Self", verify only one Self exists
-    if (relationship.trim().toLowerCase() === 'self') {
+    const resolvedRelationship = newbornMode
+      ? 'Newborn'
+      : String(relationship || '').trim() || 'Child';
+
+    if (resolvedRelationship.toLowerCase() === 'self') {
       const existingSelf = await prisma.familyMember.findFirst({
         where: {
           userId,
@@ -103,12 +165,12 @@ export async function POST(request: Request) {
       }
     }
 
-    // Prevent duplicate: Same name and relationship already in family
+    const resolvedName = String(fullName || '').trim() || (newbornMode ? 'Baby (temporary)' : '');
     const existingMember = await prisma.familyMember.findFirst({
       where: {
         userId,
-        fullName: { equals: fullName.trim(), mode: 'insensitive' },
-        relationship: { equals: relationship.trim(), mode: 'insensitive' },
+        fullName: { equals: resolvedName, mode: 'insensitive' },
+        relationship: { equals: resolvedRelationship, mode: 'insensitive' },
       },
     });
 
@@ -116,34 +178,66 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: `A family member named "${fullName.trim()}" with relationship "${relationship.trim()}" is already registered.`,
+          error: `A family member named "${resolvedName}" with relationship "${resolvedRelationship}" is already registered.`,
           member: existingMember,
         },
         { status: 400 }
       );
     }
 
+    const memberCategory =
+      (categoryInput as string) ||
+      deriveMemberCategory(dateOfBirth || null, age || (newbornMode ? '0' : null));
+
+    const isChildTrack =
+      newbornMode ||
+      ['NEWBORN', 'INFANT', 'CHILD'].includes(memberCategory) ||
+      ['child', 'newborn', 'infant', 'son', 'daughter'].includes(
+        String(relationship).trim().toLowerCase()
+      );
+
+    const resolvedAge =
+      ageLabelFromDob(dateOfBirth || null, age ? String(age).trim() : '') ||
+      (newbornMode ? '0 mo (newborn)' : String(age).trim());
+
+    // Official ABHA only when caller supplies it — never auto-generate fake ABHA numbers
+    const officialAbha = healthId?.trim() || null;
+
+    const childHealthCardId = isChildTrack ? generateChildHealthCardId() : null;
+    const nextCheckupDue = isChildTrack ? suggestNextCheckupDue(dateOfBirth || null) : null;
+
     const member = await prisma.familyMember.create({
       data: {
         userId,
-        fullName: fullName.trim(),
-        age: String(age).trim(),
-        gender: gender.trim(),
-        relationship: relationship.trim(),
+        fullName: resolvedName,
+        age: resolvedAge || '0',
+        gender: String(gender || 'Female').trim(),
+        relationship: resolvedRelationship,
         bloodGroup: bloodGroup?.trim() || null,
-        phone: phone?.trim() || null,
-        pregnant: Boolean(pregnant),
+        phone: phone?.trim() || guardianPhone?.trim() || null,
+        pregnant: Boolean(pregnant) && !isChildTrack,
         highRisk: Boolean(highRisk),
-        healthId:
-          healthId?.trim() ||
-          `91-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`,
+        healthId: officialAbha,
         notes: notes?.trim() || null,
+        dateOfBirth: dateOfBirth?.trim() || null,
+        memberCategory,
+        guardianName: guardianName?.trim() || (isChildTrack ? user.fullName : null),
+        guardianPhone: guardianPhone?.trim() || (isChildTrack ? user.phone : null),
+        birthWeight: birthWeight?.trim() || null,
+        childHealthCardId,
+        feedingType: feedingType?.trim() || (newbornMode ? 'exclusive_breastfeeding' : null),
+        nutritionRisk: false,
+        nextCheckupDue,
+        referralStatus: 'NONE',
+        lastWeightKg: birthWeight?.trim() || null,
       },
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Family member added successfully.',
+      message: isChildTrack
+        ? 'Newborn / child registered. SwasthSetu child health card issued.'
+        : 'Family member added successfully.',
       member,
     });
   } catch (error: any) {
@@ -164,14 +258,13 @@ export async function DELETE(request: Request) {
     let memberId = searchParams.get('id');
     let userId = searchParams.get('userId');
 
-    // Also support JSON body if sent in payload
     if (!memberId || !userId) {
       try {
         const body = await request.clone().json();
         memberId = memberId || body.id || body.memberId;
         userId = userId || body.userId;
       } catch {
-        // Body might not be provided or empty
+        // Body might not be provided
       }
     }
 
@@ -182,7 +275,6 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Verify member exists and belongs to the user
     const member = await prisma.familyMember.findUnique({
       where: { id: memberId },
     });
@@ -201,18 +293,16 @@ export async function DELETE(request: Request) {
       );
     }
 
-    // Protection: Primary account holder ('Self') cannot be deleted
     if (member.relationship.trim().toLowerCase() === 'self') {
       return NextResponse.json(
         {
           success: false,
-          error: 'The primary household account holder (Self) cannot be deleted. You can edit their profile instead.',
+          error: 'The primary household account holder (Self) cannot be deleted.',
         },
         { status: 400 }
       );
     }
 
-    // Delete member (cascades to appointments, visits, vaccinations, prescriptions)
     await prisma.familyMember.delete({
       where: { id: memberId },
     });
@@ -233,4 +323,3 @@ export async function DELETE(request: Request) {
     );
   }
 }
-

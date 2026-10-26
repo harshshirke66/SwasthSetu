@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sendAssignmentEmailsForAppointment } from '@/lib/data-service';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -74,7 +75,8 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' },
     });
 
-    // Deduplicate appointments by familyMemberId (or citizen name) to prevent duplicate cards
+    // Deduplicate by citizen+village, but never hide an active follow-up behind a completed visit
+    const ACTIVE = new Set(['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED']);
     const deduplicatedMap = new Map<string, (typeof appointments)[0]>();
 
     for (const app of appointments) {
@@ -85,11 +87,27 @@ export async function GET(request: Request) {
 
       if (!existing) {
         deduplicatedMap.set(key, app);
-      } else {
-        // Prefer COMPLETED over ASSIGNED/REQUESTED so completed visits are accurately shown
-        if (app.status === 'COMPLETED' && existing.status !== 'COMPLETED') {
+        continue;
+      }
+
+      const appActive = ACTIVE.has(app.status);
+      const existingActive = ACTIVE.has(existing.status);
+
+      if (appActive && !existingActive) {
+        // Active follow-up / case beats a completed history card
+        deduplicatedMap.set(key, app);
+      } else if (appActive && existingActive) {
+        // Prefer soonest preferredDate, then newest
+        const appDate = app.preferredDate || '9999-99-99';
+        const existingDate = existing.preferredDate || '9999-99-99';
+        if (
+          appDate < existingDate ||
+          (appDate === existingDate && app.createdAt > existing.createdAt)
+        ) {
           deduplicatedMap.set(key, app);
         }
+      } else if (!appActive && !existingActive && app.createdAt > existing.createdAt) {
+        deduplicatedMap.set(key, app);
       }
     }
 
@@ -296,6 +314,10 @@ export async function POST(request: Request) {
       },
     });
 
+    if (assignedWorkerDbId) {
+      await sendAssignmentEmailsForAppointment(appointment.id);
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Patient and case registered successfully in Neon database.',
@@ -337,19 +359,29 @@ export async function PATCH(request: Request) {
       },
     });
 
-    // If marked completed, ensure any duplicate open requests for the same family member are also marked completed
+    // Close other due/today cases only — never wipe future scheduled follow-ups
     if (isCompleted && updated.familyMemberId) {
-      await prisma.appointmentRequest.updateMany({
+      const today = new Date().toISOString().slice(0, 10);
+      const open = await prisma.appointmentRequest.findMany({
         where: {
           familyMemberId: updated.familyMemberId,
           id: { not: updated.id },
           status: { in: ['REQUESTED', 'ASSIGNED', 'WORKER_CONFIRMED'] },
         },
-        data: {
-          status: 'COMPLETED',
-          completedAt: new Date(),
-        },
+        select: { id: true, preferredDate: true },
       });
+      const toClose = open
+        .filter((a) => !a.preferredDate || a.preferredDate <= today)
+        .map((a) => a.id);
+      if (toClose.length > 0) {
+        await prisma.appointmentRequest.updateMany({
+          where: { id: { in: toClose } },
+          data: {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+          },
+        });
+      }
     }
 
     return NextResponse.json({

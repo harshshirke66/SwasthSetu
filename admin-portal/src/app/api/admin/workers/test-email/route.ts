@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
     const result = await sendWorkerApprovalEmail({
       to: targetEmail,
-      workerName: body.workerName || 'SwasthyaSetu Test Health Worker',
+      workerName: body.workerName || 'SwasthSetu Test Health Worker',
       workerId: body.workerId || 'SS-W-TEST',
       password: 'worker123_test',
       serviceArea: 'Test Health Ward / Andheri',
