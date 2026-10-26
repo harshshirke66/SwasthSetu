@@ -739,19 +739,6 @@ export default function HomeScreen() {
             })}
           </View>
         )}
-
-        {/* National Health Mission Assurance Trust Card */}
-        <View style={styles.trustBanner}>
-          <View style={styles.trustIconCircle}>
-            <Ionicons name="shield-checkmark" size={20} color="#0F766E" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.trustBannerTitle}>Doorstep Public Health Assurance</Text>
-            <Text style={styles.trustBannerText}>
-              All doorstep healthcare visits, maternal tracking, and childhood vaccinations are 100% free under public health initiatives.
-            </Text>
-          </View>
-        </View>
       </View>
 
       {/* Household Profile & Sign Out Confirmation Modal */}
