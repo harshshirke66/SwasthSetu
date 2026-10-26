@@ -44,6 +44,9 @@ type Props = {
   onChange: (ymd: string) => void;
   label?: string;
   maximumDate?: Date;
+  yearsCount?: number;
+  placeholder?: string;
+  fieldStyle?: any;
 };
 
 export default function DobPicker({
@@ -51,11 +54,14 @@ export default function DobPicker({
   onChange,
   label = 'Date of birth',
   maximumDate = new Date(),
+  yearsCount = 100,
+  placeholder = 'Select date of birth',
+  fieldStyle,
 }: Props) {
   const initial = parseYmd(value) || {
-    y: maximumDate.getFullYear(),
-    m: maximumDate.getMonth(),
-    d: maximumDate.getDate(),
+    y: maximumDate.getFullYear() - 25,
+    m: 0,
+    d: 1,
   };
   const [open, setOpen] = useState(false);
   const [y, setY] = useState(initial.y);
@@ -64,10 +70,11 @@ export default function DobPicker({
 
   const years = useMemo(() => {
     const maxY = maximumDate.getFullYear();
+    const count = yearsCount ?? 100;
     const list: number[] = [];
-    for (let i = maxY; i >= maxY - 6; i--) list.push(i);
+    for (let i = maxY; i >= maxY - count; i--) list.push(i);
     return list;
-  }, [maximumDate]);
+  }, [maximumDate, yearsCount]);
 
   const maxDay = daysInMonth(y, m);
   const safeD = Math.min(d, maxDay);
@@ -100,7 +107,7 @@ export default function DobPicker({
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <TouchableOpacity style={styles.field} onPress={openPicker} activeOpacity={0.85}>
+      <TouchableOpacity style={[styles.field, fieldStyle]} onPress={openPicker} activeOpacity={0.85}>
         <Ionicons name="calendar-outline" size={18} color={colors.primary} />
         <Text style={[styles.fieldText, !value && styles.placeholder]}>
           {formatDisplay(value)}

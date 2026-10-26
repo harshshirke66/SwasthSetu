@@ -186,6 +186,7 @@ export async function registerCitizen(formData: {
   locationAccuracy?: number | null;
   gender?: string;
   age?: string;
+  dob?: string;
 }): Promise<{ success: boolean; user?: UserProfile; primaryMemberId?: string; error?: string }> {
   const baseUrl = getApiBaseUrl();
   console.log('[API] Citizen registration to:', `${baseUrl}/api/user/auth/register`);

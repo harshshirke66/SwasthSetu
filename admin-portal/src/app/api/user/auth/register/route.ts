@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       locationAccuracy,
       gender,
       age,
+      dob,
     } = body;
 
     if (!fullName || !phone || !village || !address) {
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
         relationship: 'Self',
         gender: gender || 'Not Specified',
         age: age ? String(age) : '30',
+        dateOfBirth: dob ? String(dob).trim() : null,
         phone: user.phone,
         healthId: autoAbha,
       },

@@ -17,11 +17,25 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import DobPicker from '../components/DobPicker';
 import StatusModal from '../components/StatusModal';
 import { colors, radius, shadow, spacing } from '../constants/theme';
 import { registerCitizen } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Language, useLanguage } from '../lib/i18n';
+
+function calculateAgeFromDob(ymd: string): string {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
+  const [ys, ms, ds] = ymd.split('-').map(Number);
+  const birth = new Date(ys, ms - 1, ds);
+  const today = new Date();
+  let calculated = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    calculated--;
+  }
+  return String(Math.max(0, calculated));
+}
 
 export default function RegisterScreen() {
   const { login } = useAuth();
@@ -37,7 +51,16 @@ export default function RegisterScreen() {
   const [pincode, setPincode] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
   const [gender, setGender] = useState('Female');
-  const [age, setAge] = useState('');
+  const [dob, setDob] = useState('1998-05-15');
+  const [age, setAge] = useState('28');
+
+  const handleDobChange = (selectedDob: string) => {
+    setDob(selectedDob);
+    const calculated = calculateAgeFromDob(selectedDob);
+    if (calculated) {
+      setAge(calculated);
+    }
+  };
 
   // GPS coordinates
   const [latitude, setLatitude] = useState<number | null>(null);
@@ -140,6 +163,7 @@ export default function RegisterScreen() {
         locationAccuracy,
         gender,
         age: age.trim() || '28',
+        dob: dob.trim() || undefined,
       });
 
       if (res.success) {
@@ -271,60 +295,69 @@ export default function RegisterScreen() {
               </View>
             </View>
 
-            {/* Age & Gender Row */}
+            {/* Date of Birth & Auto-calculated Age Row */}
             <View style={styles.row}>
-              <View style={[styles.inputGroup, { flex: 0.9, marginRight: 8 }]}>
-                <Text style={styles.inputLabel}>
-                  {language === 'mr' ? 'वय *' : language === 'hi' ? 'आयु *' : 'Age *'}
-                </Text>
-                <View style={styles.inputWrapper}>
-                  <TextInput
-                    style={[styles.input, { textAlign: 'center', fontWeight: '700' }]}
-                    placeholder="28"
-                    placeholderTextColor="#94A3B8"
-                    keyboardType="number-pad"
-                    maxLength={3}
-                    value={age}
-                    onChangeText={(val) => setAge(val.replace(/\D/g, '').slice(0, 3))}
-                  />
+              <View style={[styles.inputGroup, { flex: 1.6, marginRight: 8 }]}>
+                <DobPicker
+                  value={dob}
+                  onChange={handleDobChange}
+                  label={language === 'mr' ? 'जन्मतारीख (DOB) *' : language === 'hi' ? 'जन्म तिथि (DOB) *' : 'Date of Birth (DOB) *'}
+                  placeholder="Select DOB"
+                  yearsCount={100}
+                  fieldStyle={styles.dobFieldCustom}
+                />
+              </View>
+
+              <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.inputLabel}>
+                    {language === 'mr' ? 'वय' : language === 'hi' ? 'आयु' : 'Age'}
+                  </Text>
+                  <View style={styles.autoBadge}>
+                    <Text style={styles.autoBadgeText}>Auto</Text>
+                  </View>
+                </View>
+                <View style={[styles.inputWrapper, styles.ageWrapper]}>
+                  <Text style={styles.ageValueText}>{age ? `${age}` : '--'}</Text>
                   <Text style={styles.suffixText}>yrs</Text>
                 </View>
               </View>
+            </View>
 
-              <View style={[styles.inputGroup, { flex: 2.1, marginLeft: 8 }]}>
-                <Text style={styles.inputLabel}>
-                  {language === 'mr' ? 'लिंग *' : language === 'hi' ? 'लिंग *' : 'Gender *'}
-                </Text>
-                <View style={styles.genderRow}>
-                  {[
-                    { label: 'Female', mr: 'स्त्री', hi: 'महिला' },
-                    { label: 'Male', mr: 'पुरुष', hi: 'पुरुष' },
-                    { label: 'Other', mr: 'इतर', hi: 'अन्य' },
-                  ].map((g) => {
-                    const isSelected = gender === g.label;
-                    const displayLabel = language === 'mr' ? g.mr : language === 'hi' ? g.hi : g.label;
-                    return (
-                      <TouchableOpacity
-                        key={g.label}
-                        onPress={() => setGender(g.label)}
+            {/* Gender Selection */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>
+                {language === 'mr' ? 'लिंग *' : language === 'hi' ? 'लिंग *' : 'Gender *'}
+              </Text>
+              <View style={styles.genderRow}>
+                {[
+                  { label: 'Female', mr: 'स्त्री', hi: 'महिला' },
+                  { label: 'Male', mr: 'पुरुष', hi: 'पुरुष' },
+                  { label: 'Other', mr: 'इतर', hi: 'अन्य' },
+                ].map((g) => {
+                  const isSelected = gender === g.label;
+                  const displayLabel = language === 'mr' ? g.mr : language === 'hi' ? g.hi : g.label;
+                  return (
+                    <TouchableOpacity
+                      key={g.label}
+                      onPress={() => setGender(g.label)}
+                      style={[
+                        styles.genderChip,
+                        isSelected && styles.genderChipActive,
+                      ]}
+                      activeOpacity={0.7}
+                    >
+                      <Text
                         style={[
-                          styles.genderChip,
-                          isSelected && styles.genderChipActive,
+                          styles.genderChipText,
+                          isSelected && styles.genderChipTextActive,
                         ]}
-                        activeOpacity={0.7}
                       >
-                        <Text
-                          style={[
-                            styles.genderChipText,
-                            isSelected && styles.genderChipTextActive,
-                          ]}
-                        >
-                          {displayLabel}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
+                        {displayLabel}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 
@@ -956,6 +989,38 @@ const styles = StyleSheet.create({
   genderChipTextActive: {
     color: '#0F766E',
     fontWeight: '800',
+  },
+  dobFieldCustom: {
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 12,
+  },
+  autoBadge: {
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: radius.pill,
+  },
+  autoBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#065F46',
+  },
+  ageWrapper: {
+    backgroundColor: '#F0FDFA',
+    borderColor: '#99F6E4',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  ageValueText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#0F766E',
+    textAlign: 'center',
+    marginRight: 2,
   },
   gpsCard: {
     borderRadius: 16,
