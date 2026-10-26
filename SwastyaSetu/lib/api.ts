@@ -25,7 +25,7 @@ export function getApiBaseUrl(): string {
     return envUrl.trim().replace(/\/+$/, '');
   }
 
-  return 'https://swastyasetuportal.vercel.app';
+  return 'https://swasthsetuportal.vercel.app';
 }
 
 export const API_BASE_URL = getApiBaseUrl();
@@ -56,7 +56,7 @@ export async function loginWithBackend(
   const baseUrl = getApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 7000);
+    const timeout = setTimeout(() => controller.abort(), 20000);
 
     const response = await fetch(`${baseUrl}/api/mobile/login`, {
       method: 'POST',
@@ -74,6 +74,14 @@ export async function loginWithBackend(
       await AsyncStorage.setItem('current_worker', JSON.stringify(data.worker));
       if (data.token) {
         await AsyncStorage.setItem('worker_token', data.token);
+      }
+      // Register Expo push token so admin can send remote assignment alerts
+      try {
+        const { registerWorkerPushToken } = await import('./notifications');
+        const id = data.worker.id || data.worker.workerId;
+        if (id) void registerWorkerPushToken(id);
+      } catch {
+        // non-fatal
       }
     }
 
@@ -115,7 +123,8 @@ export async function submitWorkerApplication(formData: {
   const baseUrl = getApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    // Profile photo is base64 — needs a longer window than plain JSON calls
+    const timeout = setTimeout(() => controller.abort(), 60000);
 
     const response = await fetch(`${baseUrl}/api/mobile/register`, {
       method: 'POST',
@@ -127,12 +136,23 @@ export async function submitWorkerApplication(formData: {
     });
 
     clearTimeout(timeout);
-    return await response.json();
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok && !data?.error) {
+      return {
+        success: false,
+        error: `Server error (${response.status}). Please try again in a moment.`,
+      };
+    }
+    return data;
   } catch (error: any) {
     console.error('Registration API error:', error);
+    const isAbort = error?.name === 'AbortError' || /aborted/i.test(String(error?.message || ''));
     return {
       success: false,
-      error: 'Unable to connect to Admin Portal. Please check your network connection.',
+      error: isAbort
+        ? 'Upload timed out while sending your photo. Use a clearer/smaller selfie and try again on a stronger network.'
+        : `Unable to reach Admin Portal (${baseUrl}). Check internet and try again.`,
     };
   }
 }
@@ -183,11 +203,19 @@ export async function createPatientOnBackend(patientData: any): Promise<{ succes
   }
 }
 
-export async function submitVisitProofToBackend(visitData: any): Promise<{ success: boolean; visit?: any; error?: string }> {
+export async function submitVisitProofToBackend(visitData: any): Promise<{
+  success: boolean;
+  visit?: any;
+  followUpAppointmentId?: string | null;
+  followUpDueDate?: string | null;
+  message?: string;
+  error?: string;
+}> {
   const baseUrl = getApiBaseUrl();
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    // Longer timeout — visit save may also create follow-up + send email/push
+    const timeout = setTimeout(() => controller.abort(), 25000);
 
     const response = await fetch(`${baseUrl}/api/mobile/visits`, {
       method: 'POST',

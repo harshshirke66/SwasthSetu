@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SwasthyaSetu-Worker",
-    "slug": "SwasthyaSetu-Worker",
+    "name": "SwasthSetu-Worker",
+    "slug": "SwasthSetu-Worker",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,7 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "SwasthyaSetu needs the microphone so ASHA workers can fill visit forms by speaking."
+        "NSMicrophoneUsageDescription": "SwasthSetu needs the microphone so ASHA workers can fill visit forms by speaking."
       }
     },
     "androidStatusBar": {
@@ -60,27 +60,27 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow SwasthyaSetu to use the microphone for voice form filling."
+          "microphonePermission": "Allow SwasthSetu to use the microphone for voice form filling."
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#0D9488"
+          "color": "#0D9488",
+          "defaultChannel": "worker-sync-reminders"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow SwasthyaSetu to access photos for patient records.",
-          "cameraPermission": "Allow SwasthyaSetu to access camera for prescription photography."
+          "photosPermission": "Allow SwasthSetu to access photos for patient records.",
+          "cameraPermission": "Allow SwasthSetu to access camera for prescription photography."
         }
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
       "router": {},
