@@ -17,7 +17,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing } from '../../constants/theme';
-import { deleteFamilyMember, FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../../lib/api';
+import {
+  deleteFamilyMember,
+  FamilyMember,
+  fetchFamilyMembers,
+  getStoredUser,
+  isChildTrackMember,
+  UserProfile,
+} from '../../lib/api';
 import { translateGender, translateRelationship, translateRelationshipBadge, useLanguage } from '../../lib/i18n';
 
 function getInitials(name?: string | null): string {
@@ -336,8 +343,24 @@ export default function FamilyScreen() {
                   </View>
 
                   {/* Health Badges */}
-                  {(member.pregnant || member.highRisk || member.healthId) && (
+                  {(member.pregnant ||
+                    member.highRisk ||
+                    member.healthId ||
+                    isChildTrackMember(member) ||
+                    member.nutritionRisk) && (
                     <View style={styles.badgeRow}>
+                      {isChildTrackMember(member) && (
+                        <View style={styles.healthIdBadge}>
+                          <Ionicons name="happy-outline" size={12} color="#0F766E" />
+                          <Text style={styles.healthIdBadgeText}>Child</Text>
+                        </View>
+                      )}
+                      {member.nutritionRisk && (
+                        <View style={styles.highRiskBadge}>
+                          <Ionicons name="nutrition" size={12} color="#DC2626" />
+                          <Text style={styles.highRiskBadgeText}>Nutrition risk</Text>
+                        </View>
+                      )}
                       {member.pregnant && (
                         <View style={styles.pregnantBadge}>
                           <Ionicons name="heart" size={12} color="#BE185D" />
@@ -389,7 +412,21 @@ export default function FamilyScreen() {
                       <TouchableOpacity
                         style={styles.bookCheckupBtn}
                         activeOpacity={0.8}
-                        onPress={() => router.push('/book-service')}
+                        onPress={() =>
+                          router.push(
+                            isChildTrackMember(member)
+                              ? ({
+                                  pathname: '/book-service',
+                                  params: {
+                                    familyMemberId: member.id,
+                                    prefillServices:
+                                      'Newborn Check-up,Growth Monitoring,Nutrition Counselling',
+                                    priority: 'HIGH',
+                                  },
+                                } as any)
+                              : ('/book-service' as any)
+                          )
+                        }
                       >
                         <Ionicons name="calendar-outline" size={13} color="#0F766E" />
                         <Text style={styles.bookCheckupBtnText}>{t.bookVisitAction}</Text>

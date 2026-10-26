@@ -455,7 +455,7 @@ export default function AiTriageScreen() {
                 ? 'स्वायत्त मशीन लर्निंग निदान सेवा'
                 : language === 'hi'
                 ? 'मशीन लर्निंग स्वचालित प्राथमिक स्क्रीनिंग'
-                : 'Powered by SwasthyaSetu ML Engine'}
+                : 'Powered by SwasthSetu ML Engine'}
             </Text>
           </View>
 

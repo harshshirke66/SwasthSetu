@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,6 +11,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -20,11 +21,83 @@ import {
   FamilyMember,
   fetchFamilyMembers,
   getStoredUser,
+  isChildTrackMember,
   UserProfile,
 } from '../lib/api';
 import { useLanguage, translateLocation, translateService, translateRelationship } from '../lib/i18n';
 
+/** Why the household is requesting this doorstep visit */
+const VISIT_REASONS = [
+  {
+    id: 'newborn',
+    label: 'Newborn / infant check-up',
+    tip: 'ASHA will check weight, length, feeding and newborn wellness at home.',
+    services: ['Newborn Check-up', 'Growth Monitoring', 'Nutrition Counselling'],
+  },
+  {
+    id: 'vaccine',
+    label: 'Child vaccination',
+    tip: 'For UIP immunization doses only — choose this when vaccines are due.',
+    services: ['Child Vaccination'],
+  },
+  {
+    id: 'nutrition',
+    label: 'Growth / nutrition concern',
+    tip: 'For low weight, feeding issues or MUAC / malnutrition follow-up.',
+    services: ['Growth Monitoring', 'Nutrition Counselling'],
+  },
+  {
+    id: 'vitals',
+    label: 'Fever / general illness',
+    tip: 'BP, SpO₂, pulse and temperature screening for fever or general sickness.',
+    services: ['General Vitals Screening'],
+  },
+  {
+    id: 'anc',
+    label: 'Pregnancy / ANC care',
+    tip: 'Antenatal checkup, BP monitoring and maternal counselling.',
+    services: ['Antenatal / Pregnancy Care'],
+  },
+  {
+    id: 'followup',
+    label: 'Follow-up after treatment',
+    tip: 'Recovery check after previous treatment or medicine review.',
+    services: ['Follow-up / Medication Review'],
+  },
+  {
+    id: 'elderly',
+    label: 'Elderly checkup',
+    tip: 'Geriatric vitals, mobility and chronic care review.',
+    services: ['Elderly Geriatric Checkup'],
+  },
+  {
+    id: 'other',
+    label: 'Other reason',
+    tip: 'Write a short note so the ASHA worker knows why they are visiting.',
+    services: [] as string[],
+  },
+];
+
+/** Smart suggestions from the selected family member profile */
+function getSuggestedReasonIds(member?: FamilyMember | null): string[] {
+  if (!member) return ['vitals', 'followup'];
+  const ids: string[] = [];
+  if (isChildTrackMember(member) || member.nutritionRisk || member.childHealthCardId) {
+    ids.push('newborn', 'nutrition', 'vaccine');
+  }
+  if (member.pregnant) ids.push('anc');
+  const ageNum = parseFloat(String(member.age || ''));
+  if (Number.isFinite(ageNum) && ageNum >= 60) ids.push('elderly');
+  if (member.highRisk && !ids.includes('vitals')) ids.push('vitals');
+  if (ids.length === 0) ids.push('vitals', 'followup');
+  // Unique, max 3 suggestions
+  return Array.from(new Set(ids)).slice(0, 3);
+}
+
 export const SERVICES_CATALOG = [
+  { id: 'newborn', title: 'Newborn Check-up', icon: 'happy', desc: 'First doorstep newborn / infant wellness visit' },
+  { id: 'growth', title: 'Growth Monitoring', icon: 'analytics', desc: 'Length/height, weight and MUAC growth tracking' },
+  { id: 'nutrition-counselling', title: 'Nutrition Counselling', icon: 'leaf', desc: 'Feeding history, IYCF advice and risk flags' },
   { id: 'vaccination', title: 'Child Vaccination', icon: 'shield-checkmark', desc: 'Govt UIP immunization doses & growth check' },
   { id: 'antenatal', title: 'Antenatal / Pregnancy Care', icon: 'heart', desc: 'Maternal health, blood pressure, TT booster' },
   { id: 'vitals', title: 'General Vitals Screening', icon: 'pulse', desc: 'BP, SpO2, pulse, and temperature monitoring' },
@@ -34,6 +107,27 @@ export const SERVICES_CATALOG = [
 ];
 
 export const getLocalizedServices = (lang: string) => [
+  {
+    id: 'newborn',
+    title: lang === 'mr' ? 'नवजात तपासणी' : lang === 'hi' ? 'नवजात जांच' : 'Newborn Check-up',
+    canonical: 'Newborn Check-up',
+    icon: 'happy',
+    desc: 'First doorstep newborn / infant wellness visit',
+  },
+  {
+    id: 'growth',
+    title: lang === 'mr' ? 'वाढ निरीक्षण' : lang === 'hi' ? 'विकास निगरानी' : 'Growth Monitoring',
+    canonical: 'Growth Monitoring',
+    icon: 'analytics',
+    desc: 'Length/height, weight and MUAC growth tracking',
+  },
+  {
+    id: 'nutrition-counselling',
+    title: lang === 'mr' ? 'पोषण सल्ला' : lang === 'hi' ? 'पोषण परामर्श' : 'Nutrition Counselling',
+    canonical: 'Nutrition Counselling',
+    icon: 'leaf',
+    desc: 'Feeding history, IYCF advice and risk flags',
+  },
   {
     id: 'vaccination',
     title: lang === 'mr' ? 'बाल लसीकरण' : lang === 'hi' ? 'बाल टीकाकरण' : 'Child Vaccination',
@@ -170,23 +264,65 @@ function getDatesConfig() {
 import StatusModal from '../components/StatusModal';
 
 export default function BookServiceScreen() {
-  const { familyMemberId, service } = useLocalSearchParams<{ familyMemberId?: string; service?: string }>();
+  const {
+    familyMemberId,
+    memberId,
+    service,
+    prefillServices,
+    priority: priorityParam,
+  } = useLocalSearchParams<{
+    familyMemberId?: string;
+    memberId?: string;
+    service?: string;
+    prefillServices?: string;
+    priority?: string;
+  }>();
+  const resolvedMemberId = familyMemberId || memberId || '';
   const { t, tName, language } = useLanguage();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
-  const [selectedMemberId, setSelectedMemberId] = useState<string>(familyMemberId || '');
+  const [selectedMemberId, setSelectedMemberId] = useState<string>(resolvedMemberId);
 
   const localizedServices = getLocalizedServices(language);
 
-  const getMatchedServiceName = (svcParam?: string): string => {
-    if (!svcParam) return 'Child Vaccination';
+  const getMatchedServiceName = (svcParam?: string): string | null => {
+    if (!svcParam?.trim()) return null;
     const found = SERVICES_CATALOG.find(
       (s) =>
         s.id.toLowerCase() === svcParam.toLowerCase() ||
         s.title.toLowerCase().includes(svcParam.toLowerCase()) ||
         svcParam.toLowerCase().includes(s.title.toLowerCase())
     );
-    return found ? found.title : svcParam;
+    return found ? found.title : svcParam.trim();
+  };
+
+  const inferReasonFromServices = (services: string[]): string => {
+    const joined = services.join(' ').toLowerCase();
+    if (joined.includes('newborn') || joined.includes('growth') || joined.includes('nutrition counselling')) {
+      return 'newborn';
+    }
+    if (joined.includes('vaccination')) return 'vaccine';
+    if (joined.includes('antenatal') || joined.includes('pregnancy')) return 'anc';
+    if (joined.includes('elderly')) return 'elderly';
+    if (joined.includes('follow-up') || joined.includes('medication')) return 'followup';
+    if (joined.includes('nutrition')) return 'nutrition';
+    if (joined.includes('vitals')) return 'vitals';
+    return '';
+  };
+
+  const getInitialServices = (): string[] => {
+    if (prefillServices) {
+      return String(prefillServices)
+        .split(',')
+        .map((s) => getMatchedServiceName(s.trim()))
+        .filter(Boolean) as string[];
+    }
+    if (service) {
+      const matched = getMatchedServiceName(service);
+      return matched ? [matched] : [];
+    }
+    // No default — user must pick visit reason (was wrongly defaulting to Child Vaccination)
+    return [];
   };
 
   const datesConfig = getDatesConfig();
@@ -203,7 +339,13 @@ export default function BookServiceScreen() {
     return TIME_SLOTS[0];
   };
 
-  const [selectedServices, setSelectedServices] = useState<string[]>([getMatchedServiceName(service)]);
+  const [selectedServices, setSelectedServices] = useState<string[]>(getInitialServices());
+  const [visitReasonId, setVisitReasonId] = useState<string>(() =>
+    inferReasonFromServices(getInitialServices())
+  );
+  const [otherReasonText, setOtherReasonText] = useState('');
+  const bookingPriority =
+    priorityParam === 'HIGH' || priorityParam === 'CRITICAL' ? priorityParam : 'NORMAL';
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot>(getInitialSlot());
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -293,9 +435,26 @@ export default function BookServiceScreen() {
 
   useEffect(() => {
     if (service) {
-      setSelectedServices([getMatchedServiceName(service)]);
+      const matched = getMatchedServiceName(service);
+      if (matched) {
+        setSelectedServices([matched]);
+        setVisitReasonId(inferReasonFromServices([matched]));
+      }
     }
   }, [service]);
+
+  const applyVisitReason = (reasonId: string) => {
+    setVisitReasonId(reasonId);
+    const reason = VISIT_REASONS.find((r) => r.id === reasonId);
+    if (!reason) return;
+    if (reason.services.length > 0) {
+      setSelectedServices(reason.services);
+    } else {
+      // Other — clear auto services; user can pick manually + write reason
+      setSelectedServices([]);
+    }
+    if (reasonId !== 'other') setOtherReasonText('');
+  };
 
   // Custom Success Modal
   const [successModalVisible, setSuccessModalVisible] = useState(false);
@@ -402,11 +561,36 @@ export default function BookServiceScreen() {
       return;
     }
 
+    if (!visitReasonId) {
+      setInfoModalConfig({
+        badgeTag: 'REASON REQUIRED',
+        title: 'Why is this visit needed?',
+        message:
+          'Please select the reason for this doorstep visit (e.g. newborn check-up, vaccination, fever). Child Vaccination is not selected by default.',
+        primaryBtn: 'Got It',
+        onPrimary: () => setInfoModalVisible(false),
+      });
+      setInfoModalVisible(true);
+      return;
+    }
+
+    if (visitReasonId === 'other' && !otherReasonText.trim()) {
+      setInfoModalConfig({
+        badgeTag: 'REASON REQUIRED',
+        title: 'Describe the visit reason',
+        message: 'Please write a short reason so the ASHA worker knows why they are visiting.',
+        primaryBtn: 'Got It',
+        onPrimary: () => setInfoModalVisible(false),
+      });
+      setInfoModalVisible(true);
+      return;
+    }
+
     if (selectedServices.length === 0) {
       setInfoModalConfig({
         badgeTag: 'SERVICE REQUIRED',
         title: 'Select Healthcare Service',
-        message: 'Please choose at least one healthcare service for the visiting ASHA worker.',
+        message: 'Please choose at least one healthcare service that matches your visit reason.',
         primaryBtn: 'Got It',
         onPrimary: () => setInfoModalVisible(false),
       });
@@ -426,13 +610,25 @@ export default function BookServiceScreen() {
       }
       const dateString = dateObj.toISOString().split('T')[0];
 
+      const reasonLabel =
+        visitReasonId === 'other'
+          ? otherReasonText.trim()
+          : VISIT_REASONS.find((r) => r.id === visitReasonId)?.label || visitReasonId;
+
+      // Include reason so ASHA / admin see why the visit was requested (not just a default vaccine tag)
+      const servicesWithReason = [
+        ...selectedServices,
+        `Visit reason: ${reasonLabel}`,
+      ];
+
       const res = await bookAppointmentRequest({
         userId: user.id,
         familyMemberId: selectedMemberId,
-        requestedServices: selectedServices,
+        requestedServices: servicesWithReason,
         preferredDate: dateString,
         preferredStartTime: selectedSlot.start,
         preferredEndTime: selectedSlot.end,
+        priority: bookingPriority,
         latitude: doorstepGps?.lat ?? (user.latitude ? Number(user.latitude) : null),
         longitude: doorstepGps?.lng ?? (user.longitude ? Number(user.longitude) : null),
         locationAccuracy: doorstepGps?.accuracy ?? (user.locationAccuracy ? Number(user.locationAccuracy) : null),
@@ -453,6 +649,16 @@ export default function BookServiceScreen() {
   };
 
   const selectedMember = familyMembers.find((m) => m.id === selectedMemberId);
+
+  const suggestedReasonIds = useMemo(
+    () => getSuggestedReasonIds(selectedMember),
+    [selectedMember]
+  );
+  const suggestedReasons = useMemo(
+    () => VISIT_REASONS.filter((r) => suggestedReasonIds.includes(r.id)),
+    [suggestedReasonIds]
+  );
+  const selectedReasonMeta = VISIT_REASONS.find((r) => r.id === visitReasonId);
 
   if (loading) {
     return (
@@ -543,13 +749,118 @@ export default function BookServiceScreen() {
           )}
         </View>
 
-        {/* 2. Healthcare Service Needed */}
+        {/* 2. Visit reason — required so Child Vaccination is not assumed */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>
-            {language === 'mr' ? '२. आवश्यक आरोग्य सेवा' : language === 'hi' ? '2. आवश्यक स्वास्थ्य सेवाएं' : '2. Required Healthcare Services'}
+            {language === 'mr'
+              ? '२. भेटीचे कारण काय आहे?'
+              : language === 'hi'
+                ? '2. इस भेंट का कारण क्या है?'
+                : '2. Why do you need this visit?'}
           </Text>
           <Text style={styles.subtext}>
-            {language === 'mr' ? 'तुम्ही या भेटीसाठी एकापेक्षा जास्त सेवा निवडू शकता:' : language === 'hi' ? 'आप इस भेंट के लिए एक से अधिक सेवाएं चुन सकते हैं:' : 'You may select multiple services for this visit:'}
+            {language === 'mr'
+              ? 'कृपया कारण निवडा — बाल लसीकरण डीफॉल्ट नाही. खाली सूचना दिल्या आहेत.'
+              : language === 'hi'
+                ? 'कृपया कारण चुनें — बाल टीकाकरण डिफ़ॉल्ट नहीं है। नीचे सुझाव दिए गए हैं।'
+                : 'Pick a reason first — Child Vaccination is not assumed. Suggestions below are based on who you selected.'}
+          </Text>
+
+          {suggestedReasons.length > 0 ? (
+            <View style={styles.suggestBox}>
+              <View style={styles.suggestHeader}>
+                <Ionicons name="sparkles" size={16} color={colors.primary} />
+                <Text style={styles.suggestTitle}>
+                  {selectedMember
+                    ? `Suggested for ${tName(selectedMember.fullName)}`
+                    : 'Suggested for you'}
+                </Text>
+              </View>
+              {suggestedReasons.map((reason) => {
+                const active = visitReasonId === reason.id;
+                return (
+                  <TouchableOpacity
+                    key={`sug-${reason.id}`}
+                    style={[styles.suggestCard, active && styles.suggestCardActive]}
+                    onPress={() => applyVisitReason(reason.id)}
+                    activeOpacity={0.88}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.suggestCardTitle, active && styles.suggestCardTitleActive]}>
+                        {reason.label}
+                      </Text>
+                      <Text style={styles.suggestCardTip}>{reason.tip}</Text>
+                    </View>
+                    <Ionicons
+                      name={active ? 'checkmark-circle' : 'arrow-forward-circle-outline'}
+                      size={22}
+                      color={active ? colors.primary : colors.inkFaint}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
+          <Text style={styles.allReasonsLabel}>
+            {language === 'mr' ? 'इतर सर्व कारणे' : language === 'hi' ? 'अन्य सभी कारण' : 'All visit reasons'}
+          </Text>
+          <View style={styles.reasonGrid}>
+            {VISIT_REASONS.map((reason) => {
+              const active = visitReasonId === reason.id;
+              const isSuggested = suggestedReasonIds.includes(reason.id);
+              return (
+                <TouchableOpacity
+                  key={reason.id}
+                  style={[
+                    styles.reasonChip,
+                    active && styles.reasonChipActive,
+                    isSuggested && !active && styles.reasonChipSuggested,
+                  ]}
+                  onPress={() => applyVisitReason(reason.id)}
+                  activeOpacity={0.85}
+                >
+                  {isSuggested ? (
+                    <Text style={styles.reasonSuggestedTag}>SUGGESTED</Text>
+                  ) : null}
+                  <Text style={[styles.reasonChipText, active && styles.reasonChipTextActive]}>
+                    {reason.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {selectedReasonMeta && visitReasonId !== 'other' ? (
+            <View style={styles.reasonHint}>
+              <Ionicons name="information-circle" size={16} color={colors.primary} />
+              <Text style={styles.reasonHintText}>{selectedReasonMeta.tip}</Text>
+            </View>
+          ) : null}
+
+          {visitReasonId === 'other' ? (
+            <TextInput
+              style={styles.reasonInput}
+              placeholder="Briefly describe why you need the ASHA visit…"
+              placeholderTextColor={colors.inkFaint}
+              value={otherReasonText}
+              onChangeText={setOtherReasonText}
+              multiline
+            />
+          ) : null}
+        </View>
+
+        {/* 3. Healthcare Service Needed */}
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>
+            {language === 'mr' ? '३. आवश्यक आरोग्य सेवा' : language === 'hi' ? '3. आवश्यक स्वास्थ्य सेवाएं' : '3. Required Healthcare Services'}
+          </Text>
+          <Text style={styles.subtext}>
+            {language === 'mr'
+              ? 'कारणानुसार सेवा सुचवल्या आहेत — गरज असल्यास बदला:'
+              : language === 'hi'
+                ? 'कारण के अनुसार सेवाएं सुझाई गई हैं — ज़रूरत हो तो बदलें:'
+                : 'Suggested from your reason — adjust if needed:'}
           </Text>
 
           <View style={styles.servicesGrid}>
@@ -586,10 +897,10 @@ export default function BookServiceScreen() {
           </View>
         </View>
 
-        {/* 3. Availability / Preferred Time Slot */}
+        {/* 4. Availability / Preferred Time Slot */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>
-            {language === 'mr' ? '३. उपलब्धतेची पसंतीची वेळ' : language === 'hi' ? '3. पसंदीदा समय उपलब्धता' : '3. Preferred Time Availability'}
+            {language === 'mr' ? '४. उपलब्धतेची पसंतीची वेळ' : language === 'hi' ? '4. पसंदीदा समय उपलब्धता' : '4. Preferred Time Availability'}
           </Text>
           <Text style={styles.subtext}>
             {language === 'mr' ? 'आशा सेविका तुमच्या निवडलेल्या वेळेत घरी भेट देतील:' : language === 'hi' ? 'आशा कार्यकर्ता आपके चुने गए समय में घर आएंगी:' : 'ASHA workers visit households during your chosen availability window:'}
@@ -750,7 +1061,7 @@ export default function BookServiceScreen() {
         <View style={styles.card}>
           <View style={styles.sectionTitleRow}>
             <Text style={styles.sectionTitle}>
-              {language === 'mr' ? '४. भेट देण्याचा घरचा पत्ता' : language === 'hi' ? '4. स्वास्थ्य कार्यकर्ता के आने का पता' : '4. Doorstep Visit Address'}
+              {language === 'mr' ? '५. भेट देण्याचा घरचा पत्ता' : language === 'hi' ? '5. स्वास्थ्य कार्यकर्ता के आने का पता' : '5. Doorstep Visit Address'}
             </Text>
             {doorstepGps ? (
               <View style={styles.gpsActiveBadge}>
@@ -876,6 +1187,11 @@ export default function BookServiceScreen() {
         }
         bulletPoints={[
           `${language === 'mr' ? 'वेळ:' : language === 'hi' ? 'समय:' : 'Time Window:'} ${selectedSlot.label}`,
+          `${language === 'mr' ? 'कारण:' : language === 'hi' ? 'कारण:' : 'Reason:'} ${
+            visitReasonId === 'other'
+              ? otherReasonText.trim()
+              : VISIT_REASONS.find((r) => r.id === visitReasonId)?.label || '—'
+          }`,
           `${language === 'mr' ? 'सेवा:' : language === 'hi' ? 'सेवा:' : 'Service:'} ${selectedServices.map((s) => translateService(s, language)).join(', ')}`,
           `${language === 'mr' ? 'रुग्ण:' : language === 'hi' ? 'मरीज:' : 'Recipient:'} ${tName(selectedMember?.fullName) || (language === 'mr' ? 'कुटुंब सदस्य' : language === 'hi' ? 'परिवार सदस्य' : 'Family Member')}`,
         ]}
@@ -966,6 +1282,131 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.primary,
     marginBottom: 4,
+  },
+  suggestBox: {
+    marginTop: 10,
+    marginBottom: 12,
+    backgroundColor: '#F0FDFA',
+    borderRadius: radius.md,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    gap: 8,
+  },
+  suggestHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  suggestTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.primaryDark,
+  },
+  suggestCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  suggestCardActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  suggestCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  suggestCardTitleActive: {
+    color: colors.primaryDark,
+  },
+  suggestCardTip: {
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  allReasonsLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.inkFaint,
+    marginBottom: 8,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  reasonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 0,
+  },
+  reasonChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  reasonChipSuggested: {
+    borderColor: '#5EEAD4',
+    backgroundColor: '#F0FDFA',
+  },
+  reasonChipActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+  reasonSuggestedTag: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: colors.primary,
+    marginBottom: 2,
+    letterSpacing: 0.5,
+  },
+  reasonChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.inkSoft,
+  },
+  reasonChipTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '800',
+  },
+  reasonHint: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#F0FDFA',
+    borderRadius: radius.sm,
+    padding: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+  },
+  reasonHintText: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.primaryDark,
+    lineHeight: 16,
+    fontWeight: '600',
+  },
+  reasonInput: {
+    marginTop: 10,
+    minHeight: 72,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.sm,
+    padding: 12,
+    fontSize: 14,
+    color: colors.ink,
+    textAlignVertical: 'top',
+    backgroundColor: colors.bg,
   },
   subtext: {
     fontSize: 12,

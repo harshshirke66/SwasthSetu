@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Clipboard,
   Platform,
   ScrollView,
   Share,
@@ -99,12 +99,12 @@ Name: ${memberName}
 ABHA Number: ${abhaNum}
 ABHA Address: ${abhaAddr}
 Verified Certificate: https://swasthyasetu-ml.onrender.com/verify/abha?num=${abhaNum}&name=${encodeURIComponent(memberName)}
-Registered with SwasthyaSetu Public Digital Health Platform.`;
+Registered with SwasthSetu Public Digital Health Platform.`;
 
     try {
       await Share.share({ message });
     } catch (e) {
-      Clipboard.setString(message);
+      await Clipboard.setStringAsync(message);
       Alert.alert(
         language === 'mr' ? 'कॉपी केले!' : language === 'hi' ? 'कॉपी किया गया!' : 'Copied!',
         language === 'mr' ? 'आरोग्य ओळखपत्र तपशील क्लिपबोर्डवर कॉपी केले.' : language === 'hi' ? 'स्वास्थ्य आईडी विवरण क्लिपबोर्ड पर कॉपी हो गया।' : 'Health ID details copied to clipboard.'

@@ -111,7 +111,7 @@ export default function AppointmentsScreen() {
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [filterTab, setFilterTab] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ALL');
+  const [filterTab, setFilterTab] = useState<'ALL' | 'ACTIVE' | 'COMPLETED'>('ACTIVE');
 
   const loadAppointments = useCallback(async () => {
     try {
@@ -411,8 +411,25 @@ export default function AppointmentsScreen() {
                         </View>
                       </View>
                       <View style={styles.serviceTagsRow}>
-                        <Ionicons name="medkit-outline" size={12} color="#0F766E" />
-                        <Text style={styles.serviceTags}>{item.requestedServices.map((s) => translateService(s, language)).join(' · ')}</Text>
+                        <Ionicons
+                          name={
+                            item.requestedServices.some((s) => /follow-?up/i.test(s))
+                              ? 'repeat-outline'
+                              : 'medkit-outline'
+                          }
+                          size={12}
+                          color="#0F766E"
+                        />
+                        <Text style={styles.serviceTags}>
+                          {item.requestedServices.some((s) => /follow-?up/i.test(s))
+                            ? (language === 'mr'
+                                ? 'पुन्हा भेट · '
+                                : language === 'hi'
+                                  ? 'फ़ॉलो-अप · '
+                                  : 'Follow-up · ')
+                            : ''}
+                          {item.requestedServices.map((s) => translateService(s, language)).join(' · ')}
+                        </Text>
                       </View>
                     </View>
 

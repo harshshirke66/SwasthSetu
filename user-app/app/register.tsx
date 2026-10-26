@@ -497,7 +497,7 @@ export default function RegisterScreen() {
         type="success"
         badgeTag="OFFICIAL NHM RECORD"
         title="Household Registered! 🎉"
-        message="Welcome to SwasthyaSetu! Your primary profile has been created and linked with your local ASHA health worker."
+        message="Welcome to SwasthSetu! Your primary profile has been created and linked with your local ASHA health worker."
         bulletPoints={[
           'Doorstep GPS location verified and pinned',
           'National Health Mission record connected',

@@ -8,29 +8,47 @@ import {
   setupNotificationChannels,
   requestNotificationPermissions,
   addUserNotificationResponseListener,
+  registerUserPushToken,
 } from '../lib/notifications';
 
 function RootLayoutNav() {
   const { user, loading } = useAuth();
   const segments = useSegments();
 
-  // Initialize notifications on mount
+  // Initialize notifications after first paint so a native module failure cannot kill startup
   useEffect(() => {
-    setupNotificationChannels();
-    requestNotificationPermissions();
+    let responseSub: { remove?: () => void } | undefined;
+    let cancelled = false;
 
-    // Listen for notification tap
-    const responseSub = addUserNotificationResponseListener(response => {
-      const data = response?.notification?.request?.content?.data;
-      if (data?.type === 'medicine_reminder' || data?.type === 'medicines_scheduled') {
-        router.push('/prescription-scanner' as any);
-      }
-    });
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          await setupNotificationChannels();
+          await requestNotificationPermissions();
+          if (user?.id) {
+            await registerUserPushToken(user.id);
+          }
+          if (cancelled) return;
+          responseSub = addUserNotificationResponseListener(response => {
+            const data = response?.notification?.request?.content?.data;
+            if (data?.type === 'worker_assigned' || data?.type === 'follow_up_assigned') {
+              router.push('/(tabs)/appointments' as any);
+            } else if (data?.type === 'medicine_reminder' || data?.type === 'medicines_scheduled') {
+              router.push('/prescription-scanner' as any);
+            }
+          });
+        } catch (err) {
+          console.warn('[User] Notification bootstrap skipped:', err);
+        }
+      })();
+    }, 800);
 
     return () => {
-      responseSub.remove();
+      cancelled = true;
+      clearTimeout(timer);
+      responseSub?.remove?.();
     };
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     if (loading) return;
@@ -43,6 +61,7 @@ function RootLayoutNav() {
       rootSegment === 'family-member-details' ||
       rootSegment === 'ai-triage' ||
       rootSegment === 'health-card' ||
+      rootSegment === 'child-health-card' ||
       rootSegment === 'prescription-scanner';
 
     // If user is logged in and not in authenticated screens, go to tabs
@@ -101,6 +120,13 @@ function RootLayoutNav() {
         />
         <Stack.Screen
           name="health-card"
+          options={{
+            presentation: 'card',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="child-health-card"
           options={{
             presentation: 'card',
             animation: 'slide_from_right',

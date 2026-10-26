@@ -68,7 +68,7 @@ export default function AssistantScreen() {
     if (lang === 'hi') {
       return 'नमस्ते! मैं आपका स्वास्थ्यसेतु स्वास्थ्य सहायक हूँ। आप मुझसे टीकाकरण सारणी, मातृ पोषण और आशा कार्यकर्ता की भेंट से जुड़े प्रश्न पूछ सकते हैं।';
     }
-    return 'Namaste! I am your SwasthyaSetu Health Assistant. Ask me questions regarding immunization schedules, maternal diet, and ASHA home visits.';
+    return 'Namaste! I am your SwasthSetu Health Assistant. Ask me questions regarding immunization schedules, maternal diet, and ASHA home visits.';
   };
 
   const [messages, setMessages] = useState<Message[]>([
@@ -391,7 +391,7 @@ export default function AssistantScreen() {
               <View style={styles.botBubble}>
                 <View style={styles.botMetaRow}>
                   <Ionicons name="shield-checkmark" size={11} color={colors.primary} />
-                  <Text style={styles.botSenderName}>SwasthyaSetu Guide</Text>
+                  <Text style={styles.botSenderName}>SwasthSetu Guide</Text>
                 </View>
                 <Text style={styles.botText}>{cleanText(m.text)}</Text>
                 <View style={styles.botFooterRow}>

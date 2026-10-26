@@ -78,12 +78,7 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Top Bar Navigation */}
-          <View style={styles.topNav}>
-            <View style={styles.govBadge}>
-              <View style={styles.pulseDot} />
-              <Text style={styles.govBadgeText}>National Health Mission · Connected</Text>
-            </View>
-          </View>
+          <View style={styles.topNav} />
 
           {/* Hero Branding & Logo */}
           <View style={styles.heroSection}>
@@ -194,7 +189,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
 
             <View style={styles.registerPrompt}>
-              <Text style={styles.registerPromptText}>New to SwasthyaSetu? </Text>
+              <Text style={styles.registerPromptText}>New to SwasthSetu? </Text>
               <TouchableOpacity onPress={() => router.push('/register')}>
                 <Text style={styles.registerLink}>Register Household</Text>
               </TouchableOpacity>

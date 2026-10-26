@@ -14,7 +14,14 @@ import {
 } from 'react-native';
 import { colors, radius, shadow, spacing } from '../constants/theme';
 import { DigitalAbhaCard } from '../components/DigitalAbhaCard';
-import { deleteFamilyMember, FamilyMember, fetchFamilyMembers, getStoredUser, UserProfile } from '../lib/api';
+import {
+  deleteFamilyMember,
+  FamilyMember,
+  fetchFamilyMembers,
+  getStoredUser,
+  isChildTrackMember,
+  UserProfile,
+} from '../lib/api';
 import { useLanguage, translateRelationship, translateGender } from '../lib/i18n';
 
 export default function FamilyMemberDetailsScreen() {
@@ -177,6 +184,18 @@ export default function FamilyMemberDetailsScreen() {
                 </Text>
               </View>
             )}
+            {isChildTrackMember(member) && (
+              <View style={[styles.headerPill, { backgroundColor: 'rgba(45, 212, 191, 0.35)' }]}>
+                <Ionicons name="happy-outline" size={12} color="#CCFBF1" />
+                <Text style={styles.headerPillText}>Child</Text>
+              </View>
+            )}
+            {member.nutritionRisk && (
+              <View style={[styles.headerPill, { backgroundColor: 'rgba(245, 158, 11, 0.4)' }]}>
+                <Ionicons name="nutrition" size={12} color="#FEF3C7" />
+                <Text style={styles.headerPillText}>Nutrition risk</Text>
+              </View>
+            )}
             {member.pregnant && (
               <View style={[styles.headerPill, { backgroundColor: 'rgba(236, 72, 153, 0.3)' }]}>
                 <Ionicons name="heart" size={12} color="#FCE7F3" />
@@ -196,10 +215,33 @@ export default function FamilyMemberDetailsScreen() {
           </View>
         </LinearGradient>
 
-        {/* Health ID & Vitals Overview */}
+        {/* Health ID & Vitals Overview — universal ABHA card for everyone (incl. children) */}
         <View style={styles.body}>
-          {/* Official Ayushman Bharat Digital ABHA Card Component */}
           <DigitalAbhaCard member={member} user={user} showActions={true} />
+
+          {isChildTrackMember(member) ? (
+            <TouchableOpacity
+              style={styles.childCardCta}
+              activeOpacity={0.88}
+              onPress={() =>
+                router.push({
+                  pathname: '/child-health-card',
+                  params: { memberId: member.id },
+                } as any)
+              }
+            >
+              <View style={styles.childCardIcon}>
+                <Ionicons name="nutrition-outline" size={22} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.childCardTitle}>Growth & nutrition records</Text>
+                <Text style={styles.childCardSub}>
+                  Visit history, UIP schedule and check-ups (not a separate ID card)
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
+            </TouchableOpacity>
+          ) : null}
 
           {member.notes && (
             <View style={styles.infoCard}>
@@ -301,7 +343,15 @@ export default function FamilyMemberDetailsScreen() {
           onPress={() =>
             router.push({
               pathname: '/book-service',
-              params: { familyMemberId: member.id },
+              params: isChildTrackMember(member)
+                ? {
+                    familyMemberId: member.id,
+                    service: 'Newborn Check-up',
+                    prefillServices:
+                      'Newborn Check-up,Growth Monitoring,Nutrition Counselling',
+                    priority: 'HIGH',
+                  }
+                : { familyMemberId: member.id },
             })
           }
         >
@@ -311,7 +361,9 @@ export default function FamilyMemberDetailsScreen() {
           >
             <Ionicons name="calendar" size={18} color="#FFFFFF" />
             <Text style={styles.bookBtnText}>
-              {language === 'mr'
+              {isChildTrackMember(member)
+                ? `Book check-up for ${tName(member.fullName).split(' ')[0]}`
+                : language === 'mr'
                 ? `${tName(member.fullName).split(' ')[0]} यांच्यासाठी भेट बुक करा`
                 : language === 'hi'
                 ? `${tName(member.fullName).split(' ')[0]} के लिए गृह-भेंट बुक करें`
@@ -423,6 +475,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     gap: 12,
+  },
+  childCardCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    ...shadow.card,
+  },
+  childCardIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  childCardTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  childCardSub: {
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: 2,
   },
   infoCard: {
     backgroundColor: colors.surface,
