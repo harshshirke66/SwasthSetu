@@ -1299,7 +1299,7 @@ export default function AiTriageScreen() {
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <>
-                        <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+                        <Ionicons name="pulse" size={18} color="#FFFFFF" />
                         <Text style={styles.btnText}>
                           {language === 'mr'
                             ? 'रोग निदान तपासा (Analyze Disease)'

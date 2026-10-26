@@ -466,7 +466,7 @@ export default function PrescriptionScannerScreen() {
                         </View>
                       ) : (
                         <View style={styles.analyzingRow}>
-                          <Ionicons name="sparkles" size={18} color="#FDE047" />
+                          <Ionicons name="scan" size={18} color="#FDE047" />
                           <Text style={styles.btnAnalyzeText}>
                             {language === 'mr' ? 'AI द्वारे चिठ्ठी तपासा' : language === 'hi' ? 'AI द्वारा पर्ची का विश्लेषण करें' : 'Analyze Prescription with AI'}
                           </Text>

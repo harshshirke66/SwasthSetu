@@ -180,7 +180,7 @@ export default function HomeScreen() {
 
       {/* Top Hero Card with Rich Gradient & Ambient Glow */}
       <LinearGradient
-        colors={['#042F2C', '#0F766E', '#115E59']}
+        colors={['#022C22', '#064E3B', '#0F766E']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={[styles.hero, { paddingTop: Math.max(insets.top + 8, Platform.OS === 'ios' ? 52 : 44) }]}
@@ -404,14 +404,14 @@ export default function HomeScreen() {
           onPress={() => router.push('/ai-triage' as any)}
         >
           <LinearGradient
-            colors={['#042F2C', '#0F766E']}
+            colors={['#022C22', '#064E3B', '#0F766E']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.aiTriageGradient}
           >
             <View style={styles.aiTriageTopRow}>
               <View style={styles.aiTriageBadge}>
-                <Ionicons name="sparkles" size={13} color="#5EEAD4" />
+                <Ionicons name="pulse" size={13} color="#5EEAD4" />
                 <Text style={styles.aiTriageBadgeText}>CLINICAL AI & ML</Text>
               </View>
               <View style={styles.aiTriageLivePill}>
@@ -578,7 +578,7 @@ export default function HomeScreen() {
                   end={{ x: 1, y: 1 }}
                   style={styles.actionIconBox}
                 >
-                  <Ionicons name="sparkles" size={20} color="#FFFFFF" />
+                  <Ionicons name="chatbubbles" size={20} color="#FFFFFF" />
                 </LinearGradient>
                 <View style={[styles.actionTag, { backgroundColor: '#D1FAE5' }]}>
                   <Text style={[styles.actionTagText, { color: '#065F46' }]}>AI 24/7</Text>
@@ -1170,30 +1170,37 @@ const styles = StyleSheet.create({
   emergencyStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    borderRadius: 16,
+    backgroundColor: '#FFF1F2',
+    borderRadius: 18,
     paddingVertical: 12,
-    paddingHorizontal: 12,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    gap: 10,
-    ...shadow.card,
+    paddingHorizontal: 14,
+    marginBottom: 18,
+    borderWidth: 1.2,
+    borderColor: '#FECDD3',
+    gap: 12,
+    shadowColor: '#F43F5E',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
   },
   emergencyIconRing: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FEE2E2',
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFE4E6',
+    borderWidth: 1.2,
+    borderColor: '#FECDD3',
     justifyContent: 'center',
     alignItems: 'center',
     flexShrink: 0,
   },
   emergencyTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#991B1B',
     lineHeight: 18,
+    letterSpacing: -0.2,
   },
   emergencyDesc: {
     fontSize: 11,
@@ -1205,19 +1212,23 @@ const styles = StyleSheet.create({
   emergencyCallBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 7.5,
     borderRadius: radius.pill,
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: '#FCA5A5',
     flexShrink: 0,
-    ...shadow.card,
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
   },
   emergencyCallBtnText: {
     color: '#DC2626',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
 
@@ -1375,12 +1386,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 15,
-    borderWidth: 1,
+    padding: 16,
+    borderWidth: 1.2,
     borderColor: '#E2E8F0',
     justifyContent: 'space-between',
-    minHeight: 158,
-    ...shadow.card,
+    minHeight: 160,
+    shadowColor: '#64748B',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
   },
   actionCardTop: {
     flexDirection: 'row',
@@ -2067,125 +2082,143 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   aiTriageBanner: {
-    borderRadius: 20,
+    borderRadius: 22,
     marginBottom: 20,
     overflow: 'hidden',
-    ...shadow.card,
+    shadowColor: '#0F766E',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    elevation: 6,
   },
   aiTriageGradient: {
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(94, 234, 212, 0.3)',
+    padding: 18,
+    borderRadius: 22,
+    borderWidth: 1.2,
+    borderColor: 'rgba(94, 234, 212, 0.32)',
   },
   aiTriageTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   aiTriageBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(20, 184, 166, 0.25)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    gap: 6,
+    backgroundColor: 'rgba(45, 212, 191, 0.18)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(94, 234, 212, 0.35)',
   },
   aiTriageBadgeText: {
     color: '#5EEAD4',
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   aiTriageLivePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(16, 185, 129, 0.2)',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
+    gap: 6,
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.3)',
   },
   aiTriagePulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
     backgroundColor: '#34D399',
   },
   aiTriageLiveText: {
     color: '#6EE7B7',
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   aiTriageTitle: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 18,
+    fontWeight: '900',
     color: '#FFFFFF',
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
+    lineHeight: 24,
   },
   aiTriageDesc: {
     fontSize: 12.5,
     color: '#CCFBF1',
-    marginTop: 4,
+    marginTop: 5,
     lineHeight: 18,
+    opacity: 0.95,
   },
   aiTriagePillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 12,
+    marginTop: 13,
   },
   aiTriageTagPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4.5,
+    gap: 5,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 9,
-    paddingVertical: 4.5,
-    borderRadius: 7,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   aiTriageTagText: {
     color: '#E0F2FE',
     fontSize: 11,
     fontWeight: '700',
+    letterSpacing: 0.2,
   },
   aiTriageFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
+    marginTop: 15,
+    paddingTop: 13,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.12)',
+    borderTopColor: 'rgba(255, 255, 255, 0.16)',
   },
   aiTriageHint: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4.5,
+    gap: 5,
     flexShrink: 1,
   },
   aiTriageHintText: {
     color: '#5EEAD4',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   aiTriageStartBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 4,
+    elevation: 3,
   },
   aiTriageStartBtnText: {
     color: '#0F766E',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
 
   /* Prescription Scanner Banner Styles */

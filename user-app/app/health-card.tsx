@@ -280,7 +280,7 @@ Registered with SwasthSetu Public Digital Health Platform.`;
                 onPress={() => router.push('/ai-triage' as any)}
                 activeOpacity={0.85}
               >
-                <Ionicons name="sparkles" size={18} color="#FFFFFF" />
+                <Ionicons name="pulse" size={18} color="#FFFFFF" />
                 <Text style={styles.triageBtnText}>
                   {language === 'mr'
                     ? 'या सदस्यासाठी AI आरोग्य तपासणी करा'

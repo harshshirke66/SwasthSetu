@@ -769,7 +769,7 @@ export default function BookServiceScreen() {
           {suggestedReasons.length > 0 ? (
             <View style={styles.suggestBox}>
               <View style={styles.suggestHeader}>
-                <Ionicons name="sparkles" size={16} color={colors.primary} />
+                <Ionicons name="bulb-outline" size={16} color={colors.primary} />
                 <Text style={styles.suggestTitle}>
                   {selectedMember
                     ? `Suggested for ${tName(selectedMember.fullName)}`
