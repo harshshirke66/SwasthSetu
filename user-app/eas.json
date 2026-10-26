@@ -11,11 +11,19 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://swasthsetuportal.vercel.app",
+        "EXPO_PUBLIC_ML_API_URL": "https://swasthyasetu-ml.onrender.com"
       }
     },
     "production": {
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://swasthsetuportal.vercel.app",
+        "EXPO_PUBLIC_ML_API_URL": "https://swasthyasetu-ml.onrender.com"
       }
     }
   },

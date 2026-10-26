@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SwasthyaSetu - User",
-    "slug": "SwasthyaSetu-User",
+    "name": "SwasthSetu - User",
+    "slug": "SwasthSetu-User",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,9 +10,9 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "SwasthyaSetu needs the microphone so you can ask health questions to the AI assistant by speaking.",
-        "NSCameraUsageDescription": "SwasthyaSetu needs camera access so you can photograph doctor prescriptions for AI medicine reminder setup.",
-        "NSPhotoLibraryUsageDescription": "SwasthyaSetu needs photo library access so you can upload doctor prescription images."
+        "NSMicrophoneUsageDescription": "SwasthSetu needs the microphone so you can ask health questions to the AI assistant by speaking.",
+        "NSCameraUsageDescription": "SwasthSetu needs camera access so you can photograph doctor prescriptions for AI medicine reminder setup.",
+        "NSPhotoLibraryUsageDescription": "SwasthSetu needs photo library access so you can upload doctor prescription images."
       }
     },
     "android": {
@@ -53,34 +53,31 @@
         }
       ],
       "expo-font",
-      "expo-image",
-      "expo-status-bar",
-      "expo-web-browser",
       "expo-sharing",
       [
         "expo-notifications",
         {
           "icon": "./assets/images/icon.png",
-          "color": "#0D9488"
+          "color": "#0D9488",
+          "defaultChannel": "health-alerts"
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow SwasthyaSetu to access the microphone for AI voice consultation."
+          "microphonePermission": "Allow SwasthSetu to access the microphone for AI voice consultation."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow SwasthyaSetu to access your photos to upload doctor prescriptions.",
-          "cameraPermission": "Allow SwasthyaSetu to access your camera to photograph doctor prescriptions."
+          "photosPermission": "Allow SwasthSetu to access your photos to upload doctor prescriptions.",
+          "cameraPermission": "Allow SwasthSetu to access your camera to photograph doctor prescriptions."
         }
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
       "router": {},

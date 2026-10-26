@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Alert,
-  Clipboard,
   Linking,
   Platform,
   StyleSheet,
@@ -20,6 +20,7 @@ import {
   formatOrGenerateAbhaNumber,
   generateAbhaAddress,
   getAbhaQrCodeUrl,
+  hasOfficialAbha,
 } from '../lib/abha';
 import { useLanguage, translateGender, translateLocation } from '../lib/i18n';
 
@@ -36,6 +37,26 @@ function formatPhoneNumber(raw?: string | null): string {
     return '108 (Ambulance)';
   }
   return raw;
+}
+
+/** Age already may include "mo" / "newborn" — don't append Yrs on top. */
+function formatAgeForCard(age?: string | null, language?: string): string {
+  const a = (age || '').trim();
+  if (!a) return language === 'hi' || language === 'mr' ? '—' : '—';
+  const lower = a.toLowerCase();
+  if (
+    lower.includes('mo') ||
+    lower.includes('newborn') ||
+    lower.includes('infant') ||
+    lower.includes('y ') ||
+    lower.includes('yr') ||
+    lower.includes('वर्ष')
+  ) {
+    return a;
+  }
+  if (language === 'hi') return `${a} वर्ष`;
+  if (language === 'mr') return `${a} वर्षे`;
+  return `${a} Yrs`;
 }
 
 interface DigitalAbhaCardProps {
@@ -57,10 +78,11 @@ export function DigitalAbhaCard({
   const [isFlipped, setIsFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const official = hasOfficialAbha(member);
   const abhaNumber = formatOrGenerateAbhaNumber(member);
   const abhaAddress = generateAbhaAddress(member);
-  const qrPayload = buildAbhaQrPayload(member, user);
-  const qrUrl = getAbhaQrCodeUrl(qrPayload);
+  const qrPayload = official ? buildAbhaQrPayload(member, user) : '';
+  const qrUrl = official ? getAbhaQrCodeUrl(qrPayload) : '';
 
   const displayName = tName(member.fullName);
   const initials = displayName
@@ -73,7 +95,14 @@ export function DigitalAbhaCard({
     : 'U';
 
   const handleCopyAbha = () => {
-    Clipboard.setString(abhaNumber);
+    if (!official || !abhaNumber) {
+      Alert.alert(
+        'ABHA not linked',
+        'No official ABHA ID on file. This profile uses SwasthSetu family tracking only — we never invent a fake ABHA number.'
+      );
+      return;
+    }
+    void Clipboard.setStringAsync(abhaNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     Alert.alert(
@@ -84,6 +113,22 @@ export function DigitalAbhaCard({
 
   const rawVillage = user?.village || user?.serviceArea || 'Virar East, Ward 4';
   const displayVillage = rawVillage.replace(/^irar/i, 'Virar East');
+
+  if (!official) {
+    return (
+      <View style={styles.wrapper}>
+        <View style={styles.notLinkedCard}>
+          <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.notLinkedTitle}>SwasthSetu family profile</Text>
+            <Text style={styles.notLinkedSub}>
+              Official ABHA is not linked. No fake ABHA is generated. Link a real ABHA ID when available through authorised ABDM flow.
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrapper}>
@@ -120,7 +165,6 @@ export function DigitalAbhaCard({
           {!isFlipped ? (
             <View style={styles.cardBodyFront}>
               <View style={styles.frontContentRow}>
-                {/* Left Side: Avatar, Name & Demographics */}
                 <View style={styles.frontLeftCol}>
                   <View style={styles.avatarRow}>
                     <View style={styles.cardAvatar}>
@@ -130,17 +174,22 @@ export function DigitalAbhaCard({
                       </View>
                     </View>
 
-                    <View style={{ flex: 1, marginLeft: 8 }}>
+                    <View style={{ flex: 1, marginLeft: 8, minWidth: 0 }}>
                       <Text style={styles.cardMemberName} numberOfLines={1}>
                         {displayName}
                       </Text>
-                      <Text style={styles.cardAbhaAddress} numberOfLines={1}>
-                        {abhaAddress}
-                      </Text>
+                      {abhaAddress ? (
+                        <Text style={styles.cardAbhaAddress} numberOfLines={1}>
+                          {abhaAddress}
+                        </Text>
+                      ) : (
+                        <Text style={styles.cardAbhaAddress} numberOfLines={1}>
+                          Universal ABHA health ID
+                        </Text>
+                      )}
                     </View>
                   </View>
 
-                  {/* 14-Digit ABHA Number Display - Clean Single Line with Copy Action */}
                   <View style={styles.abhaNumberBox}>
                     <Text style={styles.abhaNumberLabel}>{t.abhaNumber}</Text>
                     <View style={styles.abhaNumberValueRow}>
@@ -148,7 +197,7 @@ export function DigitalAbhaCard({
                         style={styles.abhaNumberValue}
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.75}
+                        minimumFontScale={0.7}
                       >
                         {abhaNumber}
                       </Text>
@@ -163,79 +212,73 @@ export function DigitalAbhaCard({
                           size={13}
                           color={copied ? '#34D399' : '#5EEAD4'}
                         />
-                        {copied && (
-                          <Text style={styles.copiedMiniText}>
-                            {language === 'mr' ? 'कॉपी केले' : language === 'hi' ? 'कॉपी हुआ' : 'Copied'}
-                          </Text>
-                        )}
                       </TouchableOpacity>
                     </View>
                   </View>
-
-                  {/* Demographics Strip */}
-                  <View style={styles.demographicsGrid}>
-                    <View style={styles.demoItem}>
-                      <Text style={styles.demoLabel}>{t.gender}</Text>
-                      <Text style={styles.demoValue}>{translateGender(member.gender || 'Female', language)}</Text>
-                    </View>
-
-                    <View style={styles.demoItem}>
-                      <Text style={styles.demoLabel}>{t.age}</Text>
-                      <Text style={styles.demoValue}>
-                        {member.age || '26'} {language === 'hi' ? 'वर्ष' : language === 'mr' ? 'वर्षे' : 'Yrs'}
-                      </Text>
-                    </View>
-
-                    <View style={styles.demoItem}>
-                      <Text style={styles.demoLabel}>
-                        {language === 'mr' ? 'रक्तगट' : language === 'hi' ? 'रक्त समूह' : 'Blood'}
-                      </Text>
-                      <Text style={styles.demoValue}>
-                        {member.bloodGroup ? member.bloodGroup : 'O+'}
-                      </Text>
-                    </View>
-
-                    {member.pregnant && (
-                      <View style={styles.demoItem}>
-                        <Text style={[styles.demoLabel, { color: '#F472B6' }]}>
-                          {language === 'mr' ? 'काळजी' : language === 'hi' ? 'देखभाल' : 'Care'}
-                        </Text>
-                        <Text style={[styles.demoValue, { color: '#FBCFE8' }]}>ANC</Text>
-                      </View>
-                    )}
-                  </View>
                 </View>
 
-                {/* Right Side: QR Code - Tappable & Scannable (High-density unobstructed QR) */}
-                <View style={styles.qrCol}>
-                  <TouchableOpacity
-                    style={styles.qrFrame}
-                    activeOpacity={0.8}
-                    onPress={() => Linking.openURL(qrPayload)}
-                  >
-                    <Image
-                      source={{ uri: qrUrl }}
-                      style={styles.qrImage}
-                      contentFit="contain"
-                      transition={200}
-                    />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => Linking.openURL(qrPayload)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.qrScanText}>
-                      {language === 'mr' ? 'तपासण्यासाठी टॅप करा ↗' : language === 'hi' ? 'सत्यापित करने हेतु टैप करें ↗' : 'Scan or Tap to Verify ↗'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                <TouchableOpacity
+                  style={styles.qrFrame}
+                  activeOpacity={0.8}
+                  onPress={() => Linking.openURL(qrPayload)}
+                >
+                  <Image
+                    source={{ uri: qrUrl }}
+                    style={styles.qrImage}
+                    contentFit="contain"
+                    transition={200}
+                  />
+                </TouchableOpacity>
               </View>
 
-              {/* Bottom Hologram Security Strip */}
-              <View style={styles.hologramBar}>
-                <View style={styles.hologramLeft}>
-                  <Text style={styles.hologramText}>{t.secureHealthId}</Text>
+              {/* Full-width demos — never overlaps QR / scan text */}
+              <View style={styles.demographicsGrid}>
+                <View style={styles.demoItem}>
+                  <Text style={styles.demoLabel}>{t.gender}</Text>
+                  <Text style={styles.demoValue} numberOfLines={1}>
+                    {translateGender(member.gender || 'Female', language)}
+                  </Text>
                 </View>
+
+                <View style={[styles.demoItem, { flex: 1.4 }]}>
+                  <Text style={styles.demoLabel}>{t.age}</Text>
+                  <Text style={styles.demoValue} numberOfLines={1}>
+                    {formatAgeForCard(member.age, language)}
+                  </Text>
+                </View>
+
+                <View style={styles.demoItem}>
+                  <Text style={styles.demoLabel}>
+                    {language === 'mr' ? 'रक्तगट' : language === 'hi' ? 'रक्त' : 'Blood'}
+                  </Text>
+                  <Text style={styles.demoValue} numberOfLines={1}>
+                    {member.bloodGroup || 'O+'}
+                  </Text>
+                </View>
+
+                {member.pregnant ? (
+                  <View style={styles.demoItem}>
+                    <Text style={[styles.demoLabel, { color: '#F472B6' }]}>Care</Text>
+                    <Text style={[styles.demoValue, { color: '#FBCFE8' }]}>ANC</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.hologramBar}>
+                <TouchableOpacity
+                  style={styles.hologramLeft}
+                  onPress={() => Linking.openURL(qrPayload)}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="qr-code-outline" size={12} color="#5EEAD4" />
+                  <Text style={styles.hologramText}>
+                    {language === 'mr'
+                      ? 'तपासण्यासाठी टॅप'
+                      : language === 'hi'
+                        ? 'सत्यापित करें'
+                        : 'Tap to verify'}
+                  </Text>
+                </TouchableOpacity>
                 <Text style={styles.validThruText}>
                   {language === 'mr' ? 'आजीवन वैध' : language === 'hi' ? 'आजीवन मान्य' : 'VALID LIFETIME'}
                 </Text>
@@ -417,6 +460,27 @@ export function DigitalAbhaCard({
 }
 
 const styles = StyleSheet.create({
+  notLinkedCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 16,
+    padding: 14,
+  },
+  notLinkedTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.ink,
+  },
+  notLinkedSub: {
+    fontSize: 12,
+    color: colors.inkSoft,
+    marginTop: 4,
+    lineHeight: 17,
+  },
   wrapper: {
     marginVertical: 12,
   },
@@ -563,14 +627,18 @@ const styles = StyleSheet.create({
   },
   demographicsGrid: {
     flexDirection: 'row',
-    gap: 10,
+    flexWrap: 'nowrap',
+    gap: 6,
     marginTop: 10,
+    width: '100%',
   },
   demoItem: {
+    flex: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 7,
-    paddingVertical: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 5,
     borderRadius: 6,
+    minWidth: 0,
   },
   demoLabel: {
     fontSize: 8,
@@ -583,13 +651,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginTop: 1,
   },
-  qrCol: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   qrFrame: {
-    width: 98,
-    height: 98,
+    width: 92,
+    height: 92,
+    flexShrink: 0,
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 5,
@@ -602,18 +667,11 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: 8,
   },
-  qrScanText: {
-    fontSize: 8.5,
-    fontWeight: '700',
-    color: '#99F6E4',
-    marginTop: 6,
-    textAlign: 'center',
-  },
   hologramBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 12,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.12)',
