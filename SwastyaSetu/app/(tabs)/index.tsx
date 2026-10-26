@@ -13,6 +13,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, shadow, spacing } from '../../constants/theme';
@@ -59,6 +60,7 @@ type CaseItem = {
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const [worker, setWorker] = useState<WorkerProfile | null>(null);
   const [cases, setCases] = useState<CaseItem[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -233,25 +235,33 @@ export default function DashboardScreen() {
     }
   };
 
-  // Worker Logout action
+  // Worker Logout — close Modal first (Android Alert inside Modal often never fires)
+  const performLogout = async () => {
+    try {
+      await AsyncStorage.multiRemove(['current_worker', 'worker_token']);
+    } catch (err) {
+      console.warn('Logout storage clear failed:', err);
+    }
+    setWorker(null);
+    setShowProfileModal(false);
+    router.replace('/login');
+  };
+
   const handleLogout = () => {
-    Alert.alert(
-      'Sign Out',
-      `Are you sure you want to sign out from ${worker?.fullName || 'SwasthyaSetu'}?`,
-      [
+    const name = worker?.fullName || 'SwasthSetu';
+    setShowProfileModal(false);
+    setTimeout(() => {
+      Alert.alert('Sign Out', `Are you sure you want to sign out from ${name}?`, [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Sign Out',
           style: 'destructive',
-          onPress: async () => {
-            setShowProfileModal(false);
-            await AsyncStorage.removeItem('current_worker');
-            await AsyncStorage.removeItem('worker_token');
-            router.replace('/login');
+          onPress: () => {
+            void performLogout();
           },
         },
-      ]
-    );
+      ]);
+    }, 350);
   };
 
   const handleTestNotification = async () => {
@@ -680,74 +690,86 @@ export default function DashboardScreen() {
         onRequestClose={() => setShowProfileModal(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.profileCard}>
-            <View style={styles.profileHeader}>
-              <View style={styles.modalAvatar}>
-                <Text style={styles.modalAvatarText}>
-                  {worker?.fullName ? worker.fullName.charAt(0).toUpperCase() : 'H'}
+          <View style={[styles.profileCard, { maxHeight: windowHeight * 0.85 }]}>
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 4 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              <View style={styles.profileHeader}>
+                <View style={styles.modalAvatar}>
+                  <Text style={styles.modalAvatarText}>
+                    {worker?.fullName ? worker.fullName.charAt(0).toUpperCase() : 'H'}
+                  </Text>
+                </View>
+                <Text style={styles.profileName}>{worker?.fullName || 'Harsh Shirke'}</Text>
+                <Text style={styles.profileRole}>
+                  {worker?.role || 'ASHA / ANM Community Health Worker'}
                 </Text>
               </View>
-              <Text style={styles.profileName}>{worker?.fullName || 'Harsh Shirke'}</Text>
-              <Text style={styles.profileRole}>
-                {worker?.role || 'ASHA / ANM Community Health Worker'}
-              </Text>
-            </View>
 
-            <View style={styles.profileDetailsBox}>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Official Worker ID</Text>
-                <Text style={styles.detailValueBold}>{worker?.workerId || 'SS-W-4934'}</Text>
-              </View>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Assigned Ward</Text>
-                <Text style={styles.detailValue}>{worker?.serviceArea || 'Virar'}</Text>
-              </View>
-              <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Contact Phone</Text>
-                <Text style={styles.detailValue}>{worker?.phone || '+91 98765 43210'}</Text>
-              </View>
-              <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
-                <Text style={styles.detailLabel}>Verification Status</Text>
-                <View style={styles.statusVerifiedRow}>
-                  <Ionicons name="checkmark-circle" size={14} color="#10B981" />
-                  <Text style={styles.statusVerifiedText}>Active & Certified</Text>
+              <View style={styles.profileDetailsBox}>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Official Worker ID</Text>
+                  <Text style={styles.detailValueBold}>{worker?.workerId || 'SS-W-4934'}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Assigned Ward</Text>
+                  <Text style={styles.detailValue}>{worker?.serviceArea || 'Virar'}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Contact Phone</Text>
+                  <Text style={styles.detailValue}>{worker?.phone || '+91 98765 43210'}</Text>
+                </View>
+                <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
+                  <Text style={styles.detailLabel}>Verification Status</Text>
+                  <View style={styles.statusVerifiedRow}>
+                    <Ionicons name="checkmark-circle" size={14} color="#10B981" />
+                    <Text style={styles.statusVerifiedText}>Active & Certified</Text>
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <TouchableOpacity
-              style={styles.btnTestNotif}
-              onPress={handleTestNotification}
-            >
-              <Ionicons name="notifications-outline" size={16} color="#0D9488" />
-              <Text style={styles.btnTestNotifText}>Test Push Alerts</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnTestNotif}
+                activeOpacity={0.85}
+                onPress={handleTestNotification}
+              >
+                <Ionicons name="notifications-outline" size={16} color="#0D9488" />
+                <Text style={styles.btnTestNotifText}>Test Push Alerts</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.btnSyncNow}
-              onPress={() => {
-                setShowProfileModal(false);
-                handleManualSync();
-              }}
-            >
-              <Ionicons name="sync" size={16} color="#FFFFFF" />
-              <Text style={styles.btnSyncNowText}>Sync Cloud Records</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnSyncNow}
+                activeOpacity={0.85}
+                onPress={() => {
+                  setShowProfileModal(false);
+                  handleManualSync();
+                }}
+              >
+                <Ionicons name="sync" size={16} color="#FFFFFF" />
+                <Text style={styles.btnSyncNowText}>Sync Cloud Records</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.btnLogout}
-              onPress={handleLogout}
-            >
-              <Ionicons name="log-out-outline" size={16} color="#EF4444" />
-              <Text style={styles.btnLogoutText}>Sign Out Account</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnLogout}
+                activeOpacity={0.85}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                onPress={handleLogout}
+              >
+                <Ionicons name="log-out-outline" size={16} color="#EF4444" />
+                <Text style={styles.btnLogoutText}>Sign Out Account</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.btnClose}
-              onPress={() => setShowProfileModal(false)}
-            >
-              <Text style={styles.btnCloseText}>Close</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.btnClose}
+                activeOpacity={0.85}
+                onPress={() => setShowProfileModal(false)}
+              >
+                <Text style={styles.btnCloseText}>Close</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       </Modal>

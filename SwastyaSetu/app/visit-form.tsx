@@ -39,6 +39,7 @@ import {
   Patient,
   updatePatientHighRisk,
   updatePatientPhone,
+  withDb,
 } from "../database/database";
 import { syncPendingData } from "../database/sync";
 import { predictHealthRisk } from "../ml/healthRiskModel";
@@ -126,7 +127,7 @@ export const buildHealthReceiptText = (options: {
 }): string => {
   const { citizenName, workerName, bp, spo2, pulse, temperature, weight, symptoms, followUpDays } = options;
 
-  let text = `नमस्ते ${citizenName || "नागरिक"} जी,\nSwasthyaSetu ASHA कार्यकर्ता ${workerName || ""} द्वारा आपका स्वास्थ्य परीक्षण पूरा हुआ।\n\n📋 स्वास्थ्य जाँच विवरण (Vitals):`;
+  let text = `नमस्ते ${citizenName || "नागरिक"} जी,\nSwasthSetu ASHA कार्यकर्ता ${workerName || ""} द्वारा आपका स्वास्थ्य परीक्षण पूरा हुआ।\n\n📋 स्वास्थ्य जाँच विवरण (Vitals):`;
 
   if (bp) {
     const bpParts = bp.split("/").map((x) => parseInt(x.trim(), 10));
@@ -169,7 +170,7 @@ export const buildHealthReceiptText = (options: {
     text += `\n\n📅 अगली जाँच: ${followUpDays} दिन बाद।`;
   }
 
-  text += `\n\nस्वस्थ रहें, सुरक्षित रहें।\n- राष्ट्रीय स्वास्थ्य मिशन (NHM) · SwasthyaSetu`;
+  text += `\n\nस्वस्थ रहें, सुरक्षित रहें।\n- राष्ट्रीय स्वास्थ्य मिशन (NHM) · SwasthSetu`;
   return text;
 };
 
@@ -217,6 +218,13 @@ export default function VisitForm() {
   const [pulse, setPulse] = useState("");
   const [spo2, setSpo2] = useState("");
   const [weight, setWeight] = useState("");
+  const [lengthCm, setLengthCm] = useState("");
+  const [muacCm, setMuacCm] = useState("");
+  const [feedingHistory, setFeedingHistory] = useState("");
+  const [nutritionNotes, setNutritionNotes] = useState("");
+  const [referralNeeded, setReferralNeeded] = useState(false);
+  const [followUpDueDate, setFollowUpDueDate] = useState("");
+  const [nutritionSectionOpen, setNutritionSectionOpen] = useState(false);
 
   const [pregnant, setPregnant] = useState(false);
   const [vaccinationDue, setVaccinationDue] = useState(false);
@@ -285,6 +293,7 @@ export default function VisitForm() {
     if (data.followUpNeeded) {
       setFollowUpNeeded(true);
       setFollowUpDays(data.followUpDays);
+      setFollowUpDueDate(getFollowUpIsoDate(data.followUpDays));
       filled.push(`Follow-up ${data.followUpDays}d`);
     }
 
@@ -296,6 +305,14 @@ export default function VisitForm() {
     }
   };
 
+  const getFollowUpIsoDate = (days: number) => {
+    const targetDate = new Date(Date.now() + days * 86400000);
+    const y = targetDate.getFullYear();
+    const m = String(targetDate.getMonth() + 1).padStart(2, "0");
+    const d = String(targetDate.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
   const getFollowUpDateFormatted = (days: number) => {
     const targetDate = new Date(Date.now() + days * 86400000);
     return targetDate.toLocaleDateString("en-IN", {
@@ -304,6 +321,43 @@ export default function VisitForm() {
       weekday: "short",
     });
   };
+
+  const formatIsoDateDisplay = (iso: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+    const [ys, ms, ds] = iso.split("-");
+    const date = new Date(Number(ys), Number(ms) - 1, Number(ds));
+    return date.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      weekday: "short",
+    });
+  };
+
+  const applyNutritionFollowUp = (days: number | null) => {
+    if (days == null || days <= 0) {
+      setFollowUpDueDate("");
+      return;
+    }
+    setFollowUpDueDate(getFollowUpIsoDate(days));
+    setFollowUpNeeded(true);
+    setFollowUpDays(days);
+  };
+
+  const nutritionFollowUpOptions = [
+    { days: 3, label: "3 Days", tag: "Urgent" },
+    { days: 7, label: "1 Week", tag: "Routine" },
+    { days: 14, label: "2 Weeks", tag: "Review" },
+    { days: 30, label: "1 Month", tag: "Growth" },
+  ] as const;
+
+  const selectedNutritionFollowDays =
+    followUpDueDate && followUpNeeded
+      ? nutritionFollowUpOptions.find((o) => getFollowUpIsoDate(o.days) === followUpDueDate)?.days ??
+        followUpDays
+      : followUpDueDate
+        ? nutritionFollowUpOptions.find((o) => getFollowUpIsoDate(o.days) === followUpDueDate)?.days ?? null
+        : null;
 
   const [saving, setSaving] = useState(false);
   const [checkInTime, setCheckInTime] = useState("");
@@ -381,6 +435,27 @@ export default function VisitForm() {
 
   // ML screening result is recalculated from the worker's current observations.
   const patientAge = Number(displayAge || 32);
+
+  const isPediatricVisit = (() => {
+    const s = String(displayAge || "").toLowerCase();
+    if (
+      s.includes("mo") ||
+      s.includes("newborn") ||
+      s.includes("infant") ||
+      s.includes("week") ||
+      s.includes("day")
+    ) {
+      return true;
+    }
+    const n = parseFloat(s);
+    return Number.isFinite(n) && n < 5;
+  })();
+
+  useEffect(() => {
+    if (isPediatricVisit) {
+      setNutritionSectionOpen(true);
+    }
+  }, [isPediatricVisit]);
 
   const parseBloodPressure = (value: string) => {
     const trimmed = value.trim();
@@ -785,20 +860,43 @@ export default function VisitForm() {
     if (!targetPatientId) {
       try {
         const allPatients = await getPatients().catch(() => [] as Patient[]);
+        // id param may be local SQLite id OR remote cuid — never match cuid against appointmentId
+        const remoteCuid =
+          (id && isNaN(Number(id)) ? String(id) : null) ||
+          (registeredPatient?.supabaseId ? String(registeredPatient.supabaseId) : null);
+
         const existing = allPatients.find(
           (p) =>
-            (p.supabaseId && appointmentId && String(p.supabaseId) === String(appointmentId)) ||
-            (p.supabaseId && id && String(p.supabaseId) === String(id)) ||
-            (p.fullName && displayName && p.fullName.trim().toLowerCase() === displayName.trim().toLowerCase())
+            (remoteCuid && p.supabaseId && String(p.supabaseId) === remoteCuid) ||
+            (id && !isNaN(Number(id)) && p.id === Number(id)) ||
+            (p.fullName &&
+              displayName &&
+              p.fullName.trim().toLowerCase() === displayName.trim().toLowerCase() &&
+              p.village &&
+              displayLocation &&
+              p.village.trim().toLowerCase() === displayLocation.trim().toLowerCase())
         );
 
         if (existing) {
           targetPatientId = existing.id;
-          setRegisteredPatient(existing);
+          // Backfill remote cuid when we know it (from case patientId)
+          if (remoteCuid && String(existing.supabaseId || '') !== remoteCuid) {
+            try {
+              await withDb((database) =>
+                database.runAsync(`UPDATE patients SET supabaseId = ? WHERE id = ?`, [
+                  remoteCuid,
+                  existing.id,
+                ])
+              );
+            } catch {
+              /* ignore */
+            }
+          }
+          setRegisteredPatient({ ...existing, supabaseId: remoteCuid || existing.supabaseId });
         } else {
-          // If this visit was started for an assigned case, mark synced = 1 and set supabaseId so background sync doesn't duplicate it!
-          const isAssignedCase = Boolean(appointmentId || (id && isNaN(Number(id))));
-          const resolvedSupabaseId = isAssignedCase ? String(id || appointmentId) : undefined;
+          const isAssignedCase = Boolean(appointmentId || remoteCuid);
+          // Only store family-member cuid — never appointment id
+          const resolvedSupabaseId = remoteCuid || undefined;
 
           targetPatientId = await addPatient({
             fullName: displayName,
@@ -819,8 +917,15 @@ export default function VisitForm() {
         }
       } catch (e) {
         console.warn("Could not ensure patient record:", e);
-        targetPatientId = 1;
       }
+    }
+
+    if (!targetPatientId) {
+      Alert.alert(
+        "Patient not linked",
+        "Open this visit from Assigned Visits so it links to the correct family member (baby), then save again."
+      );
+      return;
     }
 
     const hasVisitData =
@@ -835,6 +940,17 @@ export default function VisitForm() {
       highRisk ||
       symptoms.trim().length > 0 ||
       notes.trim().length > 0;
+
+    if (isPediatricVisit) {
+      if (!weight.trim() || !lengthCm.trim()) {
+        Alert.alert(
+          "Child growth required",
+          "For newborn / under-5 visits, enter Weight (kg) and Length/Height (cm) before saving."
+        );
+        setNutritionSectionOpen(true);
+        return;
+      }
+    }
 
     if (!hasVisitData) {
       Alert.alert(
@@ -975,6 +1091,15 @@ export default function VisitForm() {
         highRisk: isHighRiskEffective,
         symptoms: symptoms.trim(),
         notes: finalNotes,
+        lengthCm: lengthCm.trim(),
+        muacCm: muacCm.trim(),
+        feedingHistory: feedingHistory.trim(),
+        nutritionNotes: nutritionNotes.trim(),
+        referralNeeded,
+        followUpDueDate:
+          followUpDueDate.trim() ||
+          (followUpNeeded ? getFollowUpIsoDate(followUpDays) : "") ||
+          undefined,
         checkInTime,
         checkOutTime,
         checkInLatitude,
@@ -1014,10 +1139,22 @@ export default function VisitForm() {
         );
       }
 
-      // Trigger immediate background sync to push completed appointment and GPS proof to server
-      syncPendingData()
-        .then((res) => console.log("Immediate visit sync result:", res))
-        .catch((err) => console.warn("Background sync warning:", err));
+      // Sync now so follow-up appointment + email/push fire before receipt UI
+      let syncedFollowUpDate: string | null = null;
+      try {
+        const syncRes = await syncPendingData();
+        console.log("Immediate visit sync result:", syncRes);
+        if (syncRes.followUpAppointmentId && syncRes.followUpDueDate) {
+          syncedFollowUpDate = syncRes.followUpDueDate;
+        }
+      } catch (err) {
+        console.warn("Background sync warning:", err);
+      }
+
+      const scheduledFollowUp =
+        syncedFollowUpDate ||
+        followUpDueDate.trim() ||
+        (followUpNeeded ? getFollowUpIsoDate(followUpDays) : "");
 
       // Generate localized Hindi SMS Health Advisory Receipt
       const receipt = buildHealthReceiptText({
@@ -1039,6 +1176,13 @@ export default function VisitForm() {
           `गंभीर स्वास्थ्य स्थिति (${mlRisk.level || 'High Risk'}) · BP: ${bp || 'N/A'}, SpO2: ${spo2 || 'N/A'}%`,
           { patientId: targetPatientId, visitId }
         ).catch(() => null);
+      }
+
+      if (scheduledFollowUp) {
+        Alert.alert(
+          "Follow-up scheduled",
+          `Same worker (you) is assigned for the return visit on ${formatIsoDateDisplay(scheduledFollowUp)}.\n\nCitizen + worker push/email notified.\nCase appears under Assigned Visits.`
+        );
       }
 
       setReceiptMessage(receipt);
@@ -1575,6 +1719,179 @@ export default function VisitForm() {
           </View>
         </View>
 
+        {/* Child / newborn nutrition & growth (same visit record) */}
+        <TouchableOpacity
+          style={styles.sectionHeader}
+          activeOpacity={0.85}
+          onPress={() => setNutritionSectionOpen((v) => !v)}
+        >
+          <View style={styles.sectionHeaderText}>
+            <Text style={styles.sectionTitle}>
+              Child Nutrition & Growth
+              {isPediatricVisit ? " *" : ""}
+            </Text>
+            <Text style={styles.sectionSubtitle}>
+              {isPediatricVisit
+                ? "Under-5 visit — weight & length required"
+                : "Length, MUAC, feeding & follow-up for under-5 visits"}
+            </Text>
+          </View>
+          <View style={[styles.sectionIcon, styles.nutritionSectionIcon]}>
+            <Ionicons
+              name={nutritionSectionOpen || isPediatricVisit ? "chevron-up" : "baby-outline"}
+              size={22}
+              color={colors.primary}
+            />
+          </View>
+        </TouchableOpacity>
+
+        {(nutritionSectionOpen || isPediatricVisit) && (
+        <View style={[styles.card, styles.nutritionCard]}>
+          {isPediatricVisit ? (
+            <View style={styles.nutritionBanner}>
+              <View style={styles.nutritionBannerIcon}>
+                <Ionicons name="checkmark-circle" size={18} color="#059669" />
+              </View>
+              <Text style={styles.nutritionBannerText}>
+                Pediatric visit — enter weight (above) and length here.
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.row}>
+            <InputField
+              label={isPediatricVisit ? "Length / Height *" : "Length / Height"}
+              placeholder="52"
+              unit="cm"
+              icon="resize-outline"
+              value={lengthCm}
+              onChangeText={setLengthCm}
+              keyboardType="decimal-pad"
+            />
+            <InputField
+              label="MUAC"
+              placeholder="12.5"
+              unit="cm"
+              icon="ellipse-outline"
+              value={muacCm}
+              onChangeText={setMuacCm}
+              keyboardType="decimal-pad"
+            />
+          </View>
+
+          <View style={styles.nutritionField}>
+            <Text style={styles.fieldLabel}>Feeding history</Text>
+            <TextInput
+              value={feedingHistory}
+              onChangeText={setFeedingHistory}
+              placeholder="Exclusive BF / mixed / formula / complementary"
+              placeholderTextColor={colors.inkFaint}
+              multiline
+              textAlignVertical="top"
+              style={styles.nutritionTextArea}
+            />
+          </View>
+
+          <View style={styles.nutritionField}>
+            <Text style={styles.fieldLabel}>Nutrition notes</Text>
+            <TextInput
+              value={nutritionNotes}
+              onChangeText={setNutritionNotes}
+              placeholder="IYCF advice, supplements, concerns"
+              placeholderTextColor={colors.inkFaint}
+              multiline
+              textAlignVertical="top"
+              style={styles.nutritionTextArea}
+            />
+          </View>
+
+          <View style={styles.nutritionField}>
+            <Text style={styles.fieldLabel}>Nutrition follow-up</Text>
+            <Text style={styles.nutritionFollowHint}>
+              When should ASHA check weight / feeding again?
+            </Text>
+            <View style={styles.nutritionFollowPills}>
+              <Pressable
+                style={[
+                  styles.nutritionFollowPill,
+                  !followUpDueDate && styles.nutritionFollowPillActive,
+                ]}
+                onPress={() => applyNutritionFollowUp(null)}
+              >
+                <Text
+                  style={[
+                    styles.nutritionFollowPillText,
+                    !followUpDueDate && styles.nutritionFollowPillTextActive,
+                  ]}
+                >
+                  None
+                </Text>
+              </Pressable>
+              {nutritionFollowUpOptions.map((item) => {
+                const isSelected = selectedNutritionFollowDays === item.days;
+                return (
+                  <Pressable
+                    key={item.days}
+                    style={[
+                      styles.nutritionFollowPill,
+                      isSelected && styles.nutritionFollowPillActive,
+                    ]}
+                    onPress={() => applyNutritionFollowUp(item.days)}
+                  >
+                    <Text
+                      style={[
+                        styles.nutritionFollowPillText,
+                        isSelected && styles.nutritionFollowPillTextActive,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.nutritionFollowPillTag,
+                        isSelected && styles.nutritionFollowPillTagActive,
+                      ]}
+                    >
+                      {item.tag}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {followUpDueDate ? (
+              <View style={styles.nutritionFollowBadge}>
+                <Ionicons name="calendar" size={16} color={colors.primaryDark} />
+                <View style={styles.nutritionFollowBadgeTextWrap}>
+                  <Text style={styles.nutritionFollowBadgeTitle}>
+                    Due {formatIsoDateDisplay(followUpDueDate)}
+                  </Text>
+                  <Text style={styles.nutritionFollowBadgeSub}>
+                    Saved as {followUpDueDate}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => applyNutritionFollowUp(null)}
+                  hitSlop={8}
+                  style={styles.nutritionFollowClear}
+                >
+                  <Ionicons name="close-circle" size={20} color={colors.inkFaint} />
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.nutritionReferral}>
+            <ToggleRow
+              icon="medkit-outline"
+              title="Referral needed"
+              subtitle="Escalate to PHC / Medical Officer"
+              value={referralNeeded}
+              onValueChange={setReferralNeeded}
+            />
+          </View>
+        </View>
+        )}
+
         {/* Clinical Health Risk Assessment */}
         <View style={styles.mlCard}>
           <View style={styles.mlHeader}>
@@ -2043,7 +2360,14 @@ export default function VisitForm() {
             styles.followUpCard,
             followUpNeeded && styles.followUpCardActive,
           ]}
-          onPress={() => setFollowUpNeeded((prev) => !prev)}
+          onPress={() => {
+            setFollowUpNeeded((prev) => {
+              const next = !prev;
+              if (next) setFollowUpDueDate(getFollowUpIsoDate(followUpDays));
+              else setFollowUpDueDate("");
+              return next;
+            });
+          }}
         >
           <View style={styles.followUpHeaderRow}>
             <View
@@ -2078,7 +2402,14 @@ export default function VisitForm() {
 
             <Switch
               value={followUpNeeded}
-              onValueChange={setFollowUpNeeded}
+              onValueChange={(value) => {
+                setFollowUpNeeded(value);
+                if (value) {
+                  setFollowUpDueDate(getFollowUpIsoDate(followUpDays));
+                } else {
+                  setFollowUpDueDate("");
+                }
+              }}
               trackColor={{ false: colors.border, true: colors.primary }}
               thumbColor={colors.surface}
             />
@@ -2103,7 +2434,10 @@ export default function VisitForm() {
                         styles.followUpPill,
                         isSelected && styles.followUpPillActive,
                       ]}
-                      onPress={() => setFollowUpDays(item.days)}
+                      onPress={() => {
+                        setFollowUpDays(item.days);
+                        setFollowUpDueDate(getFollowUpIsoDate(item.days));
+                      }}
                     >
                       <Text
                         style={[
@@ -2613,7 +2947,7 @@ export default function VisitForm() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.receiptSheetTitle}>Visit Saved Successfully! ✓</Text>
                 <Text style={styles.receiptSheetSub}>
-                  Citizen Digital Advisory Receipt (NHM SwasthyaSetu)
+                  Citizen Digital Advisory Receipt (NHM SwasthSetu)
                 </Text>
               </View>
               <TouchableOpacity
@@ -2722,7 +3056,7 @@ function InputField({
       <View style={styles.inputContainer}>
         <Ionicons
           name={icon}
-          size={19}
+          size={18}
           color={colors.inkSoft}
         />
 
@@ -2733,9 +3067,10 @@ function InputField({
           placeholderTextColor={colors.inkFaint}
           keyboardType={keyboardType}
           style={styles.input}
+          underlineColorAndroid="transparent"
         />
 
-        <Text style={styles.unit}>{unit}</Text>
+        {unit ? <Text style={styles.unit}>{unit}</Text> : null}
       </View>
     </View>
   );
@@ -3019,6 +3354,12 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.xl,
     marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+
+  sectionHeaderText: {
+    flex: 1,
+    paddingRight: spacing.sm,
   },
 
   sectionTitle: {
@@ -3031,6 +3372,7 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     fontSize: 12,
     marginTop: 3,
+    lineHeight: 16,
   },
 
   sectionIcon: {
@@ -3042,6 +3384,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 
+  nutritionSectionIcon: {
+    backgroundColor: "#E0F2FE",
+  },
+
   card: {
     marginHorizontal: spacing.lg,
     padding: spacing.md,
@@ -3050,6 +3396,153 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     ...shadow.card,
+  },
+
+  nutritionCard: {
+    padding: spacing.lg,
+    gap: 0,
+  },
+
+  nutritionBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: spacing.md,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: "#ECFDF5",
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+  },
+
+  nutritionBannerIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#D1FAE5",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  nutritionBannerText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: "#065F46",
+    fontWeight: "600",
+  },
+
+  nutritionField: {
+    width: "100%",
+    marginBottom: spacing.md,
+  },
+
+  nutritionTextArea: {
+    minHeight: 72,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.bg,
+    color: colors.ink,
+    fontSize: 15,
+    lineHeight: 22,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
+    includeFontPadding: false,
+  },
+
+  nutritionReferral: {
+    marginTop: spacing.xs,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+
+  nutritionFollowHint: {
+    color: colors.inkFaint,
+    fontSize: 12,
+    marginBottom: 10,
+    marginTop: -2,
+  },
+
+  nutritionFollowPills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+
+  nutritionFollowPill: {
+    minWidth: "30%",
+    flexGrow: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    alignItems: "center",
+  },
+
+  nutritionFollowPillActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySoft,
+  },
+
+  nutritionFollowPillText: {
+    color: colors.ink,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  nutritionFollowPillTextActive: {
+    color: colors.primaryDark,
+  },
+
+  nutritionFollowPillTag: {
+    marginTop: 2,
+    color: colors.inkFaint,
+    fontSize: 10,
+    fontWeight: "600",
+  },
+
+  nutritionFollowPillTagActive: {
+    color: colors.primary,
+  },
+
+  nutritionFollowBadge: {
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    backgroundColor: "#F0FDFA",
+    borderWidth: 1,
+    borderColor: "#99F6E4",
+  },
+
+  nutritionFollowBadgeTextWrap: {
+    flex: 1,
+  },
+
+  nutritionFollowBadgeTitle: {
+    color: colors.primaryDark,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+
+  nutritionFollowBadgeSub: {
+    marginTop: 2,
+    color: colors.inkSoft,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+
+  nutritionFollowClear: {
+    padding: 2,
   },
 
   row: {
@@ -3067,14 +3560,15 @@ const styles = StyleSheet.create({
   },
 
   fieldLabel: {
-    color: colors.ink,
+    color: colors.inkSoft,
     fontSize: 12,
     fontWeight: "700",
-    marginBottom: 7,
+    marginBottom: 8,
+    letterSpacing: 0.2,
   },
 
   inputContainer: {
-    minHeight: 48,
+    height: 52,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
@@ -3086,16 +3580,21 @@ const styles = StyleSheet.create({
 
   input: {
     flex: 1,
+    height: "100%",
     color: colors.ink,
     fontSize: 15,
+    lineHeight: 20,
     marginLeft: 8,
-    paddingVertical: 10,
+    paddingVertical: 0,
+    includeFontPadding: false,
+    textAlignVertical: "center",
   },
 
   unit: {
     color: colors.inkFaint,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
+    marginLeft: 4,
   },
 
   toggleRow: {

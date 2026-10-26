@@ -88,9 +88,11 @@ export default function CasesScreen() {
           if (!cleanName || cleanName.includes('cmtr') || cleanName.startsWith('#')) {
             cleanName = 'Household Visit #' + String(appointment.patientId || appointment.id).slice(-4).toUpperCase();
           }
+          const remoteId = String(p.id || appointment.patientId || '');
           patient = {
-            id: p.localDbId || (typeof appointment.patientId === 'number' ? appointment.patientId : 1),
-            supabaseId: p.id || appointment.patientId,
+            // Prefer real local SQLite row id; never default every case to id=1
+            id: p.localDbId || 0,
+            supabaseId: remoteId,
             fullName: cleanName,
             age: String(p.age || '30'),
             gender: p.gender || 'Other',
@@ -444,10 +446,14 @@ export default function CasesScreen() {
   };
 
   const startVisit = (patient: Patient, appointment: AppointmentRequest) => {
+    const remoteMemberId = String(
+      patient.supabaseId || appointment.patient?.id || appointment.patientId || ''
+    );
     router.push({
       pathname: "/visit-form",
       params: {
-        id: String(patient.id),
+        // Prefer Neon family-member cuid so visit sync attaches to the correct baby
+        id: remoteMemberId || String(patient.id),
         name: patient.fullName,
         age: String(patient.age),
         gender: patient.gender,

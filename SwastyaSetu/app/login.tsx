@@ -168,7 +168,7 @@ export default function LoginScreen() {
                   resizeMode="contain"
                 />
               </View>
-              <Text style={styles.brandTitle}>SwasthyaSetu</Text>
+              <Text style={styles.brandTitle}>SwasthSetu</Text>
               <Text style={styles.brandSubtitle}>Healthcare Worker Portal</Text>
             </View>
           </LinearGradient>
@@ -295,14 +295,6 @@ export default function LoginScreen() {
                 </LinearGradient>
               </TouchableOpacity>
 
-              {/* Offline Helper Badge */}
-              <View style={styles.offlineNote}>
-                <Ionicons name="cloud-offline-outline" size={14} color="#0F766E" />
-                <Text style={styles.offlineText}>
-                  Offline-ready • Auto-syncs whenever connected
-                </Text>
-              </View>
-
               <View style={styles.dividerLine} />
 
               {/* Registration Prompt */}
@@ -314,24 +306,6 @@ export default function LoginScreen() {
                 >
                   <Text style={styles.registerLink}>Apply Here</Text>
                 </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Bottom Trust Pills */}
-            <View style={styles.trustBadgesRow}>
-              <View style={styles.trustBadge}>
-                <Ionicons name="shield-checkmark" size={13} color="#0F766E" />
-                <Text style={styles.trustBadgeText}>ASHA / ANM Verified</Text>
-              </View>
-
-              <View style={styles.trustBadge}>
-                <Ionicons name="navigate-circle" size={13} color="#0F766E" />
-                <Text style={styles.trustBadgeText}>GPS Geofenced</Text>
-              </View>
-
-              <View style={styles.trustBadge}>
-                <Ionicons name="flash" size={13} color="#0F766E" />
-                <Text style={styles.trustBadgeText}>Offline First</Text>
               </View>
             </View>
           </View>
@@ -702,23 +676,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.2,
   },
-  offlineNote: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 14,
-    gap: 6,
-    backgroundColor: "#F0FDFA",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    alignSelf: "center",
-  },
-  offlineText: {
-    fontSize: 11.5,
-    fontWeight: "600",
-    color: colors.primary,
-  },
   dividerLine: {
     height: 1,
     backgroundColor: "#F1F5F9",
@@ -738,28 +695,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: colors.primary,
     marginLeft: 6,
-  },
-  trustBadgesRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 20,
-  },
-  trustBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#FFFFFF",
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-  },
-  trustBadgeText: {
-    fontSize: 11,
-    color: "#475569",
-    fontWeight: "600",
   },
 
   // Modal Styles

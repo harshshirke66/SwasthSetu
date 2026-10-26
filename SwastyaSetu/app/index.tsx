@@ -64,7 +64,7 @@ export default function SplashScreen() {
         <Animated.View style={[styles.ring, { transform: [{ scale: pulse }] }]} />
       </Animated.View>
 
-      <Animated.Text style={[styles.appName, { opacity: logoOpacity }]}>SwasthyaSetu</Animated.Text>
+      <Animated.Text style={[styles.appName, { opacity: logoOpacity }]}>SwasthSetu</Animated.Text>
       <Animated.Text style={[styles.subtitle, { opacity: subtitleOpacity }]}>Worker Companion</Animated.Text>
       <Animated.View style={[styles.line, { opacity: subtitleOpacity }]} />
       <Animated.Text style={[styles.tagline, { opacity: subtitleOpacity }]}>Built for the field. Works offline.</Animated.Text>

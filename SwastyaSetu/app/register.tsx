@@ -72,7 +72,7 @@ export default function RegisterScreen() {
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.5,
+        quality: 0.2,
         base64: true,
       });
 
@@ -80,9 +80,18 @@ export default function RegisterScreen() {
         const asset = result.assets[0];
         if (asset.base64) {
           const mime = asset.mimeType || "image/jpeg";
-          setProfilePhoto(`data:${mime};base64,${asset.base64}`);
+          const dataUrl = `data:${mime};base64,${asset.base64}`;
+          // Keep payload under ~700KB so mobile 4G can finish before timeout
+          if (dataUrl.length > 700_000) {
+            Alert.alert(
+              "Photo Too Large",
+              "Please retake a closer passport-style selfie. Large photos fail to upload on mobile data."
+            );
+            return;
+          }
+          setProfilePhoto(dataUrl);
         } else {
-          setProfilePhoto(asset.uri);
+          Alert.alert("Photo Error", "Could not process camera image. Please try again.");
         }
       }
     } catch (error) {
@@ -106,7 +115,7 @@ export default function RegisterScreen() {
         mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.5,
+        quality: 0.2,
         base64: true,
       });
 
@@ -114,9 +123,17 @@ export default function RegisterScreen() {
         const asset = result.assets[0];
         if (asset.base64) {
           const mime = asset.mimeType || "image/jpeg";
-          setProfilePhoto(`data:${mime};base64,${asset.base64}`);
+          const dataUrl = `data:${mime};base64,${asset.base64}`;
+          if (dataUrl.length > 700_000) {
+            Alert.alert(
+              "Photo Too Large",
+              "Please pick a smaller / cropped selfie. Large gallery photos fail to upload on mobile data."
+            );
+            return;
+          }
+          setProfilePhoto(dataUrl);
         } else {
-          setProfilePhoto(asset.uri);
+          Alert.alert("Photo Error", "Could not process gallery image. Please try again.");
         }
       }
     } catch (error) {
@@ -161,6 +178,14 @@ export default function RegisterScreen() {
     try {
       setRegistering(true);
 
+      if (profilePhoto.startsWith("file:") || profilePhoto.startsWith("content:")) {
+        Alert.alert(
+          "Photo Not Ready",
+          "Please capture or choose the profile photo again before submitting."
+        );
+        return;
+      }
+
       const result = await submitWorkerApplication({
         name: name.trim(),
         phone: mobile.trim(),
@@ -181,7 +206,8 @@ export default function RegisterScreen() {
       console.error("Registration error:", error);
       Alert.alert(
         "Network Notice",
-        "Could not reach the Admin Portal online. Please verify your connection."
+        error?.message ||
+          "Could not reach the Admin Portal. If your photo is large, retake a smaller selfie and try again."
       );
     } finally {
       setRegistering(false);
@@ -226,7 +252,7 @@ export default function RegisterScreen() {
 
             <Text style={styles.headerTitle}>Healthcare Worker Registration</Text>
             <Text style={styles.headerSubtitle}>
-              Join SwasthyaSetu and help bring verified healthcare closer to community households.
+              Join SwasthSetu and help bring verified healthcare closer to community households.
             </Text>
           </LinearGradient>
 
