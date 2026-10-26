@@ -1,6 +1,6 @@
-# 📱 SwasthyaSetu — User & Family Mobile Application
+# 📱 SwasthSetu — User & Family Mobile Application
 
-The official citizen and household healthcare application for **SwasthyaSetu**, built using **React Native & Expo**.
+The official citizen and household healthcare application for **SwasthSetu**, built using **React Native & Expo**.
 
 ---
 

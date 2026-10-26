@@ -1,4 +1,4 @@
-# 🩺 SwasthyaSetu — Central Healthcare & Field Worker Platform
+# 🩺 SwasthSetu — Central Healthcare & Field Worker Platform
 
 A unified, offline-first digital healthcare ecosystem connecting **District Health Administration** with **ASHA & ANM Field Health Workers**.
 
@@ -9,13 +9,13 @@ A unified, offline-first digital healthcare ecosystem connecting **District Heal
 This repository contains the complete three-tier healthcare platform:
 
 ```
-SwastyaSetu/
+SwasthSetu/
 ├── user-app/           # 📱 Citizen & Family Mobile App (React Native / Expo)
 │   ├── app/            # File-based routes (Home, Family Roster, Visits, Vaccines, AI Chat)
 │   ├── constants/      # Design system & theme tokens
 │   └── lib/            # REST API client & local session storage
 │
-├── SwastyaSetu/        # 🩺 Field Health Worker App (React Native / Expo)
+├── SwasthSetu/        # 🩺 Field Health Worker App (React Native / Expo)
 │   ├── app/            # File-based routes (Dashboard, Cases, Quick Capture, Earnings)
 │   ├── database/       # Offline-first SQLite database & automatic cloud sync
 │   ├── constants/      # Theme tokens, colors, typography
@@ -56,9 +56,9 @@ npx expo start -c
 - Family health roster with pregnancy & immunization tracking.
 - Verified Health Worker Security Card (`SS-W-XXXX`).
 
-### 3. Field Health Worker Mobile App (`SwastyaSetu`)
+### 3. Field Health Worker Mobile App (`SwasthSetu`)
 ```bash
-cd SwastyaSetu
+cd SwasthSetu
 npm install
 npx expo start -c
 ```

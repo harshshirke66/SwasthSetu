@@ -1,4 +1,4 @@
-# 🩺 SwasthyaSetu ML Inference Service
+# 🩺 SwasthSetu ML Inference Service
 
 A high-performance, lightweight machine learning microservice for **Maternal Health Risk Assessment** and **Multi-Disease Symptom Screening**, optimized specifically for **Render's Free Tier** (Memory footprint < 60 MB RAM).
 
@@ -32,7 +32,7 @@ python test_api.py
 ### Option A: Via Render Dashboard (Web UI)
 1. Go to [render.com](https://render.com) and log in.
 2. Click **New +** $\rightarrow$ **Web Service**.
-3. Connect your GitHub repository: `SwastyaSetu`.
+3. Connect your GitHub repository: `SwasthSetu`.
 4. Configure the service settings:
    - **Name:** `swasthyasetu-ml`
    - **Region:** Any (e.g. `Oregon (US West)` or `Singapore`)
