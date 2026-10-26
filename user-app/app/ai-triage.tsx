@@ -445,10 +445,10 @@ export default function AiTriageScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>
               {language === 'mr'
-                ? 'AI क्लिनिकल आरोग्य चाचणी'
+                ? 'AI क्लिनिकल लक्षण व आरोग्य तपासणी'
                 : language === 'hi'
-                ? 'AI स्वास्थ्य व मातृ जांच'
-                : 'AI Health & Maternal Triage'}
+                ? 'AI स्वास्थ्य एवं लक्षण जांच'
+                : 'AI Health & Symptom Checker'}
             </Text>
             <Text style={styles.headerSub}>
               {language === 'mr'
@@ -939,10 +939,10 @@ export default function AiTriageScreen() {
                         <View style={{ flex: 1 }}>
                           <Text style={styles.resultBannerSub}>
                             {language === 'mr'
-                              ? 'क्लिनिकल ट्रायज निष्कर्ष'
+                              ? 'क्लिनिकल आरोग्य तपासणी अहवाल'
                               : language === 'hi'
-                              ? 'क्लिनिकल जांच रिपोर्ट'
-                              : 'CLINICAL TRIAGE ASSESSMENT'}
+                              ? 'क्लिनिकल स्वास्थ्य जांच रिपोर्ट'
+                              : 'CLINICAL HEALTH ASSESSMENT'}
                           </Text>
                           <Text style={styles.resultBannerTitle}>{statusTitle}</Text>
                         </View>

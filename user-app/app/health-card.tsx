@@ -283,10 +283,10 @@ Registered with SwasthSetu Public Digital Health Platform.`;
                 <Ionicons name="pulse" size={18} color="#FFFFFF" />
                 <Text style={styles.triageBtnText}>
                   {language === 'mr'
-                    ? 'या सदस्यासाठी AI आरोग्य तपासणी करा'
+                    ? 'या सदस्याची लक्षणे व आरोग्य तपासा'
                     : language === 'hi'
-                    ? 'इस सदस्य के लिए AI स्वास्थ्य जांच चलाएं'
-                    : 'Run AI Health Triage for this Member'}
+                    ? 'इस सदस्य की स्वास्थ्य व लक्षण जांच करें'
+                    : 'Check Symptoms & Health for this Member'}
                 </Text>
               </TouchableOpacity>
             </View>
