@@ -5,8 +5,8 @@ export function getDisplayPhotoUrl(url?: string | null): string | undefined {
   if (!url) return undefined;
   if (url.startsWith('/api/') || url.startsWith('data:')) return url;
 
-  if (url.includes('neon.tech') || url.includes('swasthyasetu-uploads')) {
-    const match = url.match(/swasthyasetu-uploads\/(.+)$/);
+  if (url.includes('neon.tech') || url.includes('swasthyasetu-uploads') || url.includes('swasthsetu-uploads')) {
+    const match = url.match(/swasth(?:ya)?setu-uploads\/(.+)$/);
     if (match) {
       return `/api/storage/view?key=${encodeURIComponent(match[1])}`;
     }

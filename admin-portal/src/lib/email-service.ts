@@ -9,6 +9,66 @@ export type WorkerApprovalEmailParams = {
   designation?: string;
 };
 
+export type AssignmentEmailDetails = {
+  patientName: string;
+  householdName: string;
+  householdPhone: string;
+  address: string;
+  village: string;
+  serviceArea: string;
+  services: string[];
+  preferredDate?: string | null;
+  preferredTime?: string | null;
+  priority?: string | null;
+  workerName: string;
+  workerOfficialId: string;
+  workerPhone: string;
+  workerEmail: string;
+  workerDesignation?: string | null;
+  userEmail?: string | null;
+};
+
+type SmtpConfig = {
+  user: string;
+  pass: string;
+  from: string;
+};
+
+function getSmtpConfig(): SmtpConfig | null {
+  const user = process.env.SMTP_USER?.trim();
+  const passRaw = process.env.SMTP_PASS?.trim();
+  const pass = passRaw ? passRaw.replace(/\s+/g, '') : '';
+  if (!user || !pass) return null;
+  const from =
+    process.env.SMTP_FROM?.trim() || `"SwasthSetu Health Administration" <${user}>`;
+  return { user, pass, from };
+}
+
+function createTransporter(config: SmtpConfig) {
+  return nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: {
+      user: config.user,
+      pass: config.pass,
+    },
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 20000,
+  });
+}
+
+function formatServices(services: string[]): string {
+  return services.length > 0 ? services.join(', ') : 'General health visit';
+}
+
+function formatSlot(date?: string | null, time?: string | null): string {
+  const d = date?.trim() || 'To be confirmed';
+  const t = time?.trim();
+  return t ? `${d} · ${t}` : d;
+}
+
 /**
  * Sends an official approval email with credentials to the healthcare worker.
  * Uses free Gmail SMTP (or any standard SMTP).
@@ -24,13 +84,8 @@ export async function sendWorkerApprovalEmail(params: {
 }): Promise<{ success: boolean; error?: string }> {
   const { to, workerName, workerId, password, serviceArea, designation } = params;
 
-  const smtpUser = process.env.SMTP_USER?.trim();
-  const smtpPassRaw = process.env.SMTP_PASS?.trim();
-  const smtpPass = smtpPassRaw ? smtpPassRaw.replace(/\s+/g, '') : '';
-  const smtpFrom = process.env.SMTP_FROM?.trim() || (smtpUser ? `"SwasthyaSetu Health Administration" <${smtpUser}>` : '');
-
-  // Check if SMTP is configured
-  if (!smtpUser || !smtpPass) {
+  const smtp = getSmtpConfig();
+  if (!smtp) {
     const errorMsg = 'SMTP credentials not properly configured. Ensure SMTP_USER and SMTP_PASS are set in .env';
     console.warn('\n======================================================');
     console.warn(`⚠️  [SMTP Notice] ${errorMsg}`);
@@ -39,20 +94,11 @@ export async function sendWorkerApprovalEmail(params: {
     return { success: false, error: errorMsg };
   }
 
+  const { user: smtpUser, from: smtpFrom } = smtp;
+
   try {
     console.log(`[SMTP] Initializing secure connection to smtp.gmail.com:465 for ${smtpUser}...`);
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-      connectionTimeout: 15000,
-      greetingTimeout: 15000,
-      socketTimeout: 20000,
-    });
+    const transporter = createTransporter(smtp);
 
     const htmlContent = `
 <!DOCTYPE html>
@@ -61,7 +107,7 @@ export async function sendWorkerApprovalEmail(params: {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>Application Approved - SwasthyaSetu</title>
+  <title>Application Approved - SwasthSetu</title>
   <style type="text/css">
     body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
@@ -182,7 +228,7 @@ export async function sendWorkerApprovalEmail(params: {
                   Next Steps to Get Started:
                 </h4>
                 <ol style="margin: 0; padding-left: 18px; color: #115E59; font-size: 12.5px; line-height: 1.65;">
-                  <li style="margin-bottom: 4px;">Open the <strong>SwasthyaSetu Mobile App</strong> on your phone.</li>
+                  <li style="margin-bottom: 4px;">Open the <strong>SwasthSetu Mobile App</strong> on your phone.</li>
                   <li style="margin-bottom: 4px;">Enter your <strong>Worker ID</strong> (<code style="background-color: #CCFBF1; padding: 1px 5px; border-radius: 4px; font-family: monospace;">${workerId}</code>) or registered email.</li>
                   <li style="margin-bottom: 4px;">Enter your password and tap <strong>Sign In to Field App</strong>.</li>
                   <li>Your assigned household cases and maternal visits will sync automatically.</li>
@@ -199,7 +245,7 @@ export async function sendWorkerApprovalEmail(params: {
           <!-- Footer -->
           <tr>
             <td align="center" style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 16px; text-align: center; font-size: 11.5px; color: #94A3B8; line-height: 1.5;">
-              <strong style="color: #475569;">SwasthyaSetu Community Health Administration</strong><br>
+              <strong style="color: #475569;">SwasthSetu Community Health Administration</strong><br>
               Digital Public Health Operations & ASHA Field Management Platform<br>
               This is an automated operational notification.
             </td>
@@ -220,8 +266,8 @@ export async function sendWorkerApprovalEmail(params: {
       from: smtpFrom,
       to: to.trim(),
       replyTo: smtpUser,
-      subject: `🎉 Application Approved: Your SwasthyaSetu Worker ID is ${workerId}`,
-      text: `Hello ${workerName},\n\nYour SwasthyaSetu application has been approved!\n\nOfficial Worker ID: ${workerId}\nLogin Email: ${to.trim()}\nPassword: ${password || '(Your registered password)'}\nAssigned Ward: ${serviceArea}\nDesignation: ${designation || 'ASHA Health Worker'}\n\nPlease open the SwasthyaSetu app and sign in with your credentials.\n\n- SwasthyaSetu Health Administration`,
+      subject: `🎉 Application Approved: Your SwasthSetu Worker ID is ${workerId}`,
+      text: `Hello ${workerName},\n\nYour SwasthSetu application has been approved!\n\nOfficial Worker ID: ${workerId}\nLogin Email: ${to.trim()}\nPassword: ${password || '(Your registered password)'}\nAssigned Ward: ${serviceArea}\nDesignation: ${designation || 'ASHA Health Worker'}\n\nPlease open the SwasthSetu app and sign in with your credentials.\n\n- SwasthSetu Health Administration`,
       html: htmlContent,
     });
 
@@ -234,31 +280,236 @@ export async function sendWorkerApprovalEmail(params: {
 }
 
 /**
+ * Email to the ASHA worker when they are assigned a household visit.
+ */
+export async function sendWorkerAssignmentEmail(
+  details: AssignmentEmailDetails
+): Promise<{ success: boolean; error?: string; skipped?: boolean }> {
+  const workerTo = details.workerEmail?.trim();
+  if (!workerTo) {
+    console.warn('[SMTP] Worker has no email on file — skipping worker assignment email');
+    return { success: false, skipped: true, error: 'Worker email not registered' };
+  }
+
+  const smtp = getSmtpConfig();
+  if (!smtp) {
+    return { success: false, error: 'SMTP credentials not configured' };
+  }
+
+  const isFollowUp = details.services.some((s) => /follow-?up/i.test(String(s)));
+  const services = formatServices(details.services);
+  const slot = formatSlot(details.preferredDate, details.preferredTime);
+  const priority = details.priority || 'NORMAL';
+  const headerEyebrow = isFollowUp ? 'Follow-up Visit Scheduled' : 'Field Assignment Notice';
+  const headerTitle = isFollowUp ? 'Return Visit Assigned to You' : 'New Household Visit Assigned';
+  const intro = isFollowUp
+    ? `A follow-up visit for <strong>${details.patientName}</strong> is scheduled on <strong>${details.preferredDate || 'the planned date'}</strong>. Open the Worker app — this case is already assigned to you.`
+    : 'District Health Administration has assigned you a doorstep visit. Please open the SwasthSetu Worker app, confirm the case, and complete the household checkup.';
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:16px 8px;background:#F1F5F9;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:520px;background:#FFFFFF;border-radius:16px;border:1px solid #E2E8F0;overflow:hidden;">
+        <tr>
+          <td style="background:linear-gradient(135deg,#042625 0%,#0F766E 100%);padding:24px 18px;color:#FFFFFF;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.5px;color:#5EEAD4;text-transform:uppercase;margin-bottom:8px;">${headerEyebrow}</div>
+            <h1 style="margin:0;font-size:20px;font-weight:800;color:#FFFFFF;">${headerTitle}</h1>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:22px 18px;">
+            <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#0F172A;">Dear ${details.workerName},</p>
+            <p style="margin:0 0 16px;font-size:13.5px;color:#475569;line-height:1.6;">
+              ${intro}
+            </p>
+            <table role="presentation" width="100%" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;margin-bottom:16px;">
+              <tr><td style="padding:14px 16px;">
+                <div style="font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;margin-bottom:8px;">Visit Details</div>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Patient:</strong> ${details.patientName}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Household:</strong> ${details.householdName} · ${details.householdPhone}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Address:</strong> ${details.address}, ${details.village}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Ward:</strong> ${details.serviceArea}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Services:</strong> ${services}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Preferred slot:</strong> ${slot}</p>
+                <p style="margin:0;font-size:13px;color:#0F172A;"><strong>Priority:</strong> ${priority}</p>
+              </td></tr>
+            </table>
+            <p style="margin:0;font-size:12.5px;color:#64748B;line-height:1.5;">
+              Login with Worker ID <strong>${details.workerOfficialId}</strong> in the Worker app to view this case under Assigned Visits${isFollowUp ? ' (Follow-up)' : ''}.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px;text-align:center;font-size:11px;color:#94A3B8;">
+            SwasthSetu Community Health Administration · Automated assignment notice
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  try {
+    const transporter = createTransporter(smtp);
+    await transporter.sendMail({
+      from: smtp.from,
+      to: workerTo,
+      replyTo: smtp.user,
+      subject: isFollowUp
+        ? `Follow-up visit: ${details.patientName} · ${details.preferredDate || details.village}`
+        : `New visit assigned: ${details.patientName} · ${details.village}`,
+      text: isFollowUp
+        ? `Dear ${details.workerName},\n\nA follow-up visit is scheduled for you.\n\nPatient: ${details.patientName}\nDue date: ${details.preferredDate || 'TBD'}\nSlot: ${slot}\nHousehold: ${details.householdName} (${details.householdPhone})\nAddress: ${details.address}, ${details.village}\nServices: ${services}\nPriority: ${priority}\n\nOpen the SwasthSetu Worker app (ID ${details.workerOfficialId}) — this follow-up is already assigned to you.\n\n- SwasthSetu Health Administration`
+        : `Dear ${details.workerName},\n\nYou have been assigned a household visit.\n\nPatient: ${details.patientName}\nHousehold: ${details.householdName} (${details.householdPhone})\nAddress: ${details.address}, ${details.village}\nWard: ${details.serviceArea}\nServices: ${services}\nPreferred slot: ${slot}\nPriority: ${priority}\n\nOpen the SwasthSetu Worker app (ID ${details.workerOfficialId}) to confirm and complete this visit.\n\n- SwasthSetu Health Administration`,
+      html: htmlContent,
+    });
+    console.log(`[SMTP] ✅ Worker assignment email sent to ${workerTo}`);
+    return { success: true };
+  } catch (error: any) {
+    console.error(`[SMTP] ❌ Worker assignment email failed:`, error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Email to the citizen/user when an ASHA worker is assigned to their request.
+ */
+export async function sendUserAssignmentEmail(
+  details: AssignmentEmailDetails
+): Promise<{ success: boolean; error?: string; skipped?: boolean }> {
+  const to = details.userEmail?.trim();
+  if (!to) {
+    console.warn('[SMTP] User has no email on file — skipping citizen assignment email');
+    return { success: false, skipped: true, error: 'User email not registered' };
+  }
+
+  const smtp = getSmtpConfig();
+  if (!smtp) {
+    return { success: false, error: 'SMTP credentials not configured' };
+  }
+
+  const isFollowUp = details.services.some((s) => /follow-?up/i.test(String(s)));
+  const services = formatServices(details.services);
+  const slot = formatSlot(details.preferredDate, details.preferredTime);
+  const designation = details.workerDesignation || 'ASHA Health Worker';
+  const headerEyebrow = isFollowUp ? 'Follow-up Confirmation' : 'Visit Confirmation';
+  const headerTitle = isFollowUp ? 'Follow-up Visit Booked' : 'Health Worker Assigned';
+  const intro = isFollowUp
+    ? `Your ASHA worker <strong>${details.workerName}</strong> will return for a follow-up visit for <strong>${details.patientName}</strong> on <strong>${details.preferredDate || 'the scheduled date'}</strong>.`
+    : `Good news — a verified ASHA health worker has been assigned for <strong>${details.patientName}</strong>'s doorstep visit request.`;
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:0;background:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:16px 8px;background:#F1F5F9;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" style="max-width:520px;background:#FFFFFF;border-radius:16px;border:1px solid #E2E8F0;overflow:hidden;">
+        <tr>
+          <td style="background:linear-gradient(135deg,#042625 0%,#0F766E 100%);padding:24px 18px;color:#FFFFFF;text-align:center;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.5px;color:#5EEAD4;text-transform:uppercase;margin-bottom:8px;">${headerEyebrow}</div>
+            <h1 style="margin:0;font-size:20px;font-weight:800;color:#FFFFFF;">${headerTitle}</h1>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:22px 18px;">
+            <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:#0F172A;">Dear ${details.householdName},</p>
+            <p style="margin:0 0 16px;font-size:13.5px;color:#475569;line-height:1.6;">
+              ${intro}
+            </p>
+            <table role="presentation" width="100%" style="background:#F0FDFA;border:1px solid #99F6E4;border-radius:12px;margin-bottom:16px;">
+              <tr><td style="padding:14px 16px;">
+                <div style="font-size:11px;font-weight:800;color:#0F766E;text-transform:uppercase;margin-bottom:8px;">Assigned Worker</div>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Name:</strong> ${details.workerName}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Designation:</strong> ${designation}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Worker ID:</strong> ${details.workerOfficialId}</p>
+                <p style="margin:0;font-size:13px;color:#0F172A;"><strong>Contact:</strong> ${details.workerPhone}</p>
+              </td></tr>
+            </table>
+            <table role="presentation" width="100%" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;margin-bottom:16px;">
+              <tr><td style="padding:14px 16px;">
+                <div style="font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;margin-bottom:8px;">Your Request</div>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Patient:</strong> ${details.patientName}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Services:</strong> ${services}</p>
+                <p style="margin:0 0 6px;font-size:13px;color:#0F172A;"><strong>Preferred slot:</strong> ${slot}</p>
+                <p style="margin:0;font-size:13px;color:#0F172A;"><strong>Visit address:</strong> ${details.address}, ${details.village}</p>
+              </td></tr>
+            </table>
+            <p style="margin:0;font-size:12.5px;color:#64748B;line-height:1.5;">
+              ${isFollowUp
+                ? 'Track this follow-up under Visits in the SwasthSetu User app. Keep your phone reachable on the scheduled date.'
+                : 'You can track this visit in the SwasthSetu User app under Visits. Please keep your phone reachable so the worker can coordinate arrival.'}
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px;text-align:center;font-size:11px;color:#94A3B8;">
+            SwasthSetu Community Health Administration · Automated assignment notice
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+  try {
+    const transporter = createTransporter(smtp);
+    await transporter.sendMail({
+      from: smtp.from,
+      to,
+      replyTo: smtp.user,
+      subject: isFollowUp
+        ? `Follow-up booked: ${details.workerName} will visit ${details.patientName} on ${details.preferredDate || 'scheduled date'}`
+        : `Worker assigned for ${details.patientName}'s health visit`,
+      text: isFollowUp
+        ? `Dear ${details.householdName},\n\nA follow-up visit is booked for ${details.patientName}.\n\nWorker: ${details.workerName} (${designation})\nWorker ID: ${details.workerOfficialId}\nWorker phone: ${details.workerPhone}\nDue date: ${details.preferredDate || 'TBD'}\nSlot: ${slot}\nServices: ${services}\nAddress: ${details.address}, ${details.village}\n\nTrack this in the SwasthSetu User app under Visits.\n\n- SwasthSetu Health Administration`
+        : `Dear ${details.householdName},\n\nA health worker has been assigned for ${details.patientName}'s doorstep visit.\n\nWorker: ${details.workerName} (${designation})\nWorker ID: ${details.workerOfficialId}\nWorker phone: ${details.workerPhone}\n\nServices: ${services}\nPreferred slot: ${slot}\nAddress: ${details.address}, ${details.village}\n\nTrack this visit in the SwasthSetu User app.\n\n- SwasthSetu Health Administration`,
+      html: htmlContent,
+    });
+    console.log(`[SMTP] ✅ User assignment email sent to ${to}`);
+    return { success: true };
+  } catch (error: any) {
+    console.error(`[SMTP] ❌ User assignment email failed:`, error.message);
+    return { success: false, error: error.message };
+  }
+}
+
+/**
+ * Notify both worker and citizen when an appointment is assigned.
+ */
+export async function notifyAssignmentParties(
+  details: AssignmentEmailDetails
+): Promise<{
+  worker: { success: boolean; error?: string; skipped?: boolean };
+  user: { success: boolean; error?: string; skipped?: boolean };
+}> {
+  const [worker, user] = await Promise.all([
+    sendWorkerAssignmentEmail(details),
+    sendUserAssignmentEmail(details),
+  ]);
+  return { worker, user };
+}
+
+/**
  * Diagnostic helper to verify SMTP credentials and server connectivity.
  */
 export async function verifySmtpConnection(): Promise<{ success: boolean; error?: string; user?: string }> {
-  const smtpUser = process.env.SMTP_USER?.trim();
-  const smtpPassRaw = process.env.SMTP_PASS?.trim();
-  const smtpPass = smtpPassRaw ? smtpPassRaw.replace(/\s+/g, '') : '';
-
-  if (!smtpUser || !smtpPass) {
+  const smtp = getSmtpConfig();
+  if (!smtp) {
     return { success: false, error: 'SMTP_USER or SMTP_PASS is missing in admin-portal/.env' };
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-      connectionTimeout: 10000,
-    });
-
+    const transporter = createTransporter(smtp);
     await transporter.verify();
-    return { success: true, user: smtpUser };
+    return { success: true, user: smtp.user };
   } catch (error: any) {
     return { success: false, error: error.message };
   }

@@ -8,16 +8,16 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const endpoint =
   process.env.AWS_ENDPOINT_URL_S3 ||
-  'https://br-misty-brook-a5m9mi7v.storage.c-1.us-east-2.aws.neon.tech';
+  'https://br-muddy-tooth-b4tatvgb.storage.c-6.us-east-2.aws.neon.tech';
 const accessKeyId =
-  process.env.AWS_ACCESS_KEY_ID || 'nak_live_cc3441a6a8d54be5adae42a5fa59c5ee';
+  process.env.AWS_ACCESS_KEY_ID || 'nak_live_65ce12650b794c8d9fa33d6f354476c7';
 const secretAccessKey =
   process.env.AWS_SECRET_ACCESS_KEY ||
-  'nsk_live_571f325f44a7db6f5e00ef3fd0a72dca99af6940bfd275fbb9a81cb07aade9f1';
+  'nsk_live_82549c078e1907b499aa9af4e6f71477b0e249395ac48630bd2f74a49c3a1b1f';
 const region = process.env.AWS_REGION || 'us-east-2';
 
 export const BUCKET_NAME =
-  process.env.S3_BUCKET_NAME || 'swasthyasetu-uploads';
+  process.env.S3_BUCKET_NAME || 'swasthsetu-uploads';
 
 // Initialize S3 Client configured for Neon S3-compatible object storage
 export const s3Client = new S3Client({
@@ -160,8 +160,8 @@ export function resolveMediaUrl(rawUrl?: string | null): string | undefined {
   if (!rawUrl) return undefined;
   if (rawUrl.startsWith('/api/') || rawUrl.startsWith('data:')) return rawUrl;
 
-  if (rawUrl.includes('neon.tech') || rawUrl.includes('swasthyasetu-uploads')) {
-    const match = rawUrl.match(/swasthyasetu-uploads\/(.+)$/);
+  if (rawUrl.includes('neon.tech') || rawUrl.includes('swasthyasetu-uploads') || rawUrl.includes('swasthsetu-uploads')) {
+    const match = rawUrl.match(/swasth(?:ya)?setu-uploads\/(.+)$/);
     if (match) {
       return `/api/storage/view?key=${encodeURIComponent(match[1])}`;
     }

@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
-import { sendWorkerApprovalEmail } from './email-service';
+import { notifyAssignmentParties, sendWorkerApprovalEmail } from './email-service';
+import { sendPushToUserToken, sendPushToWorkerToken } from './push-service';
 import { resolveMediaUrl } from './s3';
 
 export type WorkerData = {
@@ -387,6 +388,96 @@ export async function getCases(): Promise<CaseData[]> {
   }
 }
 
+export async function sendAssignmentEmailsForAppointment(appointmentId: string): Promise<void> {
+  try {
+    const appointment = await prisma.appointmentRequest.findUnique({
+      where: { id: appointmentId },
+      include: {
+        user: true,
+        familyMember: true,
+        worker: true,
+      },
+    });
+
+    if (!appointment?.worker) {
+      console.warn(`[Assignment Email] Skipped — appointment ${appointmentId} has no worker`);
+      return;
+    }
+
+    const preferredTime =
+      appointment.preferredStartTime && appointment.preferredEndTime
+        ? `${appointment.preferredStartTime} – ${appointment.preferredEndTime}`
+        : appointment.preferredStartTime || appointment.preferredEndTime || null;
+
+    const details = {
+      patientName: appointment.familyMember?.fullName || 'Patient',
+      householdName: appointment.user?.fullName || 'Household',
+      householdPhone: appointment.user?.phone || 'N/A',
+      address: appointment.user?.address || 'N/A',
+      village: appointment.user?.village || appointment.serviceArea || 'N/A',
+      serviceArea: appointment.serviceArea,
+      services: appointment.requestedServices || [],
+      preferredDate: appointment.preferredDate,
+      preferredTime,
+      priority: appointment.priority,
+      workerName: appointment.worker.fullName,
+      workerOfficialId: appointment.worker.workerId,
+      workerPhone: appointment.worker.phone,
+      workerEmail: appointment.worker.email,
+      workerDesignation: appointment.worker.designation,
+      userEmail: appointment.user?.email,
+    };
+
+    const result = await notifyAssignmentParties(details);
+
+    const servicesLabel =
+      details.services.length > 0 ? details.services.join(', ') : 'General health visit';
+    const slot = preferredTime
+      ? `${details.preferredDate || 'TBD'} · ${preferredTime}`
+      : details.preferredDate || 'To be confirmed';
+
+    const isFollowUp = details.services.some((s) =>
+      /follow-?up/i.test(String(s))
+    );
+
+    const [workerPush, userPush] = await Promise.all([
+      sendPushToWorkerToken(appointment.worker.expoPushToken, {
+        title: isFollowUp ? 'Follow-up visit scheduled' : 'New household visit assigned',
+        body: isFollowUp
+          ? `${details.patientName} · due ${details.preferredDate || 'TBD'} · ${details.village}`
+          : `${details.patientName} · ${details.village} · ${servicesLabel}`,
+        channelId: 'worker-sync-reminders',
+        data: {
+          type: isFollowUp ? 'follow_up_assigned' : 'visit_assigned',
+          appointmentId,
+          patientName: details.patientName,
+          preferredDate: details.preferredDate,
+        },
+      }),
+      sendPushToUserToken(appointment.user?.expoPushToken, {
+        title: isFollowUp ? 'Follow-up visit booked' : 'Health worker assigned',
+        body: isFollowUp
+          ? `${details.workerName} will return for follow-up on ${details.preferredDate || 'scheduled date'}.`
+          : `${details.workerName} will visit ${details.patientName}. Slot: ${slot}`,
+        channelId: 'health-alerts',
+        data: {
+          type: isFollowUp ? 'follow_up_assigned' : 'worker_assigned',
+          appointmentId,
+          workerName: details.workerName,
+          workerId: details.workerOfficialId,
+          preferredDate: details.preferredDate,
+        },
+      }),
+    ]);
+
+    console.log(
+      `[Assignment Notify] appointment=${appointmentId} followUp=${isFollowUp} email(worker=${result.worker.success}${result.worker.skipped ? ', no-email' : ''}, user=${result.user.success}${result.user.skipped ? ', no-email' : ''}) push(worker=${workerPush.success}${workerPush.error ? `:${workerPush.error}` : ''}, user=${userPush.success}${userPush.error ? `:${userPush.error}` : ''})`
+    );
+  } catch (error) {
+    console.error('[Assignment Notify] Failed to notify parties:', error);
+  }
+}
+
 export async function allocateWorkerToCase(caseId: string, workerId: string): Promise<boolean> {
   try {
     await prisma.appointmentRequest.update({
@@ -396,6 +487,7 @@ export async function allocateWorkerToCase(caseId: string, workerId: string): Pr
         status: 'ASSIGNED',
       },
     });
+    await sendAssignmentEmailsForAppointment(caseId);
     return true;
   } catch (error) {
     console.error('allocateWorkerToCase DB error:', error);
@@ -594,6 +686,13 @@ export async function updateAppointmentStatus(
       where: { id },
       data,
     });
+
+    // When admin assigns (or reassigns) a worker, email both parties
+    const assignedWorkerId = workerId ?? undefined;
+    if (status === 'ASSIGNED' && assignedWorkerId) {
+      await sendAssignmentEmailsForAppointment(id);
+    }
+
     return true;
   } catch (error) {
     console.error('updateAppointmentStatus DB error:', error);
@@ -625,14 +724,102 @@ export async function getVaccinesCatalog(): Promise<VaccineItem[]> {
   }
 }
 
+export type NutritionCaseRow = {
+  id: string;
+  childName: string;
+  childHealthCardId: string | null;
+  memberCategory: string;
+  age: string;
+  dateOfBirth: string | null;
+  householdName: string;
+  householdPhone: string;
+  village: string;
+  serviceArea: string;
+  nutritionRisk: boolean;
+  nextCheckupDue: string | null;
+  checkupOverdue: boolean;
+  referralStatus: string;
+  lastWeightKg: string | null;
+  lastLengthCm: string | null;
+  guardianName: string | null;
+  nutritionRiskFlaggedBy?: string | null;
+  nutritionRiskFlaggedAt?: string | null;
+  nutritionResolvedBy?: string | null;
+  nutritionResolvedAt?: string | null;
+  nutritionRiskReasons?: string | null;
+};
+
+export async function getNutritionCases(): Promise<NutritionCaseRow[]> {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const members = await prisma.familyMember.findMany({
+      where: {
+        OR: [
+          { nutritionRisk: true },
+          { referralStatus: { in: ['PENDING', 'REFERRED'] } },
+          {
+            AND: [
+              { nextCheckupDue: { not: null } },
+              { nextCheckupDue: { lt: today } },
+              { memberCategory: { in: ['NEWBORN', 'INFANT', 'CHILD'] } },
+            ],
+          },
+          {
+            AND: [
+              { memberCategory: { in: ['NEWBORN', 'INFANT', 'CHILD'] } },
+              { highRisk: true },
+            ],
+          },
+        ],
+      },
+      include: { user: true },
+      orderBy: [{ nutritionRisk: 'desc' }, { nextCheckupDue: 'asc' }],
+      take: 50,
+    });
+
+    return members.map((m) => ({
+      id: m.id,
+      childName: m.fullName,
+      childHealthCardId: m.childHealthCardId,
+      memberCategory: m.memberCategory,
+      age: m.age,
+      dateOfBirth: m.dateOfBirth,
+      householdName: m.user.fullName,
+      householdPhone: m.user.phone,
+      village: m.user.village,
+      serviceArea: m.user.serviceArea,
+      nutritionRisk: m.nutritionRisk,
+      nextCheckupDue: m.nextCheckupDue,
+      checkupOverdue: Boolean(m.nextCheckupDue && m.nextCheckupDue < today),
+      referralStatus: m.referralStatus,
+      lastWeightKg: m.lastWeightKg,
+      lastLengthCm: m.lastLengthCm,
+      guardianName: m.guardianName,
+      nutritionRiskFlaggedBy: (m as any).nutritionRiskFlaggedBy || null,
+      nutritionRiskFlaggedAt: (m as any).nutritionRiskFlaggedAt
+        ? new Date((m as any).nutritionRiskFlaggedAt).toISOString()
+        : null,
+      nutritionResolvedBy: (m as any).nutritionResolvedBy || null,
+      nutritionResolvedAt: (m as any).nutritionResolvedAt
+        ? new Date((m as any).nutritionResolvedAt).toISOString()
+        : null,
+      nutritionRiskReasons: (m as any).nutritionRiskReasons || null,
+    }));
+  } catch (error) {
+    console.error('getNutritionCases error:', error);
+    return [];
+  }
+}
+
 export async function getPlatformStats() {
   try {
-    const [workers, cases, visits, citizens, requests] = await Promise.all([
+    const [workers, cases, visits, citizens, requests, nutritionCases] = await Promise.all([
       getWorkers(),
       getCases(),
       getVisitProofs(),
       getCitizens(),
       getCitizenRequests(),
+      getNutritionCases(),
     ]);
 
     const activeWorkers = workers.filter((w) => w.status === 'APPROVED' || w.status === 'ACTIVE').length;
@@ -651,6 +838,12 @@ export async function getPlatformStats() {
     const pendingRequests = requests.filter((r) => r.status === 'REQUESTED').length;
     const assignedRequests = requests.filter((r) => r.status === 'ASSIGNED' || r.status === 'WORKER_CONFIRMED').length;
     const completedRequests = requests.filter((r) => r.status === 'COMPLETED').length;
+
+    const nutritionRiskOpen = nutritionCases.filter((c) => c.nutritionRisk).length;
+    const nutritionOverdue = nutritionCases.filter((c) => c.checkupOverdue).length;
+    const nutritionReferralsPending = nutritionCases.filter((c) =>
+      ['PENDING', 'REFERRED'].includes(c.referralStatus)
+    ).length;
 
     return {
       totalWorkers: activeWorkers,
@@ -672,6 +865,11 @@ export async function getPlatformStats() {
       pendingRequests,
       assignedRequests,
       completedRequests,
+      // Newborn / nutrition monitoring
+      nutritionRiskOpen,
+      nutritionOverdue,
+      nutritionReferralsPending,
+      nutritionCasesTotal: nutritionCases.length,
     };
   } catch {
     return {
@@ -693,6 +891,10 @@ export async function getPlatformStats() {
       pendingRequests: 0,
       assignedRequests: 0,
       completedRequests: 0,
+      nutritionRiskOpen: 0,
+      nutritionOverdue: 0,
+      nutritionReferralsPending: 0,
+      nutritionCasesTotal: 0,
     };
   }
 }
