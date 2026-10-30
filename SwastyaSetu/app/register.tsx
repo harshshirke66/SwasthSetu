@@ -207,7 +207,7 @@ export default function RegisterScreen() {
       Alert.alert(
         "Network Notice",
         error?.message ||
-          "Could not reach the Admin Portal. If your photo is large, retake a smaller selfie and try again."
+          "Could not reach the Central Health Network. If your photo is large, retake a smaller selfie and try again."
       );
     } finally {
       setRegistering(false);
@@ -285,7 +285,7 @@ export default function RegisterScreen() {
                   {profilePhoto ? "Photo Attached (Tap to change)" : "Upload Profile Photo (Mandatory *)"}
                 </Text>
                 <Text style={styles.avatarSubtext}>
-                  Required for field identity badge and admin verification
+                  Required for official field badge & district authority verification
                 </Text>
               </View>
 
@@ -501,13 +501,20 @@ export default function RegisterScreen() {
               </View>
             </View>
 
-            {/* Admin Verification Notice */}
+            {/* Official Authority Verification Notice */}
             <View style={styles.verificationCard}>
-              <Ionicons name="shield-checkmark" size={20} color={colors.primary} />
+              <View style={styles.verificationIconWrap}>
+                <Ionicons name="shield-checkmark" size={20} color="#0F766E" />
+              </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.verificationTitle}>Admin Verification Notice</Text>
+                <View style={styles.verificationHeaderRow}>
+                  <Text style={styles.verificationTitle}>Official Credentialing & Verification</Text>
+                  <View style={styles.officialBadge}>
+                    <Text style={styles.officialBadgeText}>DISTRICT PROTOCOL</Text>
+                  </View>
+                </View>
                 <Text style={styles.verificationBody}>
-                  New applications are reviewed on the Admin Portal. Once approved, you can log in directly using your assigned Worker ID.
+                  All field healthcare registrations are reviewed by the District Health Authority. Upon credential verification, your official Worker ID (SS-W-XXXX) is activated for field operations.
                 </Text>
               </View>
             </View>
@@ -585,7 +592,7 @@ export default function RegisterScreen() {
               <Text style={styles.workerIdValue}>{registeredWorkerId}</Text>
               <View style={styles.statusPill}>
                 <View style={styles.statusDot} />
-                <Text style={styles.statusPillText}>Pending Admin Approval</Text>
+                <Text style={styles.statusPillText}>Under Official Review</Text>
               </View>
             </View>
 
@@ -594,13 +601,13 @@ export default function RegisterScreen() {
               <View style={styles.infoStepItem}>
                 <Ionicons name="id-card-outline" size={16} color={colors.primary} />
                 <Text style={styles.infoStepText}>
-                  Official Worker ID will be generated upon District Admin verification and approval.
+                  Official Worker ID will be issued upon District Health Authority verification and credentialing.
                 </Text>
               </View>
               <View style={styles.infoStepItem}>
                 <Ionicons name="checkmark-circle-outline" size={16} color={colors.primary} />
                 <Text style={styles.infoStepText}>
-                  Once approved by Admin, you can log in directly to begin field visits.
+                  Once verified by the Medical Officer, you can log in directly to begin field visits.
                 </Text>
               </View>
             </View>
@@ -934,26 +941,60 @@ const styles = StyleSheet.create({
   },
   verificationCard: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 12,
     backgroundColor: "#F0FDFA",
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
-    borderWidth: 1,
-    borderColor: "#CCFBF1",
+    borderWidth: 1.2,
+    borderColor: "#99F6E4",
     marginTop: 18,
     marginBottom: 20,
+    shadowColor: "#0F766E",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+  },
+  verificationIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#CCFBF1",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 2,
+  },
+  verificationHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 6,
   },
   verificationTitle: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: "700",
-    color: colors.primary,
+    color: "#0F766E",
+  },
+  officialBadge: {
+    backgroundColor: "#E6FFFA",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    borderWidth: 0.8,
+    borderColor: "#99F6E4",
+  },
+  officialBadgeText: {
+    fontSize: 8.5,
+    fontWeight: "800",
+    color: "#0F766E",
+    letterSpacing: 0.5,
   },
   verificationBody: {
     fontSize: 11.5,
     color: "#134E4A",
-    marginTop: 2,
-    lineHeight: 16,
+    marginTop: 4,
+    lineHeight: 16.5,
   },
   primaryButton: {
     borderRadius: 14,

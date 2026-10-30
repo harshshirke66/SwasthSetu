@@ -106,7 +106,7 @@ export async function loginWithBackend(
 
     return {
       success: false,
-      error: 'Unable to reach Admin Portal server. Please ensure the Admin server is running.',
+      error: 'Unable to reach Central Health Network. Please check your network connection.',
     };
   }
 }
@@ -152,7 +152,7 @@ export async function submitWorkerApplication(formData: {
       success: false,
       error: isAbort
         ? 'Upload timed out while sending your photo. Use a clearer/smaller selfie and try again on a stronger network.'
-        : `Unable to reach Admin Portal (${baseUrl}). Check internet and try again.`,
+        : `Unable to reach Central Health Network (${baseUrl}). Check internet and try again.`,
     };
   }
 }

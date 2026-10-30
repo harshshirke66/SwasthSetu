@@ -67,7 +67,7 @@ export default function LoginScreen() {
         return;
       }
 
-      // Check if user is pending admin review
+      // Check if user is pending official review
       if (
         backendRes.workerStatus === "PENDING" ||
         (backendRes.error && backendRes.error.includes("PENDING"))
@@ -99,7 +99,7 @@ export default function LoginScreen() {
       );
     } catch (error: any) {
       console.error("Login error:", error);
-      setErrorMessage("Unable to connect to Admin Portal. Please check network connection.");
+      setErrorMessage("Unable to connect to Central Health Network. Please check network connection.");
     } finally {
       setLoggingIn(false);
     }
@@ -124,7 +124,7 @@ export default function LoginScreen() {
         res.workerStatus === "PENDING" ||
         (res.error && res.error.includes("PENDING"))
       ) {
-        setRecheckMessage("Checked just now: Still awaiting District Admin verification.");
+        setRecheckMessage("Checked just now: Under District Health Authority review.");
       } else if (res.workerStatus === "REJECTED") {
         setShowReviewModal(false);
         setShowRejectedModal(true);
@@ -132,7 +132,7 @@ export default function LoginScreen() {
         setRecheckMessage(res.error || "Verification in progress.");
       }
     } catch (err) {
-      setRecheckMessage("Network check failed. Ensure Admin Portal server is running.");
+      setRecheckMessage("Network check failed. Ensure health server is reachable.");
     } finally {
       setRechecking(false);
     }
@@ -297,16 +297,32 @@ export default function LoginScreen() {
 
               <View style={styles.dividerLine} />
 
-              {/* Registration Prompt */}
-              <View style={styles.registerRow}>
-                <Text style={styles.registerPrompt}>New community health worker?</Text>
-                <TouchableOpacity
-                  onPress={() => router.push("/register")}
-                  activeOpacity={0.75}
-                >
-                  <Text style={styles.registerLink}>Apply Here</Text>
-                </TouchableOpacity>
-              </View>
+              {/* Professional Community Health Worker Onboarding Card */}
+              <TouchableOpacity
+                style={styles.onboardingCard}
+                onPress={() => router.push("/register")}
+                activeOpacity={0.85}
+              >
+                <View style={styles.onboardingCardLeft}>
+                  <View style={styles.onboardingIconBadge}>
+                    <Ionicons name="id-card-outline" size={20} color="#0F766E" />
+                  </View>
+                  <View style={styles.onboardingTextCol}>
+                    <View style={styles.onboardingTitleRow}>
+                      <Text style={styles.onboardingTitle}>New Health Worker?</Text>
+                      <View style={styles.applyPillBadge}>
+                        <Text style={styles.applyPillText}>APPLY</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.onboardingSub}>
+                      Register for official field credentials & Worker ID
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.onboardingArrowWrap}>
+                  <Ionicons name="chevron-forward" size={16} color="#0F766E" />
+                </View>
+              </TouchableOpacity>
             </View>
           </View>
         </ScrollView>
@@ -359,7 +375,7 @@ export default function LoginScreen() {
                   <Text style={styles.detailLabel}>Current Status</Text>
                   <View style={styles.statusPill}>
                     <View style={styles.statusPulseDot} />
-                    <Text style={styles.statusPillText}>Pending Admin Approval</Text>
+                    <Text style={styles.statusPillText}>Under Official Review</Text>
                   </View>
                 </View>
               </View>
@@ -399,7 +415,7 @@ export default function LoginScreen() {
             <View style={styles.noticeCallout}>
               <Ionicons name="information-circle" size={18} color="#0F766E" />
               <Text style={styles.noticeCalloutText}>
-                Once the District Admin approves your profile on the Admin Portal, your official Worker ID will be activated and you can sign in directly.
+                Once the District Health Authority verifies your credentials, your official Worker ID will be activated and you can sign in directly.
               </Text>
             </View>
 
@@ -466,7 +482,7 @@ export default function LoginScreen() {
 
             <Text style={styles.reviewModalTitle}>Application Not Approved</Text>
             <Text style={styles.reviewModalSub}>
-              Your registration could not be approved by the district health administration. Please check your credentials or submit a new application.
+              Your registration could not be verified by the District Health Authority. Please verify your credentials or submit a new application.
             </Text>
 
             <TouchableOpacity
@@ -679,22 +695,76 @@ const styles = StyleSheet.create({
   dividerLine: {
     height: 1,
     backgroundColor: "#F1F5F9",
-    marginVertical: 20,
+    marginVertical: 18,
   },
-  registerRow: {
+  onboardingCard: {
     flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#F0FDFA",
+    borderWidth: 1.2,
+    borderColor: "#CCFBF1",
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    shadowColor: "#0F766E",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+  },
+  onboardingCardLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  onboardingIconBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#CCFBF1",
     justifyContent: "center",
     alignItems: "center",
   },
-  registerPrompt: {
-    fontSize: 13,
-    color: "#64748B",
+  onboardingTextCol: {
+    flex: 1,
   },
-  registerLink: {
-    fontSize: 13,
+  onboardingTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  onboardingTitle: {
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: "#0F766E",
+  },
+  applyPillBadge: {
+    backgroundColor: "#0F766E",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  applyPillText: {
+    fontSize: 9,
     fontWeight: "800",
-    color: colors.primary,
-    marginLeft: 6,
+    color: "#FFFFFF",
+    letterSpacing: 0.5,
+  },
+  onboardingSub: {
+    fontSize: 11.5,
+    color: "#64748B",
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  onboardingArrowWrap: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#E6FFFA",
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: 8,
   },
 
   // Modal Styles
