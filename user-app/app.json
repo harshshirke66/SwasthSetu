@@ -80,10 +80,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "1af6f9bf-2489-4e89-b69b-64a3d9069826"
-      }
+      "router": {}
     }
   }
 }
