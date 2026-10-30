@@ -29,6 +29,9 @@ export type AssignmentEmailDetails = {
 };
 
 type SmtpConfig = {
+  host: string;
+  port: number;
+  secure: boolean;
   user: string;
   pass: string;
   from: string;
@@ -39,16 +42,26 @@ function getSmtpConfig(): SmtpConfig | null {
   const passRaw = process.env.SMTP_PASS?.trim();
   const pass = passRaw ? passRaw.replace(/\s+/g, '') : '';
   if (!user || !pass) return null;
-  const from =
-    process.env.SMTP_FROM?.trim() || `"SwasthSetu Health Administration" <${user}>`;
-  return { user, pass, from };
+
+  const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+  const port = process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 465;
+  const secure = process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === 'true' : port === 465;
+
+  let from = process.env.SMTP_FROM?.trim();
+  // When using Gmail SMTP, Google requires the sender to match the authenticated account.
+  // Using an unverified custom domain like notifications@swasthsetu.gov.in causes SPF/DMARC failure.
+  if (!from || (user.endsWith('@gmail.com') && from.includes('@swasthsetu.gov.in'))) {
+    from = `"SwasthSetu Health Administration" <${user}>`;
+  }
+
+  return { host, port, secure, user, pass, from };
 }
 
 function createTransporter(config: SmtpConfig) {
   return nodemailer.createTransport({
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
     auth: {
       user: config.user,
       pass: config.pass,
@@ -500,7 +513,13 @@ export async function notifyAssignmentParties(
 /**
  * Diagnostic helper to verify SMTP credentials and server connectivity.
  */
-export async function verifySmtpConnection(): Promise<{ success: boolean; error?: string; user?: string }> {
+export async function verifySmtpConnection(): Promise<{
+  success: boolean;
+  error?: string;
+  user?: string;
+  host?: string;
+  port?: number;
+}> {
   const smtp = getSmtpConfig();
   if (!smtp) {
     return { success: false, error: 'SMTP_USER or SMTP_PASS is missing in admin-portal/.env' };
@@ -509,8 +528,24 @@ export async function verifySmtpConnection(): Promise<{ success: boolean; error?
   try {
     const transporter = createTransporter(smtp);
     await transporter.verify();
-    return { success: true, user: smtp.user };
+    return { success: true, user: smtp.user, host: smtp.host, port: smtp.port };
   } catch (error: any) {
+    // If port 465 failed on Gmail, attempt port 587 with STARTTLS as fallback
+    if (smtp.host === 'smtp.gmail.com' && smtp.port === 465 && !/BadCredentials|535/i.test(error.message)) {
+      try {
+        const fallbackTransporter = nodemailer.createTransport({
+          host: 'smtp.gmail.com',
+          port: 587,
+          secure: false,
+          auth: { user: smtp.user, pass: smtp.pass },
+          connectionTimeout: 10000,
+        });
+        await fallbackTransporter.verify();
+        return { success: true, user: smtp.user, host: smtp.host, port: 587 };
+      } catch (fallbackError: any) {
+        return { success: false, error: fallbackError.message };
+      }
+    }
     return { success: false, error: error.message };
   }
 }
