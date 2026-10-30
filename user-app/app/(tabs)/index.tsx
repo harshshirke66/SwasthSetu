@@ -178,12 +178,12 @@ export default function HomeScreen() {
     >
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* Top Hero Card with Rich Gradient & Ambient Glow */}
+      {/* Top Hero Card with Rich Gradient */}
       <LinearGradient
-        colors={['#022C22', '#064E3B', '#0F766E']}
+        colors={['#022C22', '#064E3B', '#0D5E56']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={[styles.hero, { paddingTop: Math.max(insets.top + 8, Platform.OS === 'ios' ? 52 : 44) }]}
+        style={[styles.hero, { paddingTop: Math.max(insets.top + 18, Platform.OS === 'ios' ? 58 : 54) }]}
       >
         {/* Citizen Profile Row */}
         <View style={styles.topRow}>
@@ -198,7 +198,7 @@ export default function HomeScreen() {
               }}
             >
               <LinearGradient
-                colors={['#14B8A6', '#0F766E']}
+                colors={['#2DD4BF', '#0F766E']}
                 style={styles.profileAvatarGradient}
               >
                 <Text style={styles.profileAvatarText}>{userInitials}</Text>
@@ -206,17 +206,17 @@ export default function HomeScreen() {
               <View style={styles.onlineBadgeDot} />
             </TouchableOpacity>
 
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, justifyContent: 'center' }}>
               <Text style={styles.greetingText}>{t.namaste} 🙏</Text>
               <View style={styles.nameRow}>
                 <Text style={styles.householdName} numberOfLines={1}>
                   {tName(user?.fullName || 'Household')}
                 </Text>
-                <Ionicons name="checkmark-circle" size={17} color="#5EEAD4" />
+                <Ionicons name="checkmark-circle" size={17} color="#34D399" />
               </View>
 
               <View style={styles.locationChip}>
-                <Ionicons name="location-sharp" size={12} color="#99F6E4" />
+                <Ionicons name="location-sharp" size={11} color="#5EEAD4" />
                 <Text style={styles.locationChipText} numberOfLines={1}>
                   {translateLocation(formattedLocation, language)}
                 </Text>
@@ -231,7 +231,7 @@ export default function HomeScreen() {
               activeOpacity={0.8}
               onPress={() => setLanguage(language === 'en' ? 'hi' : language === 'hi' ? 'mr' : 'en')}
             >
-              <Ionicons name="globe-outline" size={14} color="#5EEAD4" />
+              <Ionicons name="globe-outline" size={13} color="#5EEAD4" />
               <Text style={styles.langPillText}>
                 {language === 'en' ? 'EN' : language === 'hi' ? 'हिन्दी' : 'मराठी'}
               </Text>
@@ -239,48 +239,53 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Floating Glassmorphic Stats Strip */}
-        <View style={styles.statsStrip}>
+        {/* Modern 3-Tile Floating Glassmorphic Stats Grid */}
+        <View style={styles.statsGridRow}>
+          {/* Tile 1: Family Members */}
           <TouchableOpacity
-            style={styles.statBox}
-            activeOpacity={0.8}
+            style={styles.statTile}
+            activeOpacity={0.75}
             onPress={() => router.push('/(tabs)/family')}
           >
-            <View style={styles.statIconValRow}>
-              <Ionicons name="people" size={15} color="#5EEAD4" />
-              <Text style={styles.statNumber}>{familyMembers.length}</Text>
+            <View style={[styles.statIconBadge, { backgroundColor: 'rgba(94, 234, 212, 0.2)' }]}>
+              <Ionicons name="people" size={16} color="#5EEAD4" />
             </View>
-            <Text style={styles.statLabel}>{t.statFamilyMembers}</Text>
+            <Text style={styles.statNumber}>{familyMembers.length}</Text>
+            <Text style={styles.statLabel} numberOfLines={1}>
+              {t.statFamilyMembers}
+            </Text>
           </TouchableOpacity>
 
-          <View style={styles.statDivider} />
-
+          {/* Tile 2: Doorstep Visits */}
           <TouchableOpacity
-            style={styles.statBox}
-            activeOpacity={0.8}
+            style={styles.statTile}
+            activeOpacity={0.75}
             onPress={() => router.push('/(tabs)/appointments')}
           >
-            <View style={styles.statIconValRow}>
-              <Ionicons name="calendar" size={15} color="#5EEAD4" />
-              <Text style={styles.statNumber}>{appointments.length}</Text>
+            <View style={[styles.statIconBadge, { backgroundColor: 'rgba(56, 189, 248, 0.2)' }]}>
+              <Ionicons name="calendar" size={16} color="#38BDF8" />
             </View>
-            <Text style={styles.statLabel}>{t.statDoorstepVisits}</Text>
+            <Text style={styles.statNumber}>{appointments.length}</Text>
+            <Text style={styles.statLabel} numberOfLines={1}>
+              {t.statDoorstepVisits}
+            </Text>
           </TouchableOpacity>
 
-          <View style={styles.statDivider} />
-
+          {/* Tile 3: Maternal Care */}
           <TouchableOpacity
-            style={styles.statBox}
-            activeOpacity={0.8}
+            style={styles.statTile}
+            activeOpacity={0.75}
             onPress={() => router.push('/(tabs)/family')}
           >
-            <View style={styles.statIconValRow}>
-              <Ionicons name="heart" size={15} color="#FDE047" />
-              <Text style={[styles.statNumber, { color: '#FDE047' }]}>
-                {pregnantMembers.length}
-              </Text>
+            <View style={[styles.statIconBadge, { backgroundColor: 'rgba(253, 224, 71, 0.2)' }]}>
+              <Ionicons name="heart" size={16} color="#FDE047" />
             </View>
-            <Text style={styles.statLabel}>{t.statMaternalCare}</Text>
+            <Text style={[styles.statNumber, { color: '#FDE047' }]}>
+              {pregnantMembers.length}
+            </Text>
+            <Text style={styles.statLabel} numberOfLines={1}>
+              {t.statMaternalCare}
+            </Text>
           </TouchableOpacity>
         </View>
       </LinearGradient>
@@ -1001,25 +1006,24 @@ const styles = StyleSheet.create({
 
   /* Hero Section */
   hero: {
-    paddingBottom: 24,
-    paddingHorizontal: 20,
+    paddingBottom: 22,
+    paddingHorizontal: 18,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
     overflow: 'hidden',
     position: 'relative',
     ...shadow.floating,
   },
-
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
   greetingText: {
-    color: '#99F6E4',
-    fontSize: 13,
+    color: '#A7F3D0',
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: 0.3,
   },
   nameRow: {
     flexDirection: 'row',
@@ -1029,122 +1033,130 @@ const styles = StyleSheet.create({
   },
   householdName: {
     color: '#FFFFFF',
-    fontSize: 23,
-    fontWeight: '900',
-    letterSpacing: -0.4,
+    fontSize: 21,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    textTransform: 'capitalize',
   },
   locationChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: radius.pill,
-    marginTop: 7,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 12,
+    marginTop: 6,
     alignSelf: 'flex-start',
     gap: 4,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   locationChipText: {
-    color: '#FFFFFF',
+    color: '#F0FDFA',
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   topActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+    paddingTop: 4,
   },
   langPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
+    borderColor: 'rgba(255, 255, 255, 0.26)',
     paddingHorizontal: 11,
-    paddingVertical: 7,
+    paddingVertical: 6.5,
     borderRadius: radius.pill,
   },
   langPillText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   profileAvatarButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     position: 'relative',
     borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.4)',
+    borderColor: 'rgba(255, 255, 255, 0.45)',
     ...shadow.card,
   },
   profileAvatarGradient: {
     width: '100%',
     height: '100%',
-    borderRadius: 22,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },
   profileAvatarText: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 16,
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   onlineBadgeDot: {
     position: 'absolute',
     bottom: 0,
     right: 0,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
     backgroundColor: '#10B981',
     borderWidth: 2,
-    borderColor: '#042F2C',
+    borderColor: '#064E3B',
   },
 
-  /* Floating Stats Strip */
-  statsStrip: {
+  /* Modern 3-Tile Floating Glassmorphic Stats Grid */
+  statsGridRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderRadius: 18,
     marginTop: 20,
-    paddingVertical: 14,
-    paddingHorizontal: 8,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    gap: 10,
+    justifyContent: 'space-between',
   },
-  statBox: {
+  statTile: {
     flex: 1,
-    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: 18,
+    paddingVertical: 14,
     paddingHorizontal: 4,
-  },
-  statIconValRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
+    borderWidth: 1.2,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    overflow: 'hidden',
+  },
+  statIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
+    overflow: 'hidden',
   },
   statNumber: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '900',
+    letterSpacing: -0.3,
+    backgroundColor: 'transparent',
   },
   statLabel: {
     color: '#CCFBF1',
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '700',
     marginTop: 3,
     textAlign: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    letterSpacing: 0.1,
+    backgroundColor: 'transparent',
   },
 
   /* Body Content */

@@ -42,8 +42,10 @@ expo-env.d.ts
 .DS_Store
 Thumbs.db
 
-# Logs
-npm-debug.log*
+# Local documentation & scratch scripts
+*.pdf
+generate_script_pdf.py
+
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*

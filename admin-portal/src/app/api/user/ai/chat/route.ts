@@ -145,68 +145,71 @@ export async function POST(request: Request) {
     const groqApiKey = process.env.GROQ_API_KEY;
     const geminiApiKey = process.env.GEMINI_API_KEY;
 
-    // 1. Prioritize Groq Cloud AI (High-speed model)
+    // 1. Prioritize Groq Cloud AI (High-speed LLaMA models)
     if (groqApiKey) {
-      try {
-        const langPrompt =
-          language === 'mr'
-            ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite MARATHI (मराठी, Devanagari script). Do NOT reply in English under any circumstances, even if prior conversation history was in English. If the question is outside health, politely refuse in Marathi.'
-            : language === 'hi'
-            ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite HINDI (हिन्दी, Devanagari script). Do NOT reply in English under any circumstances, even if prior conversation history was in English. If the question is outside health, politely refuse in Hindi.'
-            : 'Respond in very simple, short, polite English without any asterisks or markdown. If the question is outside health, politely refuse in English.';
+      const groqModels = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+      for (const modelName of groqModels) {
+        try {
+          const langPrompt =
+            language === 'mr'
+              ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite MARATHI (मराठी, Devanagari script). Do NOT reply in English under any circumstances, even if prior conversation history was in English. If the question is outside health, politely refuse in Marathi.'
+              : language === 'hi'
+              ? 'CRITICAL MANDATORY INSTRUCTION: You MUST write your ENTIRE reply in simple, polite HINDI (हिन्दी, Devanagari script). Do NOT reply in English under any circumstances, even if prior conversation history was in English. If the question is outside health, politely refuse in Hindi.'
+              : 'Respond in very simple, short, polite English without any asterisks or markdown. If the question is outside health, politely refuse in English.';
 
-        const userContentWithLang =
-          language === 'mr'
-            ? `${cleanInput}\n\n[कृपया या प्रश्नाचे उत्तर फक्त मराठी भाषेत (मराठी देवनागरी) द्या]`
-            : language === 'hi'
-            ? `${cleanInput}\n\n[कृपया इस प्रश्न का उत्तर केवल हिन्दी भाषा (हिन्दी देवनागरी) में दें]`
-            : cleanInput;
+          const userContentWithLang =
+            language === 'mr'
+              ? `${cleanInput}\n\n[कृपया या प्रश्नाचे उत्तर फक्त मराठी भाषेत (मराठी देवनागरी) द्या]`
+              : language === 'hi'
+              ? `${cleanInput}\n\n[कृपया इस प्रश्न का उत्तर केवल हिन्दी भाषा (हिन्दी देवनागरी) में दें]`
+              : cleanInput;
 
-        const messages = [
-          {
-            role: 'system',
-            content: `${SYSTEM_INSTRUCTION}\n\nLanguage Directive: ${langPrompt}`,
-          },
-          ...history.map((h: any) => ({
-            role: h.role === 'user' ? 'user' : 'assistant',
-            content: cleanAiResponse(h.content),
-          })),
-          {
-            role: 'user',
-            content: userContentWithLang,
-          },
-        ];
+          const messages = [
+            {
+              role: 'system',
+              content: `${SYSTEM_INSTRUCTION}\n\nLanguage Directive: ${langPrompt}`,
+            },
+            ...history.map((h: any) => ({
+              role: h.role === 'user' ? 'user' : 'assistant',
+              content: cleanAiResponse(h.content),
+            })),
+            {
+              role: 'user',
+              content: userContentWithLang,
+            },
+          ];
 
-        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${groqApiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'groq/compound-mini',
-            messages,
-            max_tokens: 300,
-            temperature: 0.3,
-          }),
-        });
+          const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${groqApiKey.trim()}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              model: modelName,
+              messages,
+              max_tokens: 350,
+              temperature: 0.3,
+            }),
+          });
 
-        if (response.ok) {
-          const data = await response.json();
-          const rawReply = data.choices?.[0]?.message?.content;
-          if (rawReply) {
-            return NextResponse.json({
-              success: true,
-              reply: cleanAiResponse(rawReply),
-              isRealAi: true,
-            });
+          if (response.ok) {
+            const data = await response.json();
+            const rawReply = data.choices?.[0]?.message?.content;
+            if (rawReply) {
+              return NextResponse.json({
+                success: true,
+                reply: cleanAiResponse(rawReply),
+                isRealAi: true,
+              });
+            }
+          } else {
+            const errText = await response.text();
+            console.warn(`Groq API error on model ${modelName}, trying fallback:`, errText);
           }
-        } else {
-          const errText = await response.text();
-          console.warn('Groq API error, falling back:', errText);
+        } catch (groqErr: any) {
+          console.warn(`Groq fetch exception on model ${modelName}:`, groqErr.message);
         }
-      } catch (groqErr: any) {
-        console.warn('Groq fetch exception:', groqErr.message);
       }
     }
 
@@ -227,7 +230,7 @@ export async function POST(request: Request) {
             ? `${cleanInput}\n\n[कृपया इस प्रश्न का उत्तर केवल हिन्दी भाषा (हिन्दी देवनागरी) में दें]`
             : cleanInput;
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`;
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey.trim()}`;
         const contents = [
           {
             role: 'user',
@@ -275,7 +278,7 @@ export async function POST(request: Request) {
       }
     }
 
-    // 3. Domain-Specific Intelligent Fallback
+    // 3. Domain-Specific Intelligent Clinical Fallback
     const reply = generateDomainResponse(cleanInput, language);
 
     return NextResponse.json({
@@ -298,9 +301,9 @@ export async function POST(request: Request) {
 }
 
 function generateDomainResponse(query: string, lang: string): string {
-  const q = query.toLowerCase();
+  const q = query.toLowerCase().trim();
 
-  // Check for off-topic query in fallback
+  // 1. Off-topic queries refusal
   if (
     q.includes('code') ||
     q.includes('python') ||
@@ -308,7 +311,8 @@ function generateDomainResponse(query: string, lang: string): string {
     q.includes('cricket') ||
     q.includes('movie') ||
     q.includes('politics') ||
-    q.includes('math')
+    q.includes('math') ||
+    q.includes('game')
   ) {
     if (lang === 'mr') {
       return 'मी फक्त आरोग्य, बाल लसीकरण आणि माता संगोपनाविषयी मदत करू शकतो. कृपया आरोग्याशी संबंधित प्रश्न विचारा.';
@@ -319,32 +323,80 @@ function generateDomainResponse(query: string, lang: string): string {
     return 'I can only assist with healthcare, child immunization, maternal care, and family wellness questions. Please ask a health-related question.';
   }
 
+  // 2. MARATHI (मराठी)
   if (lang === 'mr') {
-    if (q.includes('लस') || q.includes('vaccin') || q.includes('पोलिओ') || q.includes('bcg')) {
+    if (q.includes('ताप') || q.includes('fever') || q.includes('गरम') || q.includes('अंग')) {
+      return 'तापावरील प्राथमिक काळजी व मार्गदर्शन:\n1. भरपूर द्रवपदार्थ: डिहायड्रेशन टाळण्यासाठी ओआरएस, स्वच्छ पाणी किंवा ताजी पेज प्यावी.\n2. साध्या पाण्याच्या घड्या: अंगावर हलके कपडे ठेवा आणि कपाळावर साध्या पाण्याच्या घड्या ठेवा (बर्फ वापरू नका).\n3. धोक्याची लक्षणे: ताप 102°F पेक्षा जास्त असल्यास, 48 तासांपेक्षा अधिक राहिल्यास किंवा दम लागत असल्यास ताबडतोब आशा सेविकेशी किंवा प्राथमिक आरोग्य केंद्राशी (PHC) संपर्क साधा.\nआपत्कालीन स्थितीत 108 वर कॉल करा.';
+    }
+    if (q.includes('खोकला') || q.includes('सर्दी') || q.includes('cough') || q.includes('cold')) {
+      return 'सर्दी व खोकल्यावरील घरगुती काळजी:\n1. कोमट पाणी प्यावे आणि वाफ घ्यावी.\n2. तुळशी-आल्याचा काढा किंवा हळदीचे कोमट दूध प्यावे.\n3. लहान बाळाला सतत खोकला किंवा छाती भरल्यासारखे वाटल्यास लगेच डॉक्टरांना दाखवा.';
+    }
+    if (q.includes('उलटी') || q.includes('जुलाब') || q.includes('dast') || q.includes('diarrhea')) {
+      return 'जुलाब व उलट्यांवरील तातडीचे उपाय:\n1. प्रत्येक जुलाबानंतर 1 ग्लास ओआरएस (ORS) किंवा डाळीचे पाणी द्यावे.\n2. बाळाला स्तनपान सुरूच ठेवावे.\n3. बाळ सुस्त पडल्यास किंवा लघवी कमी झाल्यास लगेच उपकेंद्रात घेऊन जावे.';
+    }
+    if (q.includes('लस') || q.includes('vaccin') || q.includes('पोलिओ') || q.includes('bcg') || q.includes('tika')) {
       return 'शासकीय राष्ट्रीय लसीकरण वेळापत्रक:\n1. जन्माच्या वेळी: बीसीजी (BCG), ओपीव्ही-0, हिपॅटायटीस बी\n2. 6, 10, 14 आठवडे: पेंटाव्हॅलेंट, रोटाव्हायरस, ओपीव्ही\n3. 9 महिने: गोवर-रुबेला (MR)\n4. 16-24 महिने: डीपीटी बूस्टर\nया सर्व लसी आपल्या आशा सेविकेकडून मोफत मिळतात.';
     }
-    if (q.includes('गरोदर') || q.includes('माता') || q.includes('रक्त') || q.includes('आहार')) {
-      return 'गर्भावस्थेतील महत्त्वाचा आहार:\n1. हिरव्या पालेभाज्या, गूळ, डाळी आणि प्रथिने.\n2. रोज 2.5 ते 3 लिटर स्वच्छ पाणी प्यावे.\n3. किमान 4 प्रसवपूर्व तपासण्या पूर्ण कराव्यात.';
+    if (q.includes('गरोदर') || q.includes('माता') || q.includes('रक्त') || q.includes('आहार') || q.includes('pregnant')) {
+      return 'गर्भावस्थेतील महत्त्वाचा आहार व काळजी:\n1. लोहयुक्त आहार: हिरव्या पालेभाज्या, गूळ, डाळी आणि ताजी फळे खावीत.\n2. पाणी: रोज 2.5 ते 3 लिटर स्वच्छ पाणी प्यावे.\n3. तपासण्या: किमान 4 प्रसवपूर्व तपासण्या (ANC) आणि टिटॅनस (TT) चे 2 डोस पूर्ण करावेत.';
     }
-    return 'नमस्कार! मी आपला स्वास्थ्यसेतू आरोग्य सहाय्यक आहे. आपण लस, गर्भावस्थेतील काळजी किंवा आशा सेविकेच्या भेटीबद्दल प्रश्न विचारू शकता. आपत्कालीन स्थितीत 108 वर कॉल करा.';
+    if (q.includes('बाळ') || q.includes('पोषण') || q.includes('वजन') || q.includes('child') || q.includes('baby')) {
+      return 'शिशु पोषण व वाढीचे नियम:\n1. पहिल्या 6 महिन्यांपर्यंत फक्त आणि फक्त आईचे दूध द्यावे.\n2. 6 महिन्यांनंतर मऊ भात, नाचणीची पेज आणि डाळ असा पूरक आहार सुरू करावा.\n3. दरमहा अंगणवाडीत बाळाचे वजन व दंडाचा घेर (MUAC) तपासून घ्यावा.';
+    }
+    if (q.includes('मदत') || q.includes('काय करू') || q.includes('help') || q.includes('who are you') || q.includes('नमस्कार')) {
+      return 'नमस्कार! मी आपला स्वास्थ्यसेतू आरोग्य सहाय्यक आहे. मी पुढील विषयांवर मदत करू शकतो:\n1. बाल पोषण, वजन आणि आहार सल्ला.\n2. राष्ट्रीय सार्वत्रिक लसीकरण वेळापत्रक.\n3. गरोदरपणातील काळजी आणि प्रसवपूर्व मार्गदर्शन.\n4. ताप, सर्दी, खोकला यावरील प्राथमिक उपाय.\n5. आशा सेविकेची दारात भेट (Doorstep Visit) कशी मिळवावी.\nआपत्कालीन स्थितीत 108 डायल करा.';
+    }
+    return 'आपला प्रश्न नोंदवला गेला आहे. जर लहान बाळाचे पोषण, लसीकरण, गरोदरपणातील काळजी किंवा ताप याबद्दल प्रश्न असेल तर मोकळेपणाने विचारा. आपत्कालीन वैद्यकीय उपचारांसाठी कृपया त्वरित 108 डायल करा.';
   }
 
+  // 3. HINDI (हिन्दी)
   if (lang === 'hi') {
-    if (q.includes('टीका') || q.includes('vaccin') || q.includes('पोलियो') || q.includes('bcg')) {
+    if (q.includes('बुखार') || q.includes('ताप') || q.includes('fever') || q.includes('गर्म')) {
+      return 'बुखार के लिए प्राथमिक देखभाल सलाह:\n1. पर्याप्त तरल पदार्थ: डिहाइड्रेशन से बचने के लिए ओआरएस (ORS), स्वच्छ पानी और सूप पिएं।\n2. आराम व सामान्य तापमान: हल्के सूती कपड़े पहनें और सिर पर सादे पानी की पट्टी रखें (बर्फ का प्रयोग न करें)।\n3. खतरे के लक्षण: यदि बुखार 102°F से अधिक हो, 48 घंटे से ज्यादा रहे या कंपकंपी/सांस फूलना हो, तो तुरंत अपनी आशा कार्यकर्ता या नजदीकी पीएचसी (PHC) डॉक्टर से संपर्क करें।\nआपातकाल में तुरंत 108 डायल करें।';
+    }
+    if (q.includes('खांसी') || q.includes('सर्दी') || q.includes('जुकाम') || q.includes('cough') || q.includes('cold')) {
+      return 'सर्दी-खांसी में प्राथमिक राहत:\n1. गुनगुना पानी पिएं और गर्म पानी की भाप लें।\n2. तुलसी, अदरक व शहद का काढ़ा या हल्दी वाला दूध लें।\n3. यदि शिशु को सांस लेने में घरघराहट या पसली चलने की समस्या दिखे, तो तुरंत डॉक्टर को दिखाएं।';
+    }
+    if (q.includes('दस्त') || q.includes('उल्टी') || q.includes('पेट') || q.includes('diarrhea') || q.includes('vomit')) {
+      return 'दस्त व उल्टी में तुरंत ये कदम उठाएं:\n1. हर बार दस्त के बाद एक गिलास ओआरएस (ORS) का घोल धीरे-धीरे पिलाएं।\n2. शिशु को स्तनपान बिल्कुल बंद न करें।\n3. यदि आंखें धंसने लगें या पेशाब कम आए, तो यह निर्जलीकरण का संकेत है, तुरंत अस्पताल जाएं।';
+    }
+    if (q.includes('टीका') || q.includes('vaccin') || q.includes('पोलियो') || q.includes('bcg') || q.includes('tika')) {
       return 'राष्ट्रीय सार्वभौमिक टीकाकरण कार्यक्रम:\n1. जन्म पर: बीसीजी (BCG), ओपीवी-0, हेपेटाइटिस बी\n2. 6, 10, 14 सप्ताह: पेंटावेलेंट, रोटावायरस, ओपीवी\n3. 9 माह: खसरा-रूबेला (MR)\n4. 16-24 माह: डीपीटी बूस्टर\nयह सभी टीके आपकी आशा कार्यकर्ता द्वारा निःशुल्क लगाए जाते हैं।';
     }
-    if (q.includes('गर्भावस्था') || q.includes('गर्भवती') || q.includes('खून') || q.includes('आहार')) {
-      return 'गर्भावस्था में पोषण व देखभाल:\n1. हरी पत्तेदार सब्जियां, गुड़, चना और दालें खाएं।\n2. प्रतिदिन 2.5-3 लीटर स्वच्छ पानी पिएं।\n3. कम से कम 4 प्रसव पूर्व जांच (ANC) जरूर करवाएं।';
+    if (q.includes('गर्भावस्था') || q.includes('गर्भवती') || q.includes('खून') || q.includes('आहार') || q.includes('pregnant')) {
+      return 'गर्भावस्था में पोषण व देखभाल:\n1. पोषण: हरी पत्तेदार सब्जियां, गुड़, चना, दालें और मौसमी फल खाएं।\n2. पानी व आराम: प्रतिदिन 2.5-3 लीटर स्वच्छ पानी पिएं और पर्याप्त आराम करें।\n3. जांच: कम से कम 4 प्रसव पूर्व जांच (ANC) और टिटनेस के 2 टीके अवश्य लगवाएं।';
     }
-    return 'नमस्ते! मैं आपका स्वास्थ्यसेतु स्वास्थ्य सहायक हूँ। आप मुझसे टीकाकरण, मातृ पोषण या आशा कार्यकर्ता की भेंट के बारे में पूछ सकते हैं। आपातकालीन स्थिति में तुरंत 108 डायल करें।';
+    if (q.includes('बच्चा') || q.includes('शिशु') || q.includes('पोषण') || q.includes('वजन') || q.includes('baby') || q.includes('child')) {
+      return 'शिशु पोषण व विकास के जरूरी नियम:\n1. जन्म से 6 महीने तक सिर्फ और सिर्फ मां का दूध पिलाएं (ऊपर से पानी भी न दें)।\n2. 6 महीने पूरे होने पर मसला हुआ केला, दाल का पानी और दलिया जैसे पूरक आहार शुरू करें।\n3. हर महीने आंगनवाड़ी या आशा कार्यकर्ता से बच्चे का वजन और बांह का घेरा (MUAC) नपवाएं।';
+    }
+    if (q.includes('मदद') || q.includes('क्या कर सकते') || q.includes('help') || q.includes('who are you') || q.includes('नमस्ते') || q.includes('hello') || q.includes('hey')) {
+      return 'नमस्ते! मैं आपका स्वास्थ्यसेतु स्वास्थ्य सहायक हूँ। मैं निम्न विषयों में आपकी मदद कर सकता हूँ:\n1. शिशु व बाल पोषण: वजन, पूरक आहार और विकास की निगरानी।\n2. राष्ट्रीय टीकाकरण सारणी: बीसीजी, पोलियो, पेंटावेलेंट की जानकारी।\n3. मातृ स्वास्थ्य: गर्भावस्था में खान-पान और प्रसव पूर्व जांच (ANC)।\n4. सामान्य लक्षण मार्गदर्शन: बुखार, खांसी, दस्त में प्राथमिक घरेलू देखभाल।\n5. आशा कार्यकर्ता की घर पर भेंट (Doorstep Visit) की तैयारी।\nआपातकालीन स्थिति में 108 डायल करें।';
+    }
+    return 'आपका सवाल प्राप्त हुआ। आप शिशु पोषण, टीकाकरण, गर्भावस्था की देखभाल या बुखार जैसे लक्षणों के बारे में पूछ सकते हैं। आपातकालीन स्थिति में तुरंत 108 डायल करें।';
   }
 
-  // English fallback
-  if (q.includes('vaccine') || q.includes('immuniz') || q.includes('bcg') || q.includes('polio')) {
-    return 'Government Immunization Schedule:\n1. Birth: BCG, OPV-0, Hepatitis B\n2. 6, 10, 14 weeks: Pentavalent, Rotavirus, OPV\n3. 9 months: Measles-Rubella (MR)\n4. 16-24 months: DPT Booster\nAll are administered free by your assigned ASHA worker.';
+  // 4. ENGLISH
+  if (q.includes('fever') || q.includes('temperature') || q.includes('chills') || q.includes('warm')) {
+    return 'Guidance for fever management:\n1. Hydration: Drink plenty of clean fluids (water, ORS, soups) to prevent dehydration.\n2. Comfort Care: Wear light cotton clothing and apply a room-temperature damp cloth to the forehead (never use ice).\n3. Red Flags: If temperature exceeds 102°F (38.9°C), persists beyond 48 hours, or is accompanied by breathlessness or extreme drowsiness, consult your PHC doctor or ASHA worker immediately.\nFor medical emergencies, please call 108.';
   }
-  if (q.includes('pregnancy') || q.includes('pregnant') || q.includes('diet') || q.includes('iron')) {
-    return 'Key maternal guidance:\n1. Iron & Folic Acid: Spinach, jaggery, and lentils.\n2. Hydration: Drink 2.5–3 liters of clean water daily.\n3. Complete at least 4 Antenatal Checkups (ANC).';
+  if (q.includes('cough') || q.includes('cold') || q.includes('congestion') || q.includes('throat')) {
+    return 'Cough and cold supportive care:\n1. Stay Hydrated: Drink warm water, herbal teas, or warm turmeric milk.\n2. Steam Inhalation: Gently inhale warm steam to relieve nasal congestion.\n3. Consult Doctor: If rapid breathing, chest pain, or wheezing occurs—especially in children under 5—seek medical evaluation at your nearest health center.';
   }
-  return 'Namaste! I am your SwasthSetu Health Assistant. You can ask me questions about infant immunization, maternal nutrition, fever care, or preparing for your ASHA home visit. For emergency medical care, please dial 108.';
+  if (q.includes('diarrhea') || q.includes('vomit') || q.includes('loose') || q.includes('stomach') || q.includes('dehydrat')) {
+    return 'Diarrhea & vomiting first-aid care:\n1. Oral Rehydration Salts (ORS): Administer ORS solution after every loose stool.\n2. Continued Feeding: Continue regular breastfeeding for infants and light, easily digestible food for adults.\n3. Watch for Dehydration: Dry mouth, sunken eyes, or lack of urination are warning signs requiring urgent medical attention.';
+  }
+  if (q.includes('vaccine') || q.includes('immuniz') || q.includes('bcg') || q.includes('polio') || q.includes('shot')) {
+    return 'National Universal Immunization Programme Schedule:\n1. At Birth: BCG, OPV-0, Hepatitis B\n2. 6, 10, 14 Weeks: Pentavalent, Rotavirus, OPV\n3. 9 Months: Measles-Rubella (MR) Dose 1\n4. 16-24 Months: DPT Booster, MR Dose 2\nAll vaccines are provided completely free of charge by your assigned ASHA worker.';
+  }
+  if (q.includes('pregnancy') || q.includes('pregnant') || q.includes('diet') || q.includes('iron') || q.includes('maternal')) {
+    return 'Maternal wellness guidance:\n1. Balanced Nutrition: Consume iron-rich foods (spinach, jaggery, lentils, pulses) and take daily IFA tablets.\n2. Hydration: Drink 2.5 to 3 liters of clean water daily.\n3. Antenatal Checkups: Complete at least 4 ANC visits and 2 Tetanus (TT) injections at your local Anganwadi/PHC.';
+  }
+  if (q.includes('baby') || q.includes('child') || q.includes('nutrition') || q.includes('weight') || q.includes('stunt') || q.includes('muac') || q.includes('eating')) {
+    return 'Child nutrition & growth monitoring:\n1. Exclusive Breastfeeding: Only mother’s milk for the first 6 months (no honey, water, or animal milk).\n2. Complementary Feeding: Introduce mashed vegetables, khichdi, and pulses from 6 months onwards.\n3. Monthly Growth Checks: Monitor weight gain and Mid-Upper Arm Circumference (MUAC) with your ASHA worker.';
+  }
+  if (q.includes('what can you do') || q.includes('who are you') || q.includes('help') || q.includes('features') || q.includes('hello') || q.includes('hey') || q.includes('hi')) {
+    return 'Namaste! I am your SwasthSetu Health Assistant. Here is what I can assist you with:\n1. Infant & Child Nutrition: Growth tracking, complementary feeding, and preventing malnutrition.\n2. Immunization Schedules: Checking due vaccines under the Universal Immunization Programme.\n3. Maternal Care: Pregnancy nutrition, IFA supplementation, and ANC appointments.\n4. Symptom Guidance: First-aid advice for fever, cough, cold, and dehydration.\n5. Frontline Support: Preparing for doorstep visits from your assigned ASHA worker.\nFor acute medical emergencies, please dial 108.';
+  }
+
+  return 'Thank you for reaching out to SwasthSetu Health Assistant. You can ask me about child nutrition, immunization dates, pregnancy diet, or symptom care for fever and cough. In case of an urgent medical emergency, please call 108 immediately.';
 }
