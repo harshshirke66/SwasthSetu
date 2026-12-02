@@ -44,6 +44,7 @@ Thumbs.db
 
 # Local documentation & scratch scripts
 *.pdf
+!SwastyaSetu_Web/public/SwasthSetu.pdf
 generate_script_pdf.py
 
 yarn-debug.log*
@@ -57,3 +58,5 @@ __pycache__/
 *$py.class
 .venv/
 */.venv/
+
+*.docx
