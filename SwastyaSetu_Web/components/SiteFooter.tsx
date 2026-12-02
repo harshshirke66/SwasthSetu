@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 export default function SiteFooter() {
   return (
@@ -25,6 +26,18 @@ export default function SiteFooter() {
 
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-teal-100/70">
               Connecting rural citizens, frontline ASHA field workers, and district health administrators on one unified, offline-first digital stack.
+            </p>
+            <p className="mt-3 text-xs font-semibold text-[#2dd4bf]">
+              Designed &amp; Engineered by{" "}
+              <a
+                href="https://harshshirke.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-[#2dd4bf]/50 underline-offset-2 transition-colors hover:text-white"
+              >
+                Harsh Shirke
+              </a>{" "}
+              — ideation, architecture, development &amp; testing.
             </p>
           </div>
 
@@ -123,9 +136,19 @@ export default function SiteFooter() {
                 </a>
               </li>
               <li>
-                <a href="#how" className="inline-block transition-all duration-200 hover:text-white hover:translate-x-1">
+                <Link href="/#how" className="inline-block transition-all duration-200 hover:text-white hover:translate-x-1">
                   How It Works
-                </a>
+                </Link>
+              </li>
+              <li>
+                <Link href="/paper" className="inline-block transition-all duration-200 hover:text-white hover:translate-x-1">
+                  Research Paper (IEEE)
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy-policy" className="inline-block transition-all duration-200 hover:text-white hover:translate-x-1">
+                  Privacy Policy &amp; IP Notice
+                </Link>
               </li>
             </ul>
           </div>
@@ -134,16 +157,39 @@ export default function SiteFooter() {
         {/* Bottom Bar */}
         <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-teal-900/60 pt-8 text-xs text-teal-200/50 sm:flex-row">
           <p>
-            © {new Date().getFullYear()} SwasthSetu. Public Health Technology Stack. All rights reserved.
+            © {new Date().getFullYear()} SwasthSetu. Conceived &amp; Engineered by{" "}
+            <a
+              href="https://harshshirke.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-teal-200/80 underline decoration-teal-200/40 underline-offset-2 transition-colors hover:text-white"
+            >
+              Harsh Shirke
+            </a>
+            . All rights reserved.
           </p>
 
-          <a
-            href="#top"
-            className="group inline-flex items-center gap-1.5 text-teal-200/70 transition-all duration-200 hover:text-white hover:-translate-y-0.5"
-          >
-            Back to top
-            <span aria-hidden className="transition-transform duration-200 group-hover:-translate-y-0.5">↑</span>
-          </a>
+          <div className="flex items-center gap-5">
+            <Link
+              href="/paper"
+              className="text-teal-200/70 transition-colors hover:text-white underline underline-offset-4"
+            >
+              IEEE Paper
+            </Link>
+            <Link
+              href="/privacy-policy"
+              className="text-teal-200/70 transition-colors hover:text-white underline underline-offset-4"
+            >
+              Privacy Policy
+            </Link>
+            <a
+              href="#top"
+              className="group inline-flex items-center gap-1.5 text-teal-200/70 transition-all duration-200 hover:text-white hover:-translate-y-0.5"
+            >
+              Back to top
+              <span aria-hidden className="transition-transform duration-200 group-hover:-translate-y-0.5">↑</span>
+            </a>
+          </div>
         </div>
       </div>
     </footer>

@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 const features = [
   {
@@ -97,41 +98,77 @@ export default function Hero() {
       />
 
       {/* Main Content Area */}
-      <div className="relative z-10 w-full max-w-[1600px] mx-auto px-6 sm:px-12 lg:px-16 xl:px-24 pt-28 sm:pt-32 pb-16 lg:py-24 flex items-center">
-        <div className="w-full max-w-lg lg:max-w-xl rounded-3xl p-6 sm:p-0 bg-white/80 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border border-white/70 sm:border-transparent shadow-[0_10px_35px_rgba(10,79,69,0.08)] sm:shadow-none">
-          <p className="animate-rise mb-3 text-[0.7rem] sm:text-xs font-bold uppercase tracking-[0.22em] text-slate-500">
+      <div className="relative z-10 w-full max-w-[1600px] mx-auto px-4 sm:px-12 lg:px-16 xl:px-24 pt-24 sm:pt-32 pb-12 sm:pb-16 lg:py-24 flex items-center">
+        <div className="w-full max-w-lg lg:max-w-xl rounded-3xl px-5 py-6 sm:p-0 bg-white/85 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border border-white/80 sm:border-transparent shadow-[0_12px_36px_rgba(10,79,69,0.1)] sm:shadow-none">
+          <p className="animate-rise mb-2.5 text-[0.68rem] sm:text-xs font-bold uppercase tracking-[0.22em] text-slate-500">
             District · ASHA · Household
           </p>
 
           <h1
-            className="animate-rise-delay-1 text-[clamp(2.15rem,6.5vw,4.5rem)] sm:text-[clamp(2.7rem,5vw,4.5rem)] font-extrabold leading-[0.98] tracking-tight text-[#0a4f45]"
+            className="animate-rise-delay-1 text-[clamp(2.25rem,8vw,4.5rem)] sm:text-[clamp(2.7rem,5vw,4.5rem)] font-extrabold leading-[0.98] tracking-tight text-[#0a4f45]"
             style={{ fontFamily: "var(--font-figtree), system-ui, sans-serif" }}
           >
             SwasthSetu
           </h1>
 
-          <p className="animate-rise-delay-2 mt-4 sm:mt-5 max-w-[450px] text-sm sm:text-base lg:text-[1.05rem] leading-relaxed text-slate-600">
+          <p className="animate-rise-delay-2 mt-3.5 sm:mt-5 max-w-[450px] text-[13.5px] sm:text-base lg:text-[1.05rem] leading-relaxed text-slate-600">
             Doorstep care for citizens. Field tools for ASHA workers. One
             district command center built for grassroots healthcare.
           </p>
 
-          <div className="animate-rise-delay-2 mt-7 sm:mt-8 flex flex-wrap items-center gap-3.5">
+          <div className="animate-rise-delay-2 mt-3.5">
+            <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 sm:gap-2 rounded-full border border-[#0a4f45]/15 bg-white/90 px-3.5 sm:px-4 py-1.5 text-[12px] sm:text-[15px] font-bold text-[#0a4f45] shadow-xs backdrop-blur-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#0d9488]" aria-hidden />
+              <span>Designed &amp; Engineered by</span>
+              <a
+                href="https://harshshirke.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#0d9488] underline decoration-[#0d9488]/40 underline-offset-4 transition-colors hover:text-[#0a4f45] hover:decoration-[#0a4f45]"
+              >
+                Harsh Shirke
+              </a>
+            </p>
+          </div>
+
+          <div className="animate-rise-delay-2 mt-5 sm:mt-8 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3.5">
             <a
               href="#demo"
-              className="inline-flex items-center gap-2 rounded-full bg-[#0a4f45] px-6 sm:px-7 py-3 text-sm sm:text-[15px] font-bold text-white shadow-[0_10px_25px_rgba(10,79,69,0.25)] transition-all duration-200 hover:bg-[#063832] hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(10,79,69,0.35)] active:scale-95"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#0a4f45] px-6 sm:px-7 py-3 text-sm sm:text-[15px] font-bold text-white shadow-[0_10px_25px_rgba(10,79,69,0.25)] transition-all duration-200 hover:bg-[#063832] hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(10,79,69,0.35)] active:scale-95"
             >
               Try the phones
               <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-1">→</span>
             </a>
             <a
               href="#admin"
-              className="inline-flex items-center rounded-full border-2 border-[#0a4f45] bg-white/40 hover:bg-white px-6 sm:px-7 py-3 text-sm sm:text-[15px] font-bold text-[#0a4f45] backdrop-blur-[2px] transition-all duration-200 hover:-translate-y-0.5 active:scale-95"
+              className="inline-flex items-center justify-center rounded-full border-2 border-[#0a4f45] bg-white/60 hover:bg-white px-3.5 sm:px-7 py-2.5 sm:py-3 text-xs sm:text-[15px] font-bold text-[#0a4f45] backdrop-blur-[2px] transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
             >
               How admin works
             </a>
+            <Link
+              href="/paper"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#0d9488]/35 bg-[#f0fdfa]/90 hover:bg-white px-3.5 sm:px-5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-[#0a4f45] shadow-xs transition-all duration-200 hover:-translate-y-0.5 active:scale-95 whitespace-nowrap"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-[#0d9488]"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <line x1="16" y1="13" x2="8" y2="13" />
+                <line x1="16" y1="17" x2="8" y2="17" />
+              </svg>
+              IEEE Paper
+            </Link>
           </div>
 
-          <div className="animate-rise-delay-2 mt-8 sm:mt-10 grid max-w-[440px] grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div className="animate-rise-delay-2 mt-6 sm:mt-10 grid max-w-[440px] grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             {features.map((item) => (
               <div
                 key={item.lines.join(" ")}
